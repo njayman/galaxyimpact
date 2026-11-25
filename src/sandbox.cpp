@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "sandbox.hpp"
 
 #include "achievements.hpp"
@@ -762,6 +763,26 @@ auto sandboxBrowserNextButtonRect(const Game& game) -> Rectangle
                           static_cast<float>(SandboxMenuLayout::arrowButtonHeight) * scale / 2,
                      .width = static_cast<float>(SandboxMenuLayout::arrowButtonWidth) * scale,
                      .height = static_cast<float>(SandboxMenuLayout::arrowButtonHeight) * scale};
+}
+
+// ponytail: test hook, prints each QTE prompt change so the harness can answer it
+void sandboxLogQtePrompt(const Game& game)
+{
+    static QtePrompt last = QtePrompt::None;
+    static int32_t lastBoss = -2;
+    if (game.run.qtePrompt != last || game.run.qteBossId != lastBoss)
+    {
+        last = game.run.qtePrompt;
+        lastBoss = game.run.qteBossId;
+        std::printf("QTE t=%.2f prompt=%d boss=%d kind=%d live=%d\n", GetTime(), static_cast<int>(last), lastBoss,
+                    game.run.qteKind, static_cast<int>(game.run.qteChainLive));
+        std::fflush(stdout);
+    }
+}
+
+void sandboxSpawnBiomeBoss(Game& game)
+{
+    sandboxSpawnSignatureBoss(game);
 }
 
 void enterSandbox(Game& game)

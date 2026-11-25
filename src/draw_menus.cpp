@@ -1468,7 +1468,7 @@ void drawSandboxToggleIndicator(const Game& game)
     {
         directorBosses += static_cast<int32_t>(boss.usesDirector && boss.health > 0);
     }
-    const int32_t rows = tacticCount + 1 + (game.autoplay ? 1 : 0) + std::max(1, directorBosses * 2);
+    const int32_t rows = tacticCount + 1 + (game.autoplay ? 1 : 0) + 4 + std::max(1, directorBosses * 2);
     DrawRectangle(x - px(6), y - px(4), panelW, rows * line + px(8),
                   Fade(BLACK, 0.6F));
 
@@ -1492,6 +1492,38 @@ void drawSandboxToggleIndicator(const Game& game)
                  x + labelW + barW + px(8), y, font, c);
         y += line;
     }
+
+    // Boss QTE readout: the live prompt, its timer, chain and finisher state, and per-kind gaps.
+    static constexpr std::array<std::string_view, 6> qteKindNames{
+        "PlateRush", "Constrict", "Rush", "Swallowed", "DraggedUnder", "Juggled"};
+    static constexpr std::array<std::string_view, 10> qtePromptNames{
+        "none", "Up", "Left", "Right", "Down", "Shield", "Dash", "Parry", "Nerve", "Mash"};
+    const bool qteLive = game.run.qteBossId >= 0 || game.run.qtePrompt != QtePrompt::None;
+    const auto kindName = [&game]() -> std::string_view
+    {
+        return game.run.qteKind >= 0 && game.run.qteKind < static_cast<int32_t>(qteKindNames.size())
+                   ? qteKindNames.at(static_cast<size_t>(game.run.qteKind))
+                   : std::string_view{"none"};
+    };
+    drawText(game, "Boss QTE", x, y, font, Palette::Shield);
+    y += line;
+    const std::string kindLine = qteLive
+        ? std::format("{} boss {} {}", kindName(), game.run.qteBossId,
+                      game.run.qteChainLive ? "chain LIVE" : "chain wait")
+        : std::string("idle");
+    drawText(game, kindLine.c_str(), x, y, font, qteLive ? Palette::Crit : Palette::StructMid);
+    y += line;
+    const auto promptIndex = static_cast<size_t>(game.run.qtePrompt);
+    const std::string promptLine = game.run.qtePrompt == QtePrompt::None
+        ? std::string("prompt none")
+        : std::format("prompt {} {:.2f}/{:.2f}s", qtePromptNames.at(promptIndex), game.run.qteTimer,
+                      game.run.qteTimerMax);
+    drawText(game, promptLine.c_str(), x, y, font, Palette::StructLight);
+    y += line;
+    const std::string finisherLine = std::format("finisher {}  mash {}/{}", game.run.qteFinisherPhase,
+                                                 game.run.qteMashCount, game.run.qteMashTarget);
+    drawText(game, finisherLine.c_str(), x, y, font, Palette::StructMid);
+    y += line;
 
     if (directorBosses == 0)
     {

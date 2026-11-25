@@ -710,7 +710,7 @@ auto drawGame(Game& game) -> void
         drawShipSelect(game);
         break;
     case GameState::GAMEPLAY:
-        if (game.sandbox && !bossQteActive(game))
+        if (game.sandbox) // stays up during Boss QTEs: the readout is for checking them
         {
             drawSandboxToggleIndicator(game);
         }

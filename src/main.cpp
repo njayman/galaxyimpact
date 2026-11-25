@@ -85,6 +85,19 @@ auto main(int argc, char** argv) -> int
         enterSandbox(game);
         game.autoplay = autoplay;
     }
+    // ponytail: test hook, starts a sandbox at a wave so biomes can be checked without key timing
+    if (sandbox)
+    {
+        if (const char* wave = argValue(argc, argv, "--wave"))
+        {
+            game.run.waveNumber = std::max(1, static_cast<int32_t>(std::strtol(wave, nullptr, 10)));
+        }
+        if (std::any_of(argv + 1, argv + argc, [](const char* arg)
+                        { return std::strcmp(arg, "--biome-boss") == 0; }))
+        {
+            sandboxSpawnBiomeBoss(game);
+        }
+    }
     if (autoplay)
     {
         game.autoplaySeed = seed;
