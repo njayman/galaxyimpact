@@ -561,7 +561,11 @@ void resolveBeltbreakerRushHit(Game& game, Boss& plate)
         plate.dazedTimer = UpdateConstants::beltbreakerRushStagger;
         const auto amount =
             std::max(1, static_cast<int32_t>(static_cast<float>(plate.maxHealth) * damageFrac));
-        damageBoss(game, plate, amount);
+        const int32_t plateDamage = beltbreakerPlateQteDamage(plate, amount);
+        if (plateDamage > 0)
+        {
+            damageBoss(game, plate, plateDamage);
+        }
         playSFX(game, game.resources.sounds.critical);
         triggerBossShieldDashShake(game);
     }

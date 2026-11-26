@@ -739,12 +739,13 @@ void updateGameplay(Game& game, float deltaTime)
 
             if (boss.isWreckwormHead)
             {
+                // The body does not die with the head: every live segment fights on alone.
                 for (auto& other : game.run.bosses)
                 {
                     if (other.isWreckwormSegment && other.segmentOwnerId == boss.instanceId &&
                         other.health > 0)
                     {
-                        other.health = 0;
+                        freeWreckwormSegment(other);
                     }
                 }
             }

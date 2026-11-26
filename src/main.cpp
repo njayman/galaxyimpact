@@ -97,6 +97,11 @@ auto main(int argc, char** argv) -> int
         {
             sandboxSpawnBiomeBoss(game);
         }
+        if (std::any_of(argv + 1, argv + argc, [](const char* arg)
+                        { return std::strcmp(arg, "--kill-head") == 0; }))
+        {
+            sandboxKillWreckwormHead(game);
+        }
     }
     if (autoplay)
     {

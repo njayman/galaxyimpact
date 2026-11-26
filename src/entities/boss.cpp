@@ -225,7 +225,7 @@ void updateBossMovement(Game& game, float deltaTime, Boss& boss, Vector2 bossCen
         boss.meleeStompTimer = 0;
     }
 
-    if (boss.isWreckwormSegment)
+    if (boss.isWreckwormSegment && !boss.wreckwormFreed)
     {
         return;
     }
@@ -1652,7 +1652,7 @@ void updateBoss(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter)
         return;
     }
 
-    if (boss.isWreckwormSegment)
+    if (boss.isWreckwormSegment && !boss.wreckwormFreed)
     {
         return;
     }

@@ -400,9 +400,16 @@ void updateBossQte(Game& game, float deltaTime)
             else
             {
                 // The Kraken's core takes the shot, like a staggered tentacle's hit.
-                damageBoss(game, *target,
-                           std::max(1, static_cast<int32_t>(static_cast<float>(target->maxHealth) * run.qteFinisherCharge)),
-                           true, false, target->isKraken);
+                int32_t amount =
+                    std::max(1, static_cast<int32_t>(static_cast<float>(target->maxHealth) * run.qteFinisherCharge));
+                if (target->isBeltbreakerPlate)
+                {
+                    amount = beltbreakerPlateQteDamage(*target, amount);
+                }
+                if (amount > 0)
+                {
+                    damageBoss(game, *target, amount, true, false, target->isKraken);
+                }
             }
             if (owner->health > 0)
             {

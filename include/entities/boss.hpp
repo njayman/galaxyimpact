@@ -199,6 +199,7 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     float wreckwormStretch = 1.0F; // segment: its link length (fraction of the spacing); head: its recent speed
     bool wreckwormRepositioning = false;
     bool wreckwormDetached = false;
+    bool wreckwormFreed = false; // head dead: this segment fights on alone (see freeWreckwormSegment)
     Vector2 wreckwormPrevPosition{};
     Vector2 wreckwormVelocity{};
 

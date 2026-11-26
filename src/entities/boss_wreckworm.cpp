@@ -315,6 +315,23 @@ auto wreckwormDashRushTravelDuration(const Game& game, int32_t segmentCount) -> 
     return travelDist / (chargeDashSpeed * wreckwormDashSpeedMult);
 }
 
+void freeWreckwormSegment(Boss& segment)
+{
+    segment.wreckwormFreed = true;
+    segment.wreckwormDetached = false;
+    segment.moveset = {BossAttack::Barrage, BossAttack::Spread, BossAttack::ChargeDash};
+    segment.attack = BossAttack::Barrage;
+    segment.state = BossState::IDLE;
+    segment.stateTimer = 0;
+    segment.attackTimer = 2.0F;
+    segment.barrageTimer = 0;
+}
+
+auto beltbreakerPlateQteDamage(const Boss& plate, int32_t amount) -> int32_t
+{
+    return std::min(amount, plate.health - 1);
+}
+
 auto findWreckwormSegment(Game& game, int32_t headId, int32_t segmentIndex) -> Boss*
 {
     for (auto& boss : game.run.bosses)

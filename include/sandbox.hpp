@@ -8,6 +8,7 @@
 
 void enterSandbox(Game& game);
 void sandboxSpawnBiomeBoss(Game& game);
+void sandboxKillWreckwormHead(Game& game);
 void sandboxLogQtePrompt(const GameplayState& run);
 auto updateAutoplayBot(Game& game, float deltaTime) -> bool;
 auto autoplayHabitName(const Game& game) -> const char*;

@@ -347,6 +347,10 @@ void updateBanished(Game& game, Boss& boss, float deltaTime);
 void damageBanishedEyeBurst(Game& game, Boss& boss, int32_t divisor);
 void spawnSlagmaw(Game& game, int32_t wave);
 void spawnSlagmawDrifterBreak(Game& game, Vector2 position, int32_t generation);
+// Plates hit by QTE answers or the finisher keep at least 1 HP: only player shots kill them.
+auto beltbreakerPlateQteDamage(const Boss& plate, int32_t amount) -> int32_t;
+// Wreckworm head dead: the segment stops being a passive part and attacks on its own.
+void freeWreckwormSegment(Boss& segment);
 void spawnSlagmawHalfBreak(GameplayState& run, const Boss& original, Vector2 bossCenter,
                            std::vector<Boss>& pendingHalves);
 void updateSafePathSegments(Game& game, float deltaTime);

@@ -785,6 +785,18 @@ void sandboxSpawnBiomeBoss(Game& game)
     sandboxSpawnSignatureBoss(game);
 }
 
+// ponytail: test hook, kills the Wreckworm head so its body can be checked
+void sandboxKillWreckwormHead(Game& game)
+{
+    for (auto& boss : game.run.bosses)
+    {
+        if (boss.isWreckwormHead)
+        {
+            boss.health = 0;
+        }
+    }
+}
+
 void enterSandbox(Game& game)
 {
     resetRun(game);
