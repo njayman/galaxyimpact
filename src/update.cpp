@@ -14,11 +14,11 @@ void triggerShake(Game& /*game*/, float /*intensity*/, float /*duration*/)
     // shield-dash into a boss or on the player taking damage.
 }
 
-void triggerPlayerHitShake(Game& game, float intensity, float duration)
+void triggerPlayerHitShake(GameplayState& run, float intensity, float duration)
 {
-    game.run.shakeIntensity = intensity;
-    game.run.shakeTimer = duration;
-    game.run.shakeDuration = duration;
+    run.shakeIntensity = intensity;
+    run.shakeTimer = duration;
+    run.shakeDuration = duration;
 }
 
 void triggerBossShieldDashShake(Game& game)
@@ -36,55 +36,55 @@ void triggerBossShieldDashShake(Game& game)
     playSFX(game, game.resources.sounds.critical);
 }
 
-void spawnDamageNumber(Game& game, Vector2 position, int32_t amount)
+void spawnDamageNumber(GameplayState& run, Vector2 position, int32_t amount)
 {
     constexpr float damageNumberLife = 0.6F;
     constexpr float jitterRange = 10.0F;
     const Vector2 jittered{
         .x = position.x + (static_cast<float>(GetRandomValue(-100, 100)) / 100.0F) * jitterRange,
         .y = position.y};
-    game.run.damageNumbers.push_back(DamageNumber{.position = jittered,
+    run.damageNumbers.push_back(DamageNumber{.position = jittered,
                                                   .amount = amount,
                                                   .timer = damageNumberLife,
                                                   .maxTimer = damageNumberLife});
 }
 
-void updateDamageNumbers(Game& game, float deltaTime)
+void updateDamageNumbers(GameplayState& run, float deltaTime)
 {
     constexpr float riseSpeed = 45.0F;
-    for (auto& number : game.run.damageNumbers)
+    for (auto& number : run.damageNumbers)
     {
         number.position.y -= riseSpeed * deltaTime;
         number.timer -= deltaTime;
     }
-    std::erase_if(game.run.damageNumbers, [](const DamageNumber& n) { return n.timer <= 0; });
+    std::erase_if(run.damageNumbers, [](const DamageNumber& n) { return n.timer <= 0; });
 }
 
-void updateWeaponDowngrade(Game& game, float deltaTime)
+void updateWeaponDowngrade(GameplayState& run, float deltaTime)
 {
-    if (!game.run.weaponDowngrade.has_value())
+    if (!run.weaponDowngrade.has_value())
     {
         return;
     }
 
-    auto& downgrade = *game.run.weaponDowngrade;
+    auto& downgrade = *run.weaponDowngrade;
     downgrade.timer -= deltaTime;
     if (downgrade.timer > 0)
     {
         return;
     }
 
-    for (auto& weapon : game.run.weapons)
+    for (auto& weapon : run.weapons)
     {
         if (weapon.type == downgrade.type)
         {
             weapon.disabled = false;
-            game.run.achievementToast = std::string(effectiveWeaponName(weapon)) + " restored!";
-            game.run.achievementToastTimer = 3.0F;
+            run.achievementToast = std::string(effectiveWeaponName(weapon)) + " restored!";
+            run.achievementToastTimer = 3.0F;
             break;
         }
     }
-    game.run.weaponDowngrade = std::nullopt;
+    run.weaponDowngrade = std::nullopt;
 }
 
 void triggerHitPause(Game& /*game*/, float /*duration*/)
@@ -95,7 +95,7 @@ void triggerHitPause(Game& /*game*/, float /*duration*/)
 
 void duckBGM(Game& game) { game.resources.bgm.duckTimer = bgmDuckDuration; }
 
-void spawnKillExplosion(Game& game, Vector2 position, Color color, int32_t particleCount,
+void spawnKillExplosion(GameplayState& run, Vector2 position, Color color, int32_t particleCount,
                         float speedScale)
 {
     for (int i = 0; i < particleCount; i++)
@@ -105,7 +105,7 @@ void spawnKillExplosion(Game& game, Vector2 position, Color color, int32_t parti
         const Vector2 velocity{.x = std::cos(angle) * speed, .y = std::sin(angle) * speed};
         const float life = static_cast<float>(GetRandomValue(30, 60)) / 100.0F;
 
-        game.run.deathParticles.push_back(
+        run.deathParticles.push_back(
             Particle{.position = position,
                      .velocity = velocity,
                      .radius = static_cast<float>(GetRandomValue(2, 4)) * speedScale,
@@ -178,7 +178,7 @@ auto updateBanishedEntryCutscene(Game& game, float deltaTime) -> bool
         if (game.run.bossCutsceneTimer <= 0)
         {
             game.run.bossCutscenePhase = 0;
-            spawnBanished(game);
+            spawnBanished(game.run);
             triggerShake(game, 8, 0.4F);
         }
         return true;
@@ -331,18 +331,18 @@ auto updateBossCutscene(Game& game, float deltaTime) -> bool
 
 // Rustbloom's near bloom pods (parallax 0.8) wobble when the ship moves through them, then ring
 // down. Same pod placement as drawRustbloomBackground.
-void updatePodJiggle(Game& game, float deltaTime)
+void updatePodJiggle(GameplayState& run, float deltaTime)
 {
-    auto& jiggle = game.run.podJiggle;
+    auto& jiggle = run.podJiggle;
     std::erase_if(jiggle, [&](auto& entry) { return (entry.second *= std::exp(-2.2F * deltaTime)) < 0.01F; });
-    if (currentBiome(game.run.waveNumber) != Biome::Rustbloom)
+    if (currentBiome(run.waveNumber) != Biome::Rustbloom)
     {
         jiggle.clear();
-        game.run.tendrilPull.clear();
+        run.tendrilPull.clear();
         return;
     }
     constexpr float cell = rustbloomPodCellSize;
-    const Player& player = game.run.player;
+    const Player& player = run.player;
     const Vector2 shift = Vector2Scale(player.position, 0.2F);
     const Vector2 layer = Vector2Subtract(player.position, shift);
     const float moving = std::clamp(Vector2Length(player.velocity) / std::max(player.speed, 1.0F), 0.0F, 1.0F);
@@ -384,10 +384,10 @@ void updatePodJiggle(Game& game, float deltaTime)
                                                0.1F, 0.9F);
                 const Vector2 onLine = Vector2Add(center, Vector2Scale(span, along));
                 const int64_t key = rustbloomPodKey(x, y, cell) * 2 + dir;
-                auto found = game.run.tendrilPull.find(key);
-                if (Vector2Distance(onLine, player.position) < player.radius && (found == game.run.tendrilPull.end() || !found->second.hooked))
+                auto found = run.tendrilPull.find(key);
+                if (Vector2Distance(onLine, player.position) < player.radius && (found == run.tendrilPull.end() || !found->second.hooked))
                 {
-                    TendrilPull& pull = game.run.tendrilPull[key];
+                    TendrilPull& pull = run.tendrilPull[key];
                     pull.hooked = true;
                     pull.at = along;
                     pull.cellX = x;
@@ -402,7 +402,7 @@ void updatePodJiggle(Game& game, float deltaTime)
     constexpr float maxStretch = 55.0F;
     constexpr float stiffness = 170.0F;
     constexpr float damping = 5.0F;
-    std::erase_if(game.run.tendrilPull,
+    std::erase_if(run.tendrilPull,
                   [&](auto& entry)
                   {
                       TendrilPull& pull = entry.second;
@@ -440,10 +440,10 @@ void updatePodJiggle(Game& game, float deltaTime)
 }
 
 // A radial burst's shock ring: races out from where the shots left, fading.
-void spawnBlastRing(Game& game, Vector2 at, float reach)
+void spawnBlastRing(GameplayState& run, Vector2 at, float reach)
 {
     constexpr float life = 0.55F;
-    game.run.blastRings.push_back(
+    run.blastRings.push_back(
         Particle{.position = at, .velocity = {}, .radius = reach, .life = life, .maxLife = life, .color = Palette::Accent});
 }
 
@@ -493,7 +493,7 @@ void updateGameplay(Game& game, float deltaTime)
     // The tutorial owns the run first: a dialog can freeze it, and Esc opens its pause menu.
     if (game.sandbox)
     {
-        sandboxLogQtePrompt(game);
+        sandboxLogQtePrompt(game.run);
     }
     if (updateTutorial(game, deltaTime))
     {
@@ -517,7 +517,7 @@ void updateGameplay(Game& game, float deltaTime)
     }
     std::erase_if(game.run.blastRings, [](const Particle& p) { return p.life <= 0; });
     updatePunctumInfall(game, deltaTime);
-    updatePodJiggle(game, deltaTime);
+    updatePodJiggle(game.run, deltaTime);
     updateNerveLaserStorm(game, deltaTime);
 
     if (game.sandbox)
@@ -549,7 +549,7 @@ void updateGameplay(Game& game, float deltaTime)
         updateAbilityCharges(game, deltaTime);
         updatePlayerMovement(game, deltaTime);
     }
-    updateShieldAndBarrier(game, deltaTime);
+    updateShieldAndBarrier(game.run, deltaTime);
     if (!cutsceneLocked)
     {
         updateWeapons(game, deltaTime);
@@ -565,9 +565,9 @@ void updateGameplay(Game& game, float deltaTime)
     updateDroneContact(game, deltaTime);
     updateTurrets(game, deltaTime);
     updateFlamethrower(game, deltaTime);
-    updateSolarForgeEnemyFireParticles(game, deltaTime);
-    updateChainLightningBolts(game, deltaTime);
-    updateSniperShots(game, deltaTime);
+    updateSolarForgeEnemyFireParticles(game.run, deltaTime);
+    updateChainLightningBolts(game.run, deltaTime);
+    updateSniperShots(game.run, deltaTime);
     updatePlayerBuffs(game, deltaTime);
     updateWaveSpawner(game, deltaTime);
     updateBlackHole(game, deltaTime);
@@ -575,7 +575,7 @@ void updateGameplay(Game& game, float deltaTime)
     updateWormhole(game, deltaTime);
     updateEliteHazards(game, deltaTime);
     updateBeltbreakerRubble(game, deltaTime);
-    updateMagmaDensity(game, deltaTime);
+    updateMagmaDensity(game.run, deltaTime);
 
     if (game.run.player.health > 0 && game.run.blackhole.active &&
         Vector2Distance(game.run.player.position, game.run.blackhole.position) <=
@@ -637,7 +637,7 @@ void updateGameplay(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(boss.burnDamageAccum);
                 damageBoss(game, boss, tick, false, true);
-                recordDamage(game, DamageSource::Elemental, tick);
+                recordDamage(game.run, DamageSource::Elemental, tick);
                 boss.burnDamageAccum -= static_cast<float>(tick);
             }
         }
@@ -655,7 +655,7 @@ void updateGameplay(Game& game, float deltaTime)
         updateWreckwormChain(game, boss, deltaTime);
         updateWreckwormSegmentVolley(game, boss, deltaTime);
         updateKrakenTentacle(game, boss, deltaTime);
-        updateKrakenLimbs(game, boss, deltaTime);
+        updateKrakenLimbs(game.run, boss, deltaTime);
         updateKrakenSummon(game, boss, deltaTime);
 
         if (boss.isWreckwormHead && deltaTime > 0)
@@ -674,8 +674,8 @@ void updateGameplay(Game& game, float deltaTime)
     updatePunctumThunder(game, deltaTime);
     updateDebrisSquall(game, deltaTime);
     updateRustPatches(game, deltaTime);
-    updateFluidHazardContact(game);
-    updateTacticTracker(game, deltaTime);
+    updateFluidHazardContact(game.run);
+    updateTacticTracker(game.run, deltaTime);
     updateGasHazards(game, deltaTime);
     updateOrganicMerges(game, deltaTime);
     updateEnemies(game, deltaTime);
@@ -683,7 +683,7 @@ void updateGameplay(Game& game, float deltaTime)
     updateMines(game, deltaTime);
     updatePickups(game, deltaTime);
 
-    filterDeadEntities(game);
+    filterDeadEntities(game.run);
 
     bool anyBossKilledThisFrame = false;
     std::vector<Boss> pendingSlagmawHalves;
@@ -721,7 +721,7 @@ void updateGameplay(Game& game, float deltaTime)
         {
             boss.health = 0;
             game.run.score += 100;
-            spawnKillExplosion(game, bossCenter, boss.baseColor, 14, 1.2F);
+            spawnKillExplosion(game.run, bossCenter, boss.baseColor, 14, 1.2F);
             playSFX(game, game.resources.sounds.explosion);
             if (boss.isWreckwormSegment)
             {
@@ -777,7 +777,7 @@ void updateGameplay(Game& game, float deltaTime)
             BossDeathShockwave{.timer = UpdateConstants::bossDeathShockwaveDuration,
                                .position = bossCenter,
                                .hit = false});
-        spawnKillExplosion(game, bossCenter, boss.baseColor, 40, 2.2F);
+        spawnKillExplosion(game.run, bossCenter, boss.baseColor, 40, 2.2F);
 
         if (game.run.player.health > 0)
         {
@@ -801,7 +801,7 @@ void updateGameplay(Game& game, float deltaTime)
         }
         else if (boss.slagmawBreaksIntoHalves)
         {
-            spawnSlagmawHalfBreak(game, boss, bossCenter, pendingSlagmawHalves);
+            spawnSlagmawHalfBreak(game.run, boss, bossCenter, pendingSlagmawHalves);
         }
     }
     for (auto& half : pendingSlagmawHalves)
@@ -853,15 +853,15 @@ void updateGameplay(Game& game, float deltaTime)
     }
 }
 
-void filterDeadEntities(Game& game)
+void filterDeadEntities(GameplayState& run)
 {
-    std::erase_if(game.run.asteroids, [](const Asteroid& a) { return !a.active; });
-    std::erase_if(game.run.bullets, [](const Bullet& b) { return !b.active; });
-    std::erase_if(game.run.bossProjectiles, [](const BossProjectile& p) { return !p.active; });
-    std::erase_if(game.run.enemies, [](const Enemy& e) { return !e.active; });
-    std::erase_if(game.run.eliteHazards, [](const EliteHazard& h) { return !h.active; });
-    std::erase_if(game.run.pickups, [](const Pickup& p) { return !p.active; });
-    std::erase_if(game.run.mines, [](const Mine& m) { return !m.active; });
+    std::erase_if(run.asteroids, [](const Asteroid& a) { return !a.active; });
+    std::erase_if(run.bullets, [](const Bullet& b) { return !b.active; });
+    std::erase_if(run.bossProjectiles, [](const BossProjectile& p) { return !p.active; });
+    std::erase_if(run.enemies, [](const Enemy& e) { return !e.active; });
+    std::erase_if(run.eliteHazards, [](const EliteHazard& h) { return !h.active; });
+    std::erase_if(run.pickups, [](const Pickup& p) { return !p.active; });
+    std::erase_if(run.mines, [](const Mine& m) { return !m.active; });
 }
 
 void updateBgParticles(Game& game)
@@ -1033,9 +1033,9 @@ auto UpdateGame(Game& game, float deltaTime) -> bool
     updatePointerHold(game);
 
     updateBgParticles(game);
-    updateDeathParticles(game, deltaTime);
-    updateDamageNumbers(game, deltaTime);
-    updateWeaponDowngrade(game, deltaTime);
+    updateDeathParticles(game.run, deltaTime);
+    updateDamageNumbers(game.run, deltaTime);
+    updateWeaponDowngrade(game.run, deltaTime);
     updateBgmLayers(game, deltaTime);
     UpdateMusicStream(game.resources.bgm.base);
     UpdateMusicStream(game.resources.bgm.intensity);

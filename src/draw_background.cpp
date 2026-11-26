@@ -998,15 +998,15 @@ void drawDebrisSquall(const Game& game)
     }
 }
 
-void drawRustPatches(const Game& game)
+void drawRustPatches(const GameplayState& run)
 {
     constexpr int32_t sides = 14;
     const auto t = static_cast<float>(GetTime());
-    for (const auto& patch : game.run.rustPatches)
+    for (const auto& patch : run.rustPatches)
     {
         const float ripe = std::clamp(patch.age / rustPatchRipenTime, 0.0F, 1.0F);
-        const bool playerIn = ripe >= 1.0F && CheckCollisionCircles(game.run.player.position,
-                                                                    game.run.player.radius * 0.5F,
+        const bool playerIn = ripe >= 1.0F && CheckCollisionCircles(run.player.position,
+                                                                    run.player.radius * 0.5F,
                                                                     patch.position, patch.radius);
         // Ragged rim: each vertex keeps its own hashed reach and breathes slowly.
         std::array<Vector2, sides> rim{};
@@ -1054,16 +1054,16 @@ void drawRustPatches(const Game& game)
     }
 }
 
-void drawPunctumLightning(const Game& game)
+void drawPunctumLightning(const GameplayState& run)
 {
-    if (game.run.punctumThunderFlashTimer <= 0)
+    if (run.punctumThunderFlashTimer <= 0)
     {
         return;
     }
 
-    const float frac = game.run.punctumThunderFlashTimer / punctumThunderFlashDuration;
-    const Vector2 start = game.run.punctumThunderBoltOrigin;
-    const Vector2 toPlayer = Vector2Subtract(game.run.player.position, start);
+    const float frac = run.punctumThunderFlashTimer / punctumThunderFlashDuration;
+    const Vector2 start = run.punctumThunderBoltOrigin;
+    const Vector2 toPlayer = Vector2Subtract(run.player.position, start);
     const float length = Vector2Length(toPlayer);
     if (length < 1.0F)
     {
@@ -1077,7 +1077,7 @@ void drawPunctumLightning(const Game& game)
     for (int32_t i = 1; i <= segments; i++)
     {
         const float t = static_cast<float>(i) / static_cast<float>(segments);
-        const float jitterSeed = game.run.punctumThunderBoltSeed + static_cast<float>(i) * 3.7F;
+        const float jitterSeed = run.punctumThunderBoltSeed + static_cast<float>(i) * 3.7F;
         const float jitter = (hashNoise(jitterSeed) - 0.5F) * length * 0.12F;
         const Vector2 point = Vector2Add(Vector2Add(start, Vector2Scale(dir, length * t)),
                                          Vector2Scale(perp, jitter));
@@ -1176,28 +1176,28 @@ void drawBlackHoleTwirl(Vector2 center, float radius,
 // Entry cutscene, in the realm. Phase 11: the Kraken's drained husk hangs still while the tear
 // shuts behind the ship. Phase 12: Banished breaks out of it; tendrils burst through, the husk
 // sheds as flat shards, and the seals close in round the new body. Ends on the fight's first frame.
-void drawKrakenRemains(const Game& game)
+void drawKrakenRemains(const GameplayState& run)
 {
     const auto t = static_cast<float>(GetTime());
     const Vector2 center{};
-    const Vector2 toShip = Vector2Subtract(game.run.player.position, center);
+    const Vector2 toShip = Vector2Subtract(run.player.position, center);
     const Color huskColor = ColorLerp(Palette::StructMid, Palette::PunctumHaze, 0.15F);
 
-    if (game.run.bossCutscenePhase == 11)
+    if (run.bossCutscenePhase == 11)
     {
         // it starts to shake just before it breaks
-        const float dread = std::clamp(1.0F - game.run.bossCutsceneTimer / 0.8F, 0.0F, 1.0F);
+        const float dread = std::clamp(1.0F - run.bossCutsceneTimer / 0.8F, 0.0F, 1.0F);
         const Vector2 jitter{.x = std::sin(t * 61.0F) * 3.0F * dread, .y = std::cos(t * 47.0F) * 3.0F * dread};
         drawKrakenShape(Vector2Add(center, jitter), krakenHuskRadius, 7.0F, huskColor, toShip, 0.15F,
                         Palette::StructDark);
         return;
     }
 
-    if (game.run.bossCutscenePhase == 12)
+    if (run.bossCutscenePhase == 12)
     {
-        const float q = std::clamp(1.0F - game.run.bossCutsceneTimer / banishedBreakApartDuration, 0.0F, 1.0F);
+        const float q = std::clamp(1.0F - run.bossCutsceneTimer / banishedBreakApartDuration, 0.0F, 1.0F);
         const float shed = std::clamp(q / 0.6F, 0.0F, 1.0F);
-        const auto seed = static_cast<float>(game.run.bossSpawnCount + 1); // the Banished about to spawn
+        const auto seed = static_cast<float>(run.bossSpawnCount + 1); // the Banished about to spawn
 
         if (shed < 1.0F)
         {
@@ -1223,7 +1223,7 @@ void drawKrakenRemains(const Game& game)
             drawBanishedStub(center, banishedSize, seed, slot, reach, banishedTendril);
         }
         const float reveal = std::clamp((q - 0.25F) / 0.75F, 0.0F, 1.0F);
-        const Vector2 ship = game.run.player.position;
+        const Vector2 ship = run.player.position;
         drawBanishedBody(center, banishedSize, seed, reveal * reveal * (3.0F - 2.0F * reveal), 0, 0, 0,
                          std::atan2(ship.y - center.y, ship.x - center.x));
     }
@@ -1232,11 +1232,11 @@ void drawKrakenRemains(const Game& game)
 // The Banished realm: no stars. Mid,
 // huge broken seal rings and chain links in ash bone that light pale gold while the eye is open;
 // near, ash motes rising. Mid and near tile on the wraparound strip so the wrap shows no seam.
-void drawBanishedRealm(const Game& game)
+void drawBanishedRealm(const GameplayState& run)
 {
     const auto t = static_cast<float>(GetTime());
-    const Vector2 ship = game.run.player.position;
-    const bool eyeOpen = std::ranges::any_of(game.run.bosses, [](const Boss& b)
+    const Vector2 ship = run.player.position;
+    const bool eyeOpen = std::ranges::any_of(run.bosses, [](const Boss& b)
                                              { return b.isBanished && b.banishedStage == 1; });
     const Color bone = eyeOpen ? ColorLerp(banishedBone, Palette::Crit, 0.6F) : banishedBone;
     const float lift = eyeOpen ? 1.6F : 1.0F;
@@ -1260,9 +1260,9 @@ void drawBanishedRealm(const Game& game)
 
     // far: on arrival the tear the ship came through shuts, fixed on screen
     const Vector2 scar = Vector2Add(ship, Vector2{.x = 360.0F, .y = -190.0F});
-    if (game.run.bossCutscenePhase == 11)
+    if (run.bossCutscenePhase == 11)
     {
-        drawTearPortal(scar, 46.0F, game.run.bossCutsceneTimer / banishedRemainsDuration);
+        drawTearPortal(scar, 46.0F, run.bossCutsceneTimer / banishedRemainsDuration);
     }
 
     // mid: seal rings and chains
@@ -1301,11 +1301,11 @@ void drawBanishedRealm(const Game& game)
 
 // Falling down the tear (cutscene phase 13): broken rings rush out past the ship, slowing to a
 // stop as Punctum's lavender drains to the realm's ash bone.
-void drawRealmTunnel(const Game& game)
+void drawRealmTunnel(const GameplayState& run)
 {
     const auto t = static_cast<float>(GetTime());
-    const Vector2 c = game.run.player.position;
-    const float q = std::clamp(1.0F - game.run.bossCutsceneTimer / banishedTunnelDuration, 0.0F, 1.0F);
+    const Vector2 c = run.player.position;
+    const float q = std::clamp(1.0F - run.bossCutsceneTimer / banishedTunnelDuration, 0.0F, 1.0F);
     const float depth = 2.4F * (1.0F - (1.0F - q) * (1.0F - q));
     const float fade = std::min({1.0F, q * 5.0F, (1.0F - q) * 4.0F});
     DrawRectangleV(Vector2{.x = c.x - 4000, .y = c.y - 4000}, Vector2{.x = 8000, .y = 8000},

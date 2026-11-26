@@ -151,7 +151,7 @@ auto playerHeading(const Game& game, Vector2 bossCenter) -> Vector2
 
 void fireNova(Game& game, Vector2 center, int32_t count)
 {
-    spawnBlastRing(game, center, 260.0F);
+    spawnBlastRing(game.run, center, 260.0F);
     const float offset = randomUnit() * twoPi;
     for (int32_t i = 0; i < count; i++)
     {
@@ -260,11 +260,11 @@ void spawnBladeCage(Game& game)
 }
 
 // Lay out the next run alongside the player, on boss.runSide, in a random direction along it.
-void planStrafeRun(const Game& game, Boss& boss)
+void planStrafeRun(const GameplayState& run, Boss& boss)
 {
     const float sign = GetRandomValue(0, 1) == 0 ? 1.0F : -1.0F;
     boss.runDir = Vector2{.x = -boss.runSide.y * sign, .y = boss.runSide.x * sign};
-    boss.runStart = Vector2Add(Vector2Add(game.run.player.position, Vector2Scale(boss.runSide, strafeOffset)),
+    boss.runStart = Vector2Add(Vector2Add(run.player.position, Vector2Scale(boss.runSide, strafeOffset)),
                                Vector2Scale(boss.runDir, -strafeLead));
     boss.runEnd = Vector2Add(boss.runStart, Vector2Scale(boss.runDir, strafeLength));
     boss.runMirrorShift = Vector2Scale(boss.runSide, -2 * strafeOffset);
@@ -335,7 +335,7 @@ void runStrafe(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
             if (--boss.runsLeft > 0)
             {
                 boss.runSide = Vector2Negate(boss.runSide); // next pass from the other side
-                planStrafeRun(game, boss);
+                planStrafeRun(game.run, boss);
             }
             else
             {
@@ -347,7 +347,7 @@ void runStrafe(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
     }
     default: // step 0: interrupted (phase event); re-plan from where we are
         boss.decoyActive = false;
-        planStrafeRun(game, boss);
+        planStrafeRun(game.run, boss);
         break;
     }
 }
@@ -399,7 +399,7 @@ void startPattern(Game& game, Boss& boss, Vector2 bossCenter, BossPattern patter
     case BossPattern::StrafeRun:
         boss.runsLeft = 2 + boss.phase;
         boss.runSide = Vector2Normalize(Vector2Subtract(bossCenter, game.run.player.position));
-        planStrafeRun(game, boss);
+        planStrafeRun(game.run, boss);
         break;
     case BossPattern::Count:
         break;
@@ -645,9 +645,9 @@ void runIdle(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
 }
 } // namespace
 
-void updateTacticTracker(Game& game, float deltaTime)
+void updateTacticTracker(GameplayState& run, float deltaTime)
 {
-    auto& t = game.run.tactics;
+    auto& t = run.tactics;
     if (deltaTime <= 0)
     {
         return;
@@ -659,10 +659,10 @@ void updateTacticTracker(Game& game, float deltaTime)
         s = s * decay + signal * (1 - decay);
     };
 
-    const Player& player = game.run.player;
+    const Player& player = run.player;
     const Boss* nearest = nullptr;
     float nearestDist = 0;
-    for (const auto& boss : game.run.bosses)
+    for (const auto& boss : run.bosses)
     {
         const Vector2 c = Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F));
         const float d = Vector2Distance(c, player.position);

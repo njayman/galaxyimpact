@@ -125,7 +125,7 @@ void damagePlayer(Game& game, int32_t amount)
         game.run.player.shieldStacks--;
         game.run.player.immunityTimer = 1.0F;
         playSFX(game, game.resources.sounds.hit);
-        triggerPlayerHitShake(game, 3, 0.15F);
+        triggerPlayerHitShake(game.run, 3, 0.15F);
         return;
     }
 
@@ -140,7 +140,7 @@ void damagePlayer(Game& game, int32_t amount)
         game.run.player.secondWindReady = false;
         game.run.player.health = 1.0F;
         playSFX(game, game.resources.sounds.victory);
-        triggerPlayerHitShake(game, 8, 0.3F);
+        triggerPlayerHitShake(game.run, 8, 0.3F);
         return;
     }
 
@@ -149,18 +149,18 @@ void damagePlayer(Game& game, int32_t amount)
         game.state = GameState::GAME_OVER;
         game.menuIndex = 0;
         playSFX(game, game.resources.sounds.defeat);
-        triggerPlayerHitShake(game, 12, 0.5F);
+        triggerPlayerHitShake(game.run, 12, 0.5F);
         triggerHitPause(game, 0.15F);
-        spawnDeathExplosion(game);
+        spawnDeathExplosion(game.run);
     }
     else
     {
         playSFX(game, game.resources.sounds.hit);
-        triggerPlayerHitShake(game, 4, 0.2F);
+        triggerPlayerHitShake(game.run, 4, 0.2F);
     }
 }
 
-void spawnDeathExplosion(Game& game)
+void spawnDeathExplosion(GameplayState& run)
 {
     const std::array<Color, 3> debrisColors{Palette::Accent, Palette::Crit, Palette::Haze};
 
@@ -171,8 +171,8 @@ void spawnDeathExplosion(Game& game)
         const Vector2 velocity{.x = std::cos(angle) * speed, .y = std::sin(angle) * speed};
         const float life = static_cast<float>(GetRandomValue(60, 100)) / 100.0F;
 
-        game.run.deathParticles.push_back(
-            Particle{.position = game.run.player.position,
+        run.deathParticles.push_back(
+            Particle{.position = run.player.position,
                      .velocity = velocity,
                      .radius = static_cast<float>(GetRandomValue(2, 5)),
                      .life = life,
@@ -182,15 +182,15 @@ void spawnDeathExplosion(Game& game)
     }
 }
 
-void updateDeathParticles(Game& game, float deltaTime)
+void updateDeathParticles(GameplayState& run, float deltaTime)
 {
-    for (auto& p : game.run.deathParticles)
+    for (auto& p : run.deathParticles)
     {
         p.position = Vector2Add(p.position, p.velocity);
         p.life -= deltaTime;
     }
 
-    std::erase_if(game.run.deathParticles, [](const Particle& p) { return p.life <= 0; });
+    std::erase_if(run.deathParticles, [](const Particle& p) { return p.life <= 0; });
 }
 
 void updateBossDeathShockwave(Game& game, float deltaTime)
@@ -253,14 +253,14 @@ void updateBossDeathShockwave(Game& game, float deltaTime)
 }
 
 // Blight Gate: the exit mouth the player just came out of leaves (or refreshes) a spore cloud.
-void leaveBlightGateSpores(Game& game)
+void leaveBlightGateSpores(GameplayState& run)
 {
-    const Vector2 playerPos = game.run.player.position;
-    const Vector2 exitMouth = Vector2Distance(playerPos, game.run.wormhole.positionA) <
-                                      Vector2Distance(playerPos, game.run.wormhole.positionB)
-                                  ? game.run.wormhole.positionA
-                                  : game.run.wormhole.positionB;
-    for (auto& cloud : game.run.gasHazards)
+    const Vector2 playerPos = run.player.position;
+    const Vector2 exitMouth = Vector2Distance(playerPos, run.wormhole.positionA) <
+                                      Vector2Distance(playerPos, run.wormhole.positionB)
+                                  ? run.wormhole.positionA
+                                  : run.wormhole.positionB;
+    for (auto& cloud : run.gasHazards)
     {
         if (cloud.spores && Vector2Equals(cloud.position, exitMouth) != 0)
         {
@@ -268,7 +268,7 @@ void leaveBlightGateSpores(Game& game)
             return;
         }
     }
-    game.run.gasHazards.push_back(GasHazard{.position = exitMouth,
+    run.gasHazards.push_back(GasHazard{.position = exitMouth,
                                             .radius = blightGateSporeRadius,
                                             .seed = static_cast<float>(GetRandomValue(0, 10000)),
                                             .life = blightGateSporeLifetime,
@@ -391,7 +391,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
     }
     if (exitedWormhole && currentBiome(game.run.waveNumber) == Biome::Rustbloom)
     {
-        leaveBlightGateSpores(game);
+        leaveBlightGateSpores(game.run);
     }
 
     game.run.player.velocity = Vector2Subtract(game.run.player.position, startPosition);
@@ -495,7 +495,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
         if (!game.run.player.dashing && game.run.player.shieldActive && boss.parryStunTimer <= 0)
         {
             boss.parryStunTimer = parryStunDuration;
-            tryComboRefund(game);
+            tryComboRefund(game.run);
             triggerBossShieldDashShake(game);
         }
 
@@ -541,7 +541,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
             {
                 triggerBossShieldDashShake(game);
                 boss.parryStunTimer = parryStunDuration;
-                tryComboRefund(game);
+                tryComboRefund(game.run);
                 if (boss.isKraken)
                 {
                     krakenStaggerSwipingTentacle(boss);
@@ -604,20 +604,20 @@ void updatePlayerMovement(Game& game, float deltaTime)
     }
 }
 
-void updateShieldAndBarrier(Game& game, float deltaTime)
+void updateShieldAndBarrier(GameplayState& run, float deltaTime)
 {
-    if (game.run.player.shieldCooldownTimer > 0)
+    if (run.player.shieldCooldownTimer > 0)
     {
-        game.run.player.shieldCooldownTimer -= deltaTime;
+        run.player.shieldCooldownTimer -= deltaTime;
     }
 }
 
-void tryComboRefund(Game& game)
+void tryComboRefund(GameplayState& run)
 {
-    if (game.run.player.comboActive && game.run.player.comboRefundEligible)
+    if (run.player.comboActive && run.player.comboRefundEligible)
     {
-        game.run.player.comboRefundEligible = false;
-        game.run.player.charges = std::min(UpdateConstants::maxCharges, game.run.player.charges + 1);
+        run.player.comboRefundEligible = false;
+        run.player.charges = std::min(UpdateConstants::maxCharges, run.player.charges + 1);
     }
 }
 
@@ -1404,7 +1404,7 @@ void updateDashWedgesAndBlasts(Game& game, float deltaTime)
                 CheckCollisionCircles(blast.position, dashBlastRadius, enemy.position, enemyCollisionRadius(enemy)))
             {
                 damageEnemy(game, i, dmg);
-                recordDamage(game, DamageSource::Dash, dmg);
+                recordDamage(game.run, DamageSource::Dash, dmg);
             }
         }
         for (auto& boss : game.run.bosses)
@@ -1413,10 +1413,10 @@ void updateDashWedgesAndBlasts(Game& game, float deltaTime)
             if (boss.health > 0 && Vector2Distance(center, blast.position) <= dashBlastRadius + boss.size.x / 2)
             {
                 damageBoss(game, boss, dmg, false);
-                recordDamage(game, DamageSource::Dash, dmg);
+                recordDamage(game.run, DamageSource::Dash, dmg);
             }
         }
-        spawnKillExplosion(game, blast.position, Palette::Charge, 10, 0.9F);
+        spawnKillExplosion(game.run, blast.position, Palette::Charge, 10, 0.9F);
     }
     std::erase_if(game.run.dashBlasts, [](const Particle& p) { return p.life <= 0; });
 }

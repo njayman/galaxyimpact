@@ -1,8 +1,8 @@
 #include "boss_internal.hpp"
 
-void spawnBanished(Game& game)
+void spawnBanished(GameplayState& run)
 {
-    game.run.bossSpawnCount++;
+    run.bossSpawnCount++;
 
     Boss boss{.position = Vector2{.x = -banishedSize / 2, .y = -banishedSize / 2},
               .size = Vector2{.x = banishedSize, .y = banishedSize},
@@ -28,10 +28,10 @@ void spawnBanished(Game& game)
               .hitFlashTimer = 0,
               .shape = BossShape::HexPlated,
               .isBeltbreaker = false,
-              .instanceId = game.run.bossSpawnCount,
+              .instanceId = run.bossSpawnCount,
               .isBanished = true};
 
-    game.run.bosses.push_back(std::move(boss));
+    run.bosses.push_back(std::move(boss));
 }
 
 // Where background seal `index` shows in the world. The background repeats, so there are many
@@ -48,9 +48,9 @@ static auto banishedSealWorld(int32_t index, Vector2 ship, Vector2 near) -> Vect
 // Tentacle stage: the eye rides its background ring (which drifts as the ship moves), and when
 // the ship gets away from that ring it shuts and opens again in the ring nearest the ship. A
 // body left over from the start or the finale dissolves the same way. Attacks go on throughout.
-static void updateBanishedHop(Game& game, Boss& boss, Vector2 center, float deltaTime)
+static void updateBanishedHop(GameplayState& run, Boss& boss, Vector2 center, float deltaTime)
 {
-    const Vector2 ship = game.run.player.position;
+    const Vector2 ship = run.player.position;
     const auto place = [&](Vector2 at) { boss.position = Vector2Subtract(at, Vector2Scale(boss.size, 0.5F)); };
     if (boss.banishedHop > 0)
     {
@@ -179,7 +179,7 @@ static void startBanishedThrow(Boss& boss, Vector2 ship, float angle)
 // The big grab landed: the toss begins. (Also the sandbox's forced QTE.)
 void beginBanishedJuggled(Game& game, Boss& boss, int32_t slot)
 {
-    bossQteBegin(game, boss.instanceId, QteKind::Juggled);
+    bossQteBegin(game.run, boss.instanceId, QteKind::Juggled);
     game.run.player.grabbed = true;
     boss.banishedTossAnchor = boss.banishedIsFar.at(static_cast<size_t>(slot))
                                   ? boss.banishedAnchor.at(static_cast<size_t>(slot))
@@ -194,7 +194,7 @@ void beginBanishedJuggled(Game& game, Boss& boss, int32_t slot)
 void endBanishedJuggled(Game& game, Boss& boss, bool clean)
 {
     (void)clean;
-    bossQteEnd(game);
+    bossQteEnd(game.run);
     game.run.player.grabbed = false;
     boss.banishedTossPhase = 0;
     boss.banishedBigTimer = randomBigGap();
@@ -293,7 +293,7 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
                 boss.banishedStaggered.at(static_cast<size_t>(slot)) = true;
                 boss.banishedTentacleHitFlash.at(static_cast<size_t>(slot)) = UpdateConstants::hitFlashDuration;
             }
-            spawnKillExplosion(game, boss.banishedTossAnchor, Palette::Crit, 30, 1.6F);
+            spawnKillExplosion(game.run, boss.banishedTossAnchor, Palette::Crit, 30, 1.6F);
             playSFX(game, game.resources.sounds.critical);
             triggerBossShieldDashShake(game);
             // The ship goes clean through the bat, shield up, and out the far side.
@@ -364,7 +364,7 @@ static void updateBanishedFinaleQte(Game& game, Boss& boss)
             {
                 // Into the open eye.
                 damageBanishedEyeBurst(game, boss, banishedFinaleEyeDivisor);
-                spawnKillExplosion(game, Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F)), Palette::Crit, 40, 2.0F);
+                spawnKillExplosion(game.run, Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F)), Palette::Crit, 40, 2.0F);
                 boss.banishedFinaleLeft = 0;
                 boss.banishedFinaleMove = 0;
                 boss.banishedEyeTimer = 0.8F;
@@ -378,7 +378,7 @@ static void updateBanishedFinaleQte(Game& game, Boss& boss)
     }
     if (run.qteActionTimer <= 0)
     {
-        bossQteEnd(game); // prompt answered or missed: time runs again and the dash plays out
+        bossQteEnd(game.run); // prompt answered or missed: time runs again and the dash plays out
     }
 }
 
@@ -478,7 +478,7 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
             playSFX(game, game.resources.sounds.bossWindUp);
             if ((last || boss.banishedFinaleDashes % banishedFinaleQteEvery == 0) && qteSlotFree(game))
             {
-                bossQteBegin(game, boss.instanceId, QteKind::Juggled);
+                bossQteBegin(game.run, boss.instanceId, QteKind::Juggled);
                 run.qteThreatDir = Vector2Negate(from);
                 run.qtePrompt = last ? QtePrompt::Parry : qtePromptForThreat(game, run.qteThreatDir, 0);
                 run.qteTimer = banishedDashTell + banishedDashStart / banishedDashSpeed;
@@ -600,7 +600,7 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
     {
         return; // Juggled owns the tentacles
     }
-    updateBanishedHop(game, boss, bossCenter, deltaTime);
+    updateBanishedHop(game.run, boss, bossCenter, deltaTime);
     if (boss.banishedHop <= 0)
     {
         updateBanishedGaze(game, boss, bossCenter, deltaTime); // it also fires from the background

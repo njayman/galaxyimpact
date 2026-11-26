@@ -1,4 +1,3 @@
-#include <cstdio>
 #include "sandbox.hpp"
 
 #include "achievements.hpp"
@@ -58,7 +57,7 @@ auto sandboxBanished(Game& game) -> Boss&
     }
     game.run.waveNumber = 100;
     game.run.inBanishedRealm = true;
-    spawnBanished(game);
+    spawnBanished(game.run);
     game.run.player.position = Vector2{.x = 0, .y = 400};
     return game.run.bosses.back();
 }
@@ -83,16 +82,16 @@ void sandboxSpawnSignatureBoss(Game& game)
     }
 }
 
-void sandboxClearBoard(Game& game)
+void sandboxClearBoard(GameplayState& run)
 {
-    game.run.enemies.clear();
-    game.run.eliteHazards.clear();
-    game.run.asteroids.clear();
-    game.run.bossProjectiles.clear();
-    game.run.mines.clear();
-    game.run.bosses.clear();
-    game.run.bossDeathShockwaves.clear();
-    game.run.rustPatches.clear();
+    run.enemies.clear();
+    run.eliteHazards.clear();
+    run.asteroids.clear();
+    run.bossProjectiles.clear();
+    run.mines.clear();
+    run.bosses.clear();
+    run.bossDeathShockwaves.clear();
+    run.rustPatches.clear();
 }
 
 void sandboxFullHeal(Game& game)
@@ -133,20 +132,20 @@ void sandboxCycleShip(Game& game, int32_t dir)
 
 // Swaps only the first weapon slot to the next weapon type, skipping types already equipped in
 // another slot. The other slots are left alone; the swapped-in weapon starts unevolved.
-void sandboxCycleWeapon(Game& game, int32_t dir)
+void sandboxCycleWeapon(GameplayState& run, int32_t dir)
 {
-    if (game.run.weapons.empty())
+    if (run.weapons.empty())
     {
         return;
     }
-    Weapon& first = game.run.weapons.front();
+    Weapon& first = run.weapons.front();
     const auto count = static_cast<int32_t>(WeaponType::Count);
     auto type = first.type;
     for (int32_t step = 0; step < count; step++)
     {
         type = static_cast<WeaponType>((static_cast<int32_t>(type) + dir + count) % count);
-        const bool equippedElsewhere = std::any_of(game.run.weapons.begin() + 1,
-                                                   game.run.weapons.end(),
+        const bool equippedElsewhere = std::any_of(run.weapons.begin() + 1,
+                                                   run.weapons.end(),
                                                    [type](const Weapon& w) { return w.type == type; });
         if (!equippedElsewhere)
         {
@@ -161,30 +160,30 @@ void sandboxCycleWeapon(Game& game, int32_t dir)
     const auto oldGrant = static_cast<size_t>(weaponGrantSkill.at(static_cast<size_t>(first.type)));
     const auto newGrant = static_cast<size_t>(weaponGrantSkill.at(static_cast<size_t>(type)));
     const int32_t level = std::min(first.level, Skills.at(newGrant).maxLevel);
-    game.run.skillLevels.at(oldGrant) = 0;
-    game.run.skillLevels.at(newGrant) = level;
+    run.skillLevels.at(oldGrant) = 0;
+    run.skillLevels.at(newGrant) = level;
     first = Weapon{.type = type, .level = level};
 }
 
 // Steps the first weapon's level within its skill's range, keeping the skill level in step.
-void sandboxStepWeaponLevel(Game& game, int32_t dir)
+void sandboxStepWeaponLevel(GameplayState& run, int32_t dir)
 {
-    if (game.run.weapons.empty())
+    if (run.weapons.empty())
     {
         return;
     }
-    Weapon& first = game.run.weapons.front();
+    Weapon& first = run.weapons.front();
     const auto grant = static_cast<size_t>(weaponGrantSkill.at(static_cast<size_t>(first.type)));
     first.level = std::clamp(first.level + dir, 1, Skills.at(grant).maxLevel);
-    game.run.skillLevels.at(grant) = first.level;
+    run.skillLevels.at(grant) = first.level;
 }
 
-void sandboxToggleEvolve(Game& game)
+void sandboxToggleEvolve(GameplayState& run)
 {
-    if (!game.run.weapons.empty() &&
-        weaponEvolves.at(static_cast<size_t>(game.run.weapons.front().type)))
+    if (!run.weapons.empty() &&
+        weaponEvolves.at(static_cast<size_t>(run.weapons.front().type)))
     {
-        game.run.weapons.front().evolved = !game.run.weapons.front().evolved;
+        run.weapons.front().evolved = !run.weapons.front().evolved;
     }
 }
 
@@ -266,9 +265,9 @@ void sandboxBossNextPhase(Game& game)
     boss->health = std::max(1, static_cast<int32_t>(static_cast<float>(boss->maxHealth) * target));
 }
 
-void sandboxCycleWave(Game& game, int32_t dir)
+void sandboxCycleWave(GameplayState& run, int32_t dir)
 {
-    game.run.waveNumber = std::max(1, game.run.waveNumber + dir);
+    run.waveNumber = std::max(1, run.waveNumber + dir);
 }
 
 void sandboxDropSelectedPickup(Game& game)
@@ -326,7 +325,7 @@ auto sandboxMenuButtons() -> const std::vector<SandboxMenuButton>&
          [](Game& game)
          {
              // the wave 100 Kraken at 0 HP: its outro, the tear, then the Banished realm
-             sandboxClearBoard(game);
+             sandboxClearBoard(game.run);
              game.run.waveNumber = 100;
              spawnKraken(game, 100);
              game.run.bosses.back().health = 0;
@@ -358,7 +357,7 @@ auto sandboxMenuButtons() -> const std::vector<SandboxMenuButton>&
          [](Game& game) { game.run.tactics = TacticTracker{}; }},
         {[](const Game&) { return std::string("Drop Selected Pickup"); },
          sandboxDropSelectedPickup},
-        {[](const Game&) { return std::string("Clear Board"); }, sandboxClearBoard},
+        {[](const Game&) { return std::string("Clear Board"); }, [](Game& game) { sandboxClearBoard(game.run); }},
         {[](const Game&) { return std::string("Level-Up Picker"); }, startLevelUp},
         {[](const Game&) { return std::string("Full Heal"); }, sandboxFullHeal},
         {[](const Game&) { return std::string("Reset Abilities"); }, sandboxResetAbilities},
@@ -372,9 +371,9 @@ auto sandboxMenuButtons() -> const std::vector<SandboxMenuButton>&
              return std::format("Evolve Weapon: {}",
                                 game.run.weapons.front().evolved ? "ON" : "OFF");
          },
-         sandboxToggleEvolve},
+         [](Game& game) { sandboxToggleEvolve(game.run); }},
         {[](const Game&) { return std::string("Spawn Black Hole"); }, spawnBlackHole},
-        {[](const Game&) { return std::string("Spawn Wormhole"); }, spawnWormholePair},
+        {[](const Game&) { return std::string("Spawn Wormhole"); }, [](Game& game) { spawnWormholePair(game.run); }},
         {[](const Game&) { return std::string("Spawn Warlord"); },
          [](Game& game) { spawnEliteHazard(game, EliteHazardRole::Warlord); }},
         {[](const Game&) { return std::string("Spawn Suppressor"); },
@@ -451,8 +450,8 @@ auto sandboxMenuSteppers() -> const std::vector<SandboxMenuStepper>&
              return std::format("{} ({})", game.run.waveNumber,
                                 biomeName(currentBiome(game.run.waveNumber)));
          },
-         [](Game& game) { sandboxCycleWave(game, -1); },
-         [](Game& game) { sandboxCycleWave(game, 1); }},
+         [](Game& game) { sandboxCycleWave(game.run, -1); },
+         [](Game& game) { sandboxCycleWave(game.run, 1); }},
         {"Ship", [](const Game& game) { return std::string(currentShip(game).name); },
          [](Game& game) { sandboxCycleShip(game, -1); },
          [](Game& game) { sandboxCycleShip(game, 1); }},
@@ -463,8 +462,8 @@ auto sandboxMenuSteppers() -> const std::vector<SandboxMenuStepper>&
                         ? std::string("None")
                         : std::string(effectiveWeaponName(game.run.weapons.front()));
          },
-         [](Game& game) { sandboxCycleWeapon(game, -1); },
-         [](Game& game) { sandboxCycleWeapon(game, 1); }},
+         [](Game& game) { sandboxCycleWeapon(game.run, -1); },
+         [](Game& game) { sandboxCycleWeapon(game.run, 1); }},
         {"Weapon Level",
          [](const Game& game)
          {
@@ -477,8 +476,8 @@ auto sandboxMenuSteppers() -> const std::vector<SandboxMenuStepper>&
                                 Skills.at(static_cast<size_t>(weaponGrantSkill.at(static_cast<size_t>(first.type))))
                                     .maxLevel);
          },
-         [](Game& game) { sandboxStepWeaponLevel(game, -1); },
-         [](Game& game) { sandboxStepWeaponLevel(game, 1); }},
+         [](Game& game) { sandboxStepWeaponLevel(game.run, -1); },
+         [](Game& game) { sandboxStepWeaponLevel(game.run, 1); }},
         {"Pickup",
          [](const Game& game) { return std::string(sandboxPickupName(game.sandboxPickupIndex)); },
          [](Game& game)
@@ -766,17 +765,18 @@ auto sandboxBrowserNextButtonRect(const Game& game) -> Rectangle
 }
 
 // ponytail: test hook, prints each QTE prompt change so the harness can answer it
-void sandboxLogQtePrompt(const Game& game)
+void sandboxLogQtePrompt(const GameplayState& run)
 {
     static QtePrompt last = QtePrompt::None;
     static int32_t lastBoss = -2;
-    if (game.run.qtePrompt != last || game.run.qteBossId != lastBoss)
+    if (run.qtePrompt != last || run.qteBossId != lastBoss)
     {
-        last = game.run.qtePrompt;
-        lastBoss = game.run.qteBossId;
-        std::printf("QTE t=%.2f prompt=%d boss=%d kind=%d live=%d\n", GetTime(), static_cast<int>(last), lastBoss,
-                    game.run.qteKind, static_cast<int>(game.run.qteChainLive));
-        std::fflush(stdout);
+        last = run.qtePrompt;
+        lastBoss = run.qteBossId;
+        std::cout << std::format("QTE t={:.2f} prompt={} boss={} kind={} live={}\n", GetTime(),
+                                 static_cast<int>(last), lastBoss, run.qteKind,
+                                 static_cast<int>(run.qteChainLive))
+                  << std::flush;
     }
 }
 
@@ -854,7 +854,7 @@ void updateSandboxInput(Game& game)
 
     if (IsKeyPressed(KEY_K))
     {
-        sandboxClearBoard(game);
+        sandboxClearBoard(game.run);
     }
 
     if (IsKeyPressed(KEY_L))
@@ -890,12 +890,12 @@ void updateSandboxInput(Game& game)
 
     if (IsKeyPressed(KEY_J))
     {
-        sandboxCycleWeapon(game, IsKeyDown(KEY_LEFT_SHIFT) ? -1 : 1);
+        sandboxCycleWeapon(game.run, IsKeyDown(KEY_LEFT_SHIFT) ? -1 : 1);
     }
 
     if (IsKeyPressed(KEY_X))
     {
-        sandboxToggleEvolve(game);
+        sandboxToggleEvolve(game.run);
     }
 
     if (IsKeyPressed(KEY_PERIOD))
@@ -911,12 +911,12 @@ void updateSandboxInput(Game& game)
     if (IsKeyPressed(KEY_EQUAL))
     {
         const int32_t step = IsKeyDown(KEY_LEFT_SHIFT) ? 10 : 1;
-        sandboxCycleWave(game, step);
+        sandboxCycleWave(game.run, step);
     }
     if (IsKeyPressed(KEY_MINUS))
     {
         const int32_t step = IsKeyDown(KEY_LEFT_SHIFT) ? 10 : 1;
-        sandboxCycleWave(game, -step);
+        sandboxCycleWave(game.run, -step);
     }
 
     if (IsKeyPressed(KEY_N))
@@ -926,7 +926,7 @@ void updateSandboxInput(Game& game)
 
     if (IsKeyPressed(KEY_M))
     {
-        spawnWormholePair(game);
+        spawnWormholePair(game.run);
     }
 
     if (IsKeyPressed(KEY_U))

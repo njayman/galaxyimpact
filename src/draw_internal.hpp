@@ -72,9 +72,9 @@ void drawMenu(const Game& game, const std::string& heading, const std::vector<st
               int32_t y);
 void drawHighScores(const Game& game, int32_t x, int32_t y, const std::vector<int32_t>& scores);
 void drawGameplayWorld(const Game& game);
-void drawPunctumLightning(const Game& game);
+void drawPunctumLightning(const GameplayState& run);
 void drawDebrisSquall(const Game& game);
-void drawRustPatches(const Game& game);
+void drawRustPatches(const GameplayState& run);
 void drawShipHull(ShipClass shipClass, Vector2 p, float r, float angle, Color shipColor);
 void drawShip(const Game& game);
 void drawEngineFlame(Vector2 p, float r, float angle);
@@ -82,9 +82,9 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed);
 void drawEliteHazard(const EliteHazard& hazard, Color body);
 void drawBoss(const Game& game, const Boss& boss);
 void drawOrbitBlades(const Game& game);
-void drawOrbitBladeProjectiles(const Game& game);
-void drawNerveBallProjectiles(const Game& game);
-void drawNerveSpiralProjectiles(const Game& game);
+void drawOrbitBladeProjectiles(const GameplayState& run);
+void drawNerveBallProjectiles(const GameplayState& run);
+void drawNerveSpiralProjectiles(const GameplayState& run);
 void drawShieldIndicator(const Player& player);
 void drawChargeParticles(Vector2 center, float fraction, Color color, float maxRadius,
                          float minRadius);
@@ -123,8 +123,8 @@ void drawBanishedEye(const Boss& boss, Vector2 lookAt);
 void drawBanishedBody(Vector2 center, float size, float seed, float reveal, uint32_t brokenSeals, float eyeGlow,
                       float flash, float facing);
 void drawBanishedStub(Vector2 center, float size, float instanceSeed, int32_t slot, float reach, Color color);
-void drawBanishedRealm(const Game& game);
-void drawRealmTunnel(const Game& game);
+void drawBanishedRealm(const GameplayState& run);
+void drawRealmTunnel(const GameplayState& run);
 // Banished realm palette (docs/design/biomes.md)
 inline constexpr Color banishedVoid{.r = 14, .g = 10, .b = 20, .a = 255};
 inline constexpr Color banishedBone{.r = 207, .g = 200, .b = 184, .a = 255};
@@ -149,9 +149,9 @@ void drawHuskSentinelShape(Vector2 center, float radius, float seed, Vector2 aim
 void drawCarrionSpots(Vector2 center, float radius, float seed, Color color);
 void drawClusterEnemyShape(Vector2 center, float baseRadius, float seed, Color color);
 void drawMeteorBossShape(Vector2 center, float radius, int32_t seed, Color baseColor);
-void drawLavaMole(const Game& game, const Boss& boss, Vector2 center, float flash);
+void drawLavaMole(const GameplayState& run, const Boss& boss, Vector2 center, float flash);
 void drawSlagGob(Vector2 position, float radius, Vector2 velocity);
-void drawMagmaPools(const Game& game);
+void drawMagmaPools(const GameplayState& run);
 void drawSandboxToggleIndicator(const Game& game);
 void drawBossDirectorTells(const Boss& boss, Vector2 center);
 void drawSandboxMenu(const Game& game);
@@ -194,7 +194,7 @@ void drawSquallRockFlame(Vector2 pos, Vector2 along, Vector2 across, float radiu
 void drawSquallRock(Vector2 pos, Vector2 along, float radius, float rotationDeg, float seed);
 void drawBlackHoleGradient(Vector2 center, float radius);
 void drawBlackHoleTwirl(Vector2 center, float radius, const std::vector<BlackHoleDustParticle>& dust);
-void drawKrakenRemains(const Game& game);
+void drawKrakenRemains(const GameplayState& run);
 void drawPlayerBullet(const Bullet& b);
 void drawOrbitRingBlade(Vector2 pos, Color color, bool evolved);
 void drawOrbitShot(Vector2 pos, float radius, bool evolved);

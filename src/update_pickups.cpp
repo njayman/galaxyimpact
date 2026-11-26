@@ -485,7 +485,7 @@ void applySkill(Game& game, SkillType id)
 
     if (const auto kind = weaponForGrantSkill(id); kind.has_value())
     {
-        grantOrLevelWeapon(game, *kind);
+        grantOrLevelWeapon(game.run, *kind);
         if (game.run.skillLevels.at(static_cast<size_t>(id)) >=
             Skills.at(static_cast<size_t>(id)).maxLevel)
         {
@@ -521,9 +521,9 @@ auto weaponForGrantSkill(SkillType id) -> std::optional<WeaponType>
     return std::nullopt;
 }
 
-void grantOrLevelWeapon(Game& game, WeaponType kind)
+void grantOrLevelWeapon(GameplayState& run, WeaponType kind)
 {
-    for (auto& w : game.run.weapons)
+    for (auto& w : run.weapons)
     {
         if (w.type == kind)
         {
@@ -531,7 +531,7 @@ void grantOrLevelWeapon(Game& game, WeaponType kind)
             return;
         }
     }
-    game.run.weapons.push_back(Weapon{.type = kind, .level = 1});
+    run.weapons.push_back(Weapon{.type = kind, .level = 1});
 }
 
 void applyEvolution(Game& game, WeaponType kind)

@@ -134,9 +134,9 @@ auto wormholeFacingVector(WormholeFacing facing) -> Vector2
     return Vector2{.x = 1, .y = 0};
 }
 
-void breakAsteroid(Game& game, const Asteroid& asteroid)
+void breakAsteroid(GameplayState& run, const Asteroid& asteroid)
 {
-    auto& asteroids = game.run.asteroids;
+    auto& asteroids = run.asteroids;
     if (asteroid.tier == AsteroidTier::Small || static_cast<int>(asteroids.size()) >= maxAsteroid)
     {
         return;

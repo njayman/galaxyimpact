@@ -456,7 +456,7 @@ void tryBeginRushQte(Game& game, Boss& boss, Vector2 bossCenter)
     {
         return;
     }
-    bossQteBegin(game, boss.instanceId, QteKind::Rush);
+    bossQteBegin(game.run, boss.instanceId, QteKind::Rush);
     boss.sandboxForcedRush = false;
     game.run.qteThreatDir = Vector2Normalize(boss.chargeVelocity);
     boss.rushPromptsLeft = UpdateConstants::rushQtePrompts;
@@ -466,7 +466,7 @@ void tryBeginRushQte(Game& game, Boss& boss, Vector2 bossCenter)
 
 void endRushQte(Game& game, Boss& boss, bool clean)
 {
-    bossQteEnd(game);
+    bossQteEnd(game.run);
     boss.rushPromptsLeft = 0;
     if (!clean)
     {
@@ -562,7 +562,7 @@ void sandboxForceBossQte(Game& game, Boss& boss, BossAttack attack)
     if (boss.isBeltbreaker)
     {
         beginBeltbreakerPlateRush(game, boss);
-        detachBeltbreakerPlates(game, boss);
+        detachBeltbreakerPlates(game.run, boss);
     }
     else if (boss.isKraken)
     {
@@ -624,7 +624,7 @@ void endBossQteClean(Game& game, Boss& boss)
         endBanishedJuggled(game, boss, true);
         return;
     }
-    bossQteEnd(game);
+    bossQteEnd(game.run);
 }
 
 void applyElementDebuff(Boss& boss, ElementType element, float burnDps)
@@ -748,7 +748,7 @@ void damageBoss(Game& game, Boss& boss, int32_t amount, bool applyShake, bool pi
         boss.health = std::max(1, boss.health);
     }
     boss.hitFlashTimer = UpdateConstants::hitFlashDuration;
-    spawnDamageNumber(game, boss.position, amount);
+    spawnDamageNumber(game.run, boss.position, amount);
 
     if (applyShake)
     {
@@ -951,7 +951,7 @@ static void updateBossWindup(Game& game, float deltaTime, Boss& boss, Vector2 bo
 {
     if (boss.windupTotal <= 0)
     {
-        beginWindup(game, boss);
+        beginWindup(game.run, boss);
     }
     boss.stateTimer -= deltaTime;
     if (!isAimLockedAttack(boss.attack) || boss.stateTimer > aimLockTime)
@@ -995,7 +995,7 @@ static void bossShootSlam(Game& game, float /*deltaTime*/, Boss& boss, Vector2 b
             Vector2Distance(bossCenter, asteroid.position) <= radius + asteroid.radius)
         {
             asteroid.active = false;
-            breakAsteroid(game, asteroid);
+            breakAsteroid(game.run, asteroid);
         }
     }
 
@@ -1225,7 +1225,7 @@ static void bossShootBarrage(Game& game, float deltaTime, Boss& boss, Vector2 bo
             }
             else
             {
-                spawnBlastRing(game, bossCenter, boss.size.x * 0.4F + 140.0F);
+                spawnBlastRing(game.run, bossCenter, boss.size.x * 0.4F + 140.0F);
                 boss.barrageTimer *= barrageRingIntervalMult;
                 boss.barrageAngle += 23.0F * DEG2RAD;
                 for (int32_t shot = barrageRingGap; shot < barrageRingCount; shot++)
@@ -1310,10 +1310,10 @@ static void bossShootHomingBarrage(Game& game, float deltaTime, Boss& boss, Vect
 }
 
 // PlateHurl: the firing phase, one step.
-static void bossShootPlateHurl(Game& game, float /*deltaTime*/, Boss& boss, Vector2 /*bossCenter*/)
+static void bossShootPlateHurl(GameplayState& run, float /*deltaTime*/, Boss& boss, Vector2 /*bossCenter*/)
 {
 
-    for (auto& plate : game.run.bosses)
+    for (auto& plate : run.bosses)
     {
         if (!plate.isBeltbreakerPlate || plate.plateOwnerId != boss.instanceId ||
             !plate.plateAttached || plate.health < plate.maxHealth)
@@ -1323,7 +1323,7 @@ static void bossShootPlateHurl(Game& game, float /*deltaTime*/, Boss& boss, Vect
         const Vector2 plateCenter{.x = plate.position.x + plate.size.x / 2,
                                   .y = plate.position.y + plate.size.y / 2};
         const Vector2 dir =
-            Vector2Normalize(Vector2Subtract(game.run.player.position, plateCenter));
+            Vector2Normalize(Vector2Subtract(run.player.position, plateCenter));
         sendPlateOnExcursion(plate, beltbreakerPlateHurlDuration);
         plate.state = BossState::SHOOTING;
         plate.attack = BossAttack::ChargeDash;
@@ -1565,7 +1565,7 @@ static void updateBossShooting(Game& game, float deltaTime, Boss& boss, Vector2 
 
     if (boss.attack == BossAttack::PlateHurl)
     {
-        bossShootPlateHurl(game, deltaTime, boss, bossCenter);
+        bossShootPlateHurl(game.run, deltaTime, boss, bossCenter);
     }
 
     if (boss.attack == BossAttack::BurrowCharge)
@@ -1574,7 +1574,7 @@ static void updateBossShooting(Game& game, float deltaTime, Boss& boss, Vector2 
                                           deltaTime * (boss.shockwaveSlowTimer > 0 ? boss.shockwaveSlowMult : 1.0F));
         boss.position = Vector2Add(boss.position, step);
         tryBeginRushQte(game, boss, bossCenter);
-        dropMagmaTrail(game, boss, bossCenter, step); // Tunnel Run: the crust splits behind it
+        dropMagmaTrail(game.run, boss, bossCenter, step); // Tunnel Run: the crust splits behind it
     }
 
     if (boss.attack == BossAttack::CoilClamp)
@@ -1734,7 +1734,7 @@ auto bossOnScreen(const Game& game, Vector2 bossCenter) -> bool
 
 // First frame of a wind-up, whoever started it: stretch beam and dash tells to their minimum and
 // place the wormhole portal now, so its tell line can show where the beam will come from.
-void beginWindup(const Game& game, Boss& boss)
+void beginWindup(const GameplayState& run, Boss& boss)
 {
     if (boss.attack == BossAttack::Beam || boss.attack == BossAttack::WormholeBeam)
     {
@@ -1752,7 +1752,7 @@ void beginWindup(const Game& game, Boss& boss)
             static_cast<float>(GetRandomValue(static_cast<int32_t>(wormholeBeamFlankMinDist),
                                               static_cast<int32_t>(wormholeBeamFlankMaxDist)));
         boss.wormholeBeamOrigin =
-            Vector2Add(game.run.player.position, Vector2{.x = std::cos(flankAngle) * flankDist,
+            Vector2Add(run.player.position, Vector2{.x = std::cos(flankAngle) * flankDist,
                                                          .y = std::sin(flankAngle) * flankDist});
     }
 }
@@ -1786,7 +1786,7 @@ void processBeamAttack(Game& game, Boss& boss, Vector2 beamStart, Vector2 beamEn
             CheckCollisionCircleLine(asteroid.position, asteroid.radius, beamStart, beamEnd))
         {
             asteroid.active = false;
-            breakAsteroid(game, asteroid);
+            breakAsteroid(game.run, asteroid);
         }
     }
 
@@ -1818,7 +1818,7 @@ void processBeamAttack(Game& game, Boss& boss, Vector2 beamStart, Vector2 beamEn
         if (boss.parryStunTimer <= 0)
         {
             boss.parryStunTimer = parryStunDuration;
-            tryComboRefund(game);
+            tryComboRefund(game.run);
         }
         return;
     }
@@ -1997,7 +1997,7 @@ void startBossAttack(Game& game, Boss& boss, Vector2 bossCenter)
             boss.chargeVelocity = Vector2Scale(aimDirection, pounceSpeed);
             boss.dashHitPlayer = false;
             boss.magmaTrailDist = 0;
-            spawnBlastRing(game, bossCenter, boss.size.x * 0.5F + 60.0F);
+            spawnBlastRing(game.run, bossCenter, boss.size.x * 0.5F + 60.0F);
             playSFX(game, game.resources.sounds.bossWindUp);
             triggerShake(game, 6, 0.2F);
             break;
@@ -2036,7 +2036,7 @@ void startBossAttack(Game& game, Boss& boss, Vector2 bossCenter)
                                        UpdateConstants::shockwaveStompRadius + asteroid.radius)
             {
                 asteroid.active = false;
-                breakAsteroid(game, asteroid);
+                breakAsteroid(game.run, asteroid);
             }
         }
         for (size_t i = 0; i < game.run.enemies.size(); i++)

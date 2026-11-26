@@ -666,16 +666,16 @@ void flingFromKrakenGrip(Game& game, Boss& kraken)
     const float angle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
     const auto dist = static_cast<float>(GetRandomValue(150, 250));
     auto& player = game.run.player;
-    spawnKillExplosion(game, player.position, Palette::ElementFreeze, 12, 1.0F);
+    spawnKillExplosion(game.run, player.position, Palette::ElementFreeze, 12, 1.0F);
     player.position = Vector2Add(player.position, Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
-    spawnKillExplosion(game, player.position, Palette::ElementFreeze, 12, 1.0F);
+    spawnKillExplosion(game.run, player.position, Palette::ElementFreeze, 12, 1.0F);
     damagePlayer(game, enemyDamage(game, krakenTentaclePlayerDamage));
     playSFX(game, game.resources.sounds.nerveFizzle);
 }
 
 void beginKrakenDraggedUnder(Game& game, Boss& kraken)
 {
-    bossQteBegin(game, kraken.instanceId, QteKind::DraggedUnder);
+    bossQteBegin(game.run, kraken.instanceId, QteKind::DraggedUnder);
     game.run.qtePrompt = QtePrompt::Mash;
     game.run.qteTimer = UpdateConstants::krakenDragMashDuration;
     game.run.qteTimerMax = UpdateConstants::krakenDragMashDuration;
@@ -692,7 +692,7 @@ void beginKrakenDraggedUnder(Game& game, Boss& kraken)
 
 void endKrakenDraggedUnder(Game& game, Boss& kraken, bool clean)
 {
-    bossQteEnd(game);
+    bossQteEnd(game.run);
     kraken.grabPromptsLeft = 0;
     if (!clean)
     {
@@ -700,7 +700,7 @@ void endKrakenDraggedUnder(Game& game, Boss& kraken, bool clean)
         return;
     }
     // The ship cuts itself free; the core stays open for the Punish Window.
-    spawnKillExplosion(game, kraken.snatchPos, Palette::ElementFreeze, 24, 1.4F);
+    spawnKillExplosion(game.run, kraken.snatchPos, Palette::ElementFreeze, 24, 1.4F);
     releaseKrakenGrip(kraken);
     kraken.qteStunTimer = UpdateConstants::qteStunWindow;
     kraken.state = BossState::IDLE;
@@ -909,10 +909,10 @@ void updateKrakenDraggedUnder(Game& game, Boss& kraken, float deltaTime)
             const Vector2 center = krakenBodyCenter(kraken);
             const float exitAngle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
             const Vector2 exitDir{.x = std::cos(exitAngle), .y = std::sin(exitAngle)};
-            spawnKillExplosion(game, run.player.position, Palette::ElementFreeze, 14, 1.0F);
+            spawnKillExplosion(game.run, run.player.position, Palette::ElementFreeze, 14, 1.0F);
             run.player.position = Vector2Add(center, Vector2Scale(exitDir, kraken.size.x / 2 + 260.0F));
             kraken.snatchPos = run.player.position;
-            spawnKillExplosion(game, run.player.position, Palette::ElementFreeze, 14, 1.0F);
+            spawnKillExplosion(game.run, run.player.position, Palette::ElementFreeze, 14, 1.0F);
             const Vector2 pullDir = Vector2Rotate(exitDir, static_cast<float>(GetRandomValue(60, 120)) * DEG2RAD);
             kraken.gripFromMouth = false;
             kraken.gripRoot = Vector2Add(run.player.position, Vector2Scale(pullDir, 320.0F));
@@ -943,7 +943,7 @@ auto krakenPodPosition(const Boss& boss, int32_t podIndex) -> Vector2
                                       .y = std::sin(angle) * boss.size.y / 2 * 0.78F});
 }
 
-void updateKrakenLimbs(Game& game, Boss& boss, float deltaTime)
+void updateKrakenLimbs(GameplayState& run, Boss& boss, float deltaTime)
 {
     if (!boss.isKraken || boss.health <= 0 || boss.krakenEncounter < 2 ||
         boss.krakenCoreExposedTimer > 0 ||
@@ -1001,7 +1001,7 @@ void updateKrakenLimbs(Game& game, Boss& boss, float deltaTime)
         if (boss.limbPhase.at(i) == 1 || boss.limbPhase.at(i) == 2)
         {
             const Vector2 podPos = krakenPodPosition(boss, boss.limbPod.at(i));
-            const Vector2 toPlayer = Vector2Subtract(game.run.player.position, podPos);
+            const Vector2 toPlayer = Vector2Subtract(run.player.position, podPos);
             const float distToPlayer = Vector2Length(toPlayer);
             const Vector2 aimDir =
                 distToPlayer > 1.0F ? Vector2Scale(toPlayer, 1.0F / distToPlayer) : Vector2{.x = 1, .y = 0};
@@ -1034,13 +1034,13 @@ void updateKrakenLimbs(Game& game, Boss& boss, float deltaTime)
                 else if (boss.limbThrowPhase.at(i) == 2 && boss.limbThrowTimer.at(i) <= 0)
                 {
                     const Vector2 podPos = krakenPodPosition(boss, boss.limbPod.at(i));
-                    const Vector2 toPlayer = Vector2Subtract(game.run.player.position, podPos);
+                    const Vector2 toPlayer = Vector2Subtract(run.player.position, podPos);
                     const float dist = Vector2Length(toPlayer);
                     const Vector2 dir = dist > 1.0F ? Vector2Scale(toPlayer, 1.0F / dist)
                                                     : Vector2{.x = 1, .y = 0};
                     const Vector2 launchPos =
                         Vector2Add(podPos, Vector2Scale(dir, krakenLimbNearReach));
-                    game.run.bossProjectiles.push_back(
+                    run.bossProjectiles.push_back(
                         BossProjectile{.position = launchPos,
                                       .velocity = Vector2Scale(dir, krakenLimbHurlSpeed),
                                       .radius = 22,

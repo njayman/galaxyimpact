@@ -138,7 +138,7 @@ auto wreckwormCoilSegmentDeg(const Boss& head, int32_t segmentIndex) -> float
 
 void beginWreckwormConstrict(Game& game, Boss& head)
 {
-    bossQteBegin(game, head.instanceId, QteKind::Constrict);
+    bossQteBegin(game.run, head.instanceId, QteKind::Constrict);
     game.run.qtePrompt = QtePrompt::Mash;
     game.run.qteTimer = UpdateConstants::wreckwormConstrictMashDuration;
     game.run.qteTimerMax = UpdateConstants::wreckwormConstrictMashDuration;
@@ -155,7 +155,7 @@ void beginWreckwormConstrict(Game& game, Boss& head)
 // Either way the coil lets go: the clamp skips to its release, segments rejoin the chain.
 void endWreckwormConstrict(Game& game, Boss& head, bool clean)
 {
-    bossQteEnd(game);
+    bossQteEnd(game.run);
     head.constrictLungeSegment = -1;
     head.stateTimer = std::min(head.stateTimer, wreckwormCoilClampReleaseDuration);
     if (clean)

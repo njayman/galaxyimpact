@@ -303,7 +303,7 @@ void drawBoss(const Game& game, const Boss& boss)
     if (boss.isSlagmaw)
     {
         const float flash = boss.hitFlashTimer > 0 ? boss.hitFlashTimer / UpdateConstants::hitFlashDuration : 0.0F;
-        drawLavaMole(game, boss, bossCenter, flash);
+        drawLavaMole(game.run, boss, bossCenter, flash);
     }
     else if (boss.isWreckwormHead && boss.krakenSnakeVariant)
     {
@@ -836,11 +836,11 @@ void drawSlagGob(Vector2 position, float radius, Vector2 velocity)
 
 // Devour's inhale: a faint gold wedge with streaks flowing down it into the maw.
 // Magma Ram pools: a dark crust ring round molten slag, cooling as it fades, bubbling.
-void drawMagmaPools(const Game& game)
+void drawMagmaPools(const GameplayState& run)
 {
     constexpr Color gold{.r = 255, .g = 188, .b = 72, .a = 255};
     const auto t = static_cast<float>(GetTime());
-    for (const auto& pool : game.run.magmaPools)
+    for (const auto& pool : run.magmaPools)
     {
         const float f = std::clamp(pool.life / magmaPoolLife, 0.0F, 1.0F);
         const float r = magmaPoolRadius;
@@ -2330,7 +2330,7 @@ void drawWormholeMouth(Vector2 position, WormholeFacing facing, float radius, Co
 // Lava mole Slagmaw: basalt body sections trailing the head, a collar of molten crystal petals
 // behind the jaws (folded back while it moves or dives, flared for attacks, locked open once it
 // blooms), and a cracked swell in the crust while it is underground. Erupt and Tunnel Run tells.
-void drawLavaMole(const Game& game, const Boss& boss, Vector2 center, float flash)
+void drawLavaMole(const GameplayState& run, const Boss& boss, Vector2 center, float flash)
 {
     constexpr Color gold{.r = 255, .g = 188, .b = 72, .a = 255};
     // Iron hide: dark brown-grey metal, steel highlights, molten lines between the plates.
@@ -2344,7 +2344,7 @@ void drawLavaMole(const Game& game, const Boss& boss, Vector2 center, float flas
     const bool shooting = boss.state == BossState::SHOOTING;
     const float windup = winding && boss.windupTotal > 0 ? std::clamp(1.0F - boss.stateTimer / boss.windupTotal, 0.0F, 1.0F) : 0.0F;
     const float seen = (1.0F - boss.moleUnder) * boss.ghostFadeAlpha;
-    const bool swallowing = game.run.qteBossId == boss.instanceId;
+    const bool swallowing = run.qteBossId == boss.instanceId;
     const Vector2 face = Vector2Length(boss.slagmawFacing) > 0.01F ? Vector2Normalize(boss.slagmawFacing) : Vector2{.x = 0, .y = 1};
 
     // Tells.
@@ -2547,12 +2547,12 @@ void drawLavaMole(const Game& game, const Boss& boss, Vector2 center, float flas
         }
     }
     rlPopMatrix();
-    if (swallowing && game.run.qtePrompt != QtePrompt::None && game.run.qtePrompt != QtePrompt::Mash &&
-        game.run.qteTimerMax > 0)
+    if (swallowing && run.qtePrompt != QtePrompt::None && run.qtePrompt != QtePrompt::Mash &&
+        run.qteTimerMax > 0)
     {
-        const float left = std::clamp(game.run.qteTimer / game.run.qteTimerMax, 0.0F, 1.0F);
-        const Vector2 gob = Vector2Subtract(game.run.player.position, Vector2Scale(game.run.qteThreatDir, 240.0F * left));
-        drawSlagGob(gob, 13.0F, game.run.qteThreatDir);
+        const float left = std::clamp(run.qteTimer / run.qteTimerMax, 0.0F, 1.0F);
+        const Vector2 gob = Vector2Subtract(run.player.position, Vector2Scale(run.qteThreatDir, 240.0F * left));
+        drawSlagGob(gob, 13.0F, run.qteThreatDir);
     }
 }
 

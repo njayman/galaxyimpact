@@ -139,14 +139,14 @@ struct WaveHitResult
 void triggerShake(Game& game, float intensity, float duration);
 void triggerHitPause(Game& game, float duration);
 void triggerBossShieldDashShake(Game& game);
-void triggerPlayerHitShake(Game& game, float intensity, float duration);
+void triggerPlayerHitShake(GameplayState& run, float intensity, float duration);
 void duckBGM(Game& game);
 auto updateTitle(Game& game) -> bool;
 auto updateShipSelect(Game& game) -> bool;
 auto updatePaused(Game& game) -> bool;
 auto updateGameOver(Game& game) -> bool;
 auto updateEnding(Game& game, float deltaTime) -> bool;
-void tryComboRefund(Game& game);
+void tryComboRefund(GameplayState& run);
 auto chunkDuration(const Game& game) -> float;
 auto dashChunkDuration(const Game& game) -> float;
 auto updateLevelUp(Game& game) -> bool;
@@ -165,7 +165,7 @@ void fireNerveBladeTornado(Game& game);
 void fireNerveBall(Game& game);
 void sniperLineHit(Game& game, Vector2 start, Vector2 end, int32_t dmg);
 void updateDashWedgesAndBlasts(Game& game, float deltaTime);
-void updateSniperShots(Game& game, float deltaTime);
+void updateSniperShots(GameplayState& run, float deltaTime);
 auto hackRayEnd(const Enemy& enemy) -> Vector2;
 void updateOrbitBladeContact(Game& game, float deltaTime);
 void updateOrbitBladeLaunch(Game& game, float deltaTime);
@@ -177,8 +177,8 @@ void updateNerveBallProjectiles(Game& game, float deltaTime);
 void updateNerveSpiralProjectiles(Game& game, float deltaTime);
 void updateBeamContact(Game& game, float deltaTime);
 void damagePlayer(Game& game, int32_t amount);
-void spawnDeathExplosion(Game& game);
-void updateDeathParticles(Game& game, float deltaTime);
+void spawnDeathExplosion(GameplayState& run);
+void updateDeathParticles(GameplayState& run, float deltaTime);
 auto updateBossCutscene(Game& game, float deltaTime) -> bool;
 auto updateBanishedEntryCutscene(Game& game, float deltaTime) -> bool;
 void updateGameplay(Game& game, float deltaTime);
@@ -186,7 +186,7 @@ auto resolveExpandingWaveHit(Game& game, Vector2 from, float radius,
                              bool allowDash) -> WaveHitResult;
 void updateBossDeathShockwave(Game& game, float deltaTime);
 void updatePlayerMovement(Game& game, float deltaTime);
-void updateShieldAndBarrier(Game& game, float deltaTime);
+void updateShieldAndBarrier(GameplayState& run, float deltaTime);
 void updateAbilityCharges(Game& game, float deltaTime);
 
 struct TouchLayout
@@ -244,8 +244,8 @@ void updateLaserDrones(Game& game, float deltaTime);
 void updateDroneContact(Game& game, float deltaTime);
 void updateTurrets(Game& game, float deltaTime);
 void updateFlamethrower(Game& game, float deltaTime);
-void updateSolarForgeEnemyFireParticles(Game& game, float deltaTime);
-void updateChainLightningBolts(Game& game, float deltaTime);
+void updateSolarForgeEnemyFireParticles(GameplayState& run, float deltaTime);
+void updateChainLightningBolts(GameplayState& run, float deltaTime);
 void fireChainLightning(Game& game, const Weapon& weapon);
 auto mineCount(int32_t level, bool evolved) -> int;
 auto mineRadius(bool evolved) -> float;
@@ -255,7 +255,7 @@ void updateMines(Game& game, float deltaTime);
 auto nearestEnemyWithin(const Game& game, Vector2 from, float maxDist) -> std::optional<Vector2>;
 auto nearestAsteroidWithin(const Game& game, Vector2 from, float maxDist) -> std::optional<Vector2>;
 void updateWeapons(Game& game, float deltaTime);
-void recordDamage(Game& game, DamageSource source, int32_t amount);
+void recordDamage(GameplayState& run, DamageSource source, int32_t amount);
 auto currentBurnDps(const Game& game) -> float;
 void applyElementDebuff(Enemy& enemy, ElementType element, float burnDps);
 void applyActiveElementalDebuffs(const Game& game, Enemy& enemy);
@@ -275,14 +275,14 @@ void spawnBossWave(Game& game, float healthMult, float sizeMult, bool isMega);
 auto sampleBossMoveset(int count) -> std::vector<BossAttack>;
 auto spawnRingPosition(const Game& game) -> Vector2;
 void updateBossMovement(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter);
-void updateTacticTracker(Game& game, float deltaTime);
+void updateTacticTracker(GameplayState& run, float deltaTime);
 auto updateBossDirector(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime) -> bool;
 auto bossDirectorMove(const Game& game, const Boss& boss, Vector2 bossCenter) -> Vector2;
 auto bossAimPoint(const Game& game, const Boss& boss) -> Vector2;
 auto bossDirectorDamageMult(const Boss& boss) -> float;
 void forceBossPattern(Game& game, Boss& boss, BossPattern pattern);
 void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime);
-void updateMagmaDensity(Game& game, float deltaTime);
+void updateMagmaDensity(GameplayState& run, float deltaTime);
 void updateBeltbreakerRubble(Game& game, float deltaTime);
 auto countAttachedAlivePlates(Game& game, const Boss& core) -> int32_t;
 auto beltbreakerPlateSlotPosition(const Boss& core, int32_t slotIndex) -> Vector2;
@@ -300,8 +300,8 @@ enum class QteKind : std::uint8_t
     DraggedUnder,
     Juggled
 };
-void bossQteBegin(Game& game, int32_t bossId, QteKind kind);
-void bossQteEnd(Game& game);
+void bossQteBegin(GameplayState& run, int32_t bossId, QteKind kind);
+void bossQteEnd(GameplayState& run);
 auto bossQteCanStart(const Game& game, QteKind kind) -> bool;
 auto qteSlotFree(const Game& game) -> bool;
 void qteBeginFinisher(Game& game);
@@ -335,22 +335,22 @@ void updateSlagmawSwallowed(Game& game, Boss& slagmaw, float deltaTime);
 void updateMagmaPools(Game& game, float deltaTime);
 auto slagmawMawCenter(const Boss& slagmaw) -> Vector2;
 void updateKrakenTentacle(Game& game, Boss& boss, float deltaTime);
-void updateKrakenLimbs(Game& game, Boss& boss, float deltaTime);
+void updateKrakenLimbs(GameplayState& run, Boss& boss, float deltaTime);
 auto krakenPodPosition(const Boss& boss, int32_t podIndex) -> Vector2;
 auto krakenActiveTentacleCount(int32_t encounter) -> int32_t;
 void krakenStaggerSwipingTentacle(Boss& boss);
 void spawnKrakenSnake(Game& game, Vector2 nearPos);
 void updateKrakenSummon(Game& game, Boss& boss, float deltaTime);
 void spawnKraken(Game& game, int32_t wave);
-void spawnBanished(Game& game);
+void spawnBanished(GameplayState& run);
 void updateBanished(Game& game, Boss& boss, float deltaTime);
 void damageBanishedEyeBurst(Game& game, Boss& boss, int32_t divisor);
 void spawnSlagmaw(Game& game, int32_t wave);
 void spawnSlagmawDrifterBreak(Game& game, Vector2 position, int32_t generation);
-void spawnSlagmawHalfBreak(Game& game, const Boss& original, Vector2 bossCenter,
+void spawnSlagmawHalfBreak(GameplayState& run, const Boss& original, Vector2 bossCenter,
                            std::vector<Boss>& pendingHalves);
 void updateSafePathSegments(Game& game, float deltaTime);
-void updateFluidHazardContact(Game& game);
+void updateFluidHazardContact(GameplayState& run);
 void updateGasHazards(Game& game, float deltaTime);
 void updateSolarForgeHeat(Game& game, float deltaTime);
 void updateRicochetRelay(Game& game, float deltaTime);
@@ -376,7 +376,7 @@ inline auto rustbloomPodKey(float cellX, float cellY, float cellSize) -> int64_t
     return static_cast<int64_t>(std::floor(cellX / cellSize)) * 1000003LL +
            static_cast<int64_t>(std::floor(cellY / cellSize));
 }
-void updatePodJiggle(Game& game, float deltaTime);
+void updatePodJiggle(GameplayState& run, float deltaTime);
 void updateNerveLaserStorm(Game& game, float deltaTime);
 
 inline auto hashNoise(float seed) -> float
@@ -399,7 +399,7 @@ auto ascensionCount(const Game& game, AscensionType type) -> int;
 void applyAscension(Game& game, AscensionType type);
 auto maxShieldStacks(const Game& game) -> int;
 void applySkill(Game& game, SkillType id);
-void grantOrLevelWeapon(Game& game, WeaponType kind);
+void grantOrLevelWeapon(GameplayState& run, WeaponType kind);
 void applyEvolution(Game& game, WeaponType kind);
 void updateBullets(Game& game, float deltaTime);
 void damageEnemy(Game& game, size_t index, int32_t amount);
@@ -411,7 +411,7 @@ void spawnRareDangerPickup(Game& game, Vector2 position);
 void updateAsteroids(Game& game, float deltaTime);
 void updateEnemies(Game& game, float deltaTime);
 void updateProjectiles(Game& game, float deltaTime);
-void filterDeadEntities(Game& game);
+void filterDeadEntities(GameplayState& run);
 void updateBgParticles(Game& game);
 void updateBlackHole(Game& game, float deltaTime);
 auto spawnBlackHoleDustParticle(const Game& game) -> BlackHoleDustParticle;
@@ -450,9 +450,9 @@ auto weaponForGrantSkill(SkillType id) -> std::optional<WeaponType>;
 auto weaponEvolved(const Game& game, WeaponType kind) -> bool;
 auto bossWindupDuration(BossAttack attack) -> float;
 auto bossOnScreen(const Game& game, Vector2 bossCenter) -> bool;
-void spawnBlastRing(Game& game, Vector2 at, float reach);
+void spawnBlastRing(GameplayState& run, Vector2 at, float reach);
 auto isAimLockedAttack(BossAttack attack) -> bool;
-void beginWindup(const Game& game, Boss& boss);
+void beginWindup(const GameplayState& run, Boss& boss);
 auto wormholeBentBeamSegments(const Game& game, Vector2 start,
                               Vector2 end) -> std::vector<std::pair<Vector2, Vector2>>;
 
@@ -461,22 +461,22 @@ auto consumablePickupBiasWeight(int32_t wave) -> float;
 auto pickupDurationScale(int32_t wave) -> float;
 auto pickWeightedPickupIndex(int32_t wave) -> size_t;
 auto damageShakeIntensity(int32_t amount) -> float;
-void spawnDamageNumber(Game& game, Vector2 position, int32_t amount);
-void updateDamageNumbers(Game& game, float deltaTime);
-void updateWeaponDowngrade(Game& game, float deltaTime);
+void spawnDamageNumber(GameplayState& run, Vector2 position, int32_t amount);
+void updateDamageNumbers(GameplayState& run, float deltaTime);
+void updateWeaponDowngrade(GameplayState& run, float deltaTime);
 auto updateAchievements(Game& game) -> bool;
 auto updateBestiary(Game& game) -> bool;
-void spawnKillExplosion(Game& game, Vector2 position, Color color, int32_t particleCount,
+void spawnKillExplosion(GameplayState& run, Vector2 position, Color color, int32_t particleCount,
                         float speedScale);
 void detonateMine(Game& game, size_t index);
 auto isOutsideCameraView(const Game& game, Vector2 pos, float margin) -> bool;
-void spawnRockCluster(Game& game, Vector2 center);
+void spawnRockCluster(GameplayState& run, Vector2 center);
 void spawnBossInstance(Game& game, float healthMult, float sizeMult, bool isMega, bool isSwarm);
 auto beltbreakerCoreCenter(const Boss& core) -> Vector2;
 auto beltbreakerBare(const Game& game, const Boss& core) -> bool; // every plate dead
 auto countContributingPlates(Game& game, const Boss& core) -> int32_t;
-void detachBeltbreakerPlates(Game& game, const Boss& core);
-void triggerBeltbreakerReturn(Game& game, const Boss& core);
+void detachBeltbreakerPlates(GameplayState& run, const Boss& core);
+void triggerBeltbreakerReturn(GameplayState& run, const Boss& core);
 void sendPlateOnExcursion(Boss& plate, float durationSeconds);
 auto demoSkillAllowed(const Game& game, SkillType id) -> bool;
 auto droneCountForLevel(int32_t level) -> size_t;
@@ -493,7 +493,7 @@ void spawnSwarmBoss(Game& game);
 void spawnEnemyAt(Game& game, int kindIndex, Vector2 pos);
 void forceBossAttack(Game& game, Boss& boss, BossAttack attack);
 void spawnBlackHole(Game& game);
-void spawnWormholePair(Game& game);
+void spawnWormholePair(GameplayState& run);
 void spawnEliteHazard(Game& game, EliteHazardRole role);
 void spawnPickup(Game& game, Vector2 position, int value, PickupType type,
                  ElementType element = ElementType::Static,

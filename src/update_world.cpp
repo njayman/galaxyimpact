@@ -1,6 +1,6 @@
 #include "update_internal.hpp"
 
-void spawnRockCluster(Game& game, Vector2 center)
+void spawnRockCluster(GameplayState& run, Vector2 center)
 {
     constexpr int32_t chunkCount = 5;
     constexpr float orbitRadius = 70.0F;
@@ -12,7 +12,7 @@ void spawnRockCluster(Game& game, Vector2 center)
         const auto tier = GetRandomValue(0, 1) == 0 ? AsteroidTier::Large : AsteroidTier::Medium;
         const float startAngle = static_cast<float>(i) * (360.0F / chunkCount);
 
-        game.run.asteroids.push_back(Asteroid{
+        run.asteroids.push_back(Asteroid{
             .position =
                 Vector2Add(center, Vector2{.x = std::cos(startAngle * DEG2RAD) * orbitRadius,
                                            .y = std::sin(startAngle * DEG2RAD) * orbitRadius}),
@@ -247,8 +247,8 @@ void updateDebrisSquall(Game& game, float deltaTime)
                 continue;
             }
             game.run.debrisSquallBrokenMask |= uint64_t{1} << i;
-            spawnKillExplosion(game, rock.position, Palette::StructLight, 8, 0.8F);
-            spawnKillExplosion(game, rock.position, Palette::ElementBurn, 6, 1.2F);
+            spawnKillExplosion(game.run, rock.position, Palette::StructLight, 8, 0.8F);
+            spawnKillExplosion(game.run, rock.position, Palette::ElementBurn, 6, 1.2F);
             playSFX(game, game.resources.sounds.rockBreak);
             triggerShake(game, 1.5F, 0.08F);
             game.run.score += debrisSquallRockScore;
@@ -277,8 +277,8 @@ void updateDebrisSquall(Game& game, float deltaTime)
             if (rock.live && CheckCollisionCircles(pos, radius, rock.position, rock.radius))
             {
                 game.run.debrisSquallBrokenMask |= uint64_t{1} << i;
-                spawnKillExplosion(game, rock.position, Palette::StructLight, 8, 0.8F);
-                spawnKillExplosion(game, rock.position, Palette::ElementBurn, 6, 1.2F);
+                spawnKillExplosion(game.run, rock.position, Palette::StructLight, 8, 0.8F);
+                spawnKillExplosion(game.run, rock.position, Palette::ElementBurn, 6, 1.2F);
                 playSFX(game, game.resources.sounds.rockBreak);
                 game.run.score += debrisSquallRockScore;
             }
@@ -377,8 +377,8 @@ void addRustPatch(Game& game, Vector2 position)
 void burnRustPatch(Game& game, RustPatch& patch)
 {
     patch.active = false;
-    spawnKillExplosion(game, patch.position, Palette::ElementBurn, 10, 1.0F);
-    spawnKillExplosion(game, patch.position, Palette::RustbloomAccent, 6, 0.7F);
+    spawnKillExplosion(game.run, patch.position, Palette::ElementBurn, 10, 1.0F);
+    spawnKillExplosion(game.run, patch.position, Palette::RustbloomAccent, 6, 0.7F);
 }
 } // namespace
 
@@ -484,7 +484,7 @@ void updateRustPatches(Game& game, float deltaTime)
             }
             if (GetRandomValue(0, 3) == 0)
             {
-                spawnKillExplosion(game, bullet.position, Palette::ElementBurn, 2, 0.5F);
+                spawnKillExplosion(game.run, bullet.position, Palette::ElementBurn, 2, 0.5F);
             }
         }
     }
@@ -524,19 +524,19 @@ void updateRustPatches(Game& game, float deltaTime)
     std::erase_if(game.run.rustPatches, [](const RustPatch& p) { return !p.active; });
 }
 
-void updateFluidHazardContact(Game& game)
+void updateFluidHazardContact(GameplayState& run)
 {
-    if (game.run.player.health <= 0)
+    if (run.player.health <= 0)
     {
         return;
     }
 
     bool touching = false;
-    for (const auto& asteroid : game.run.asteroids)
+    for (const auto& asteroid : run.asteroids)
     {
         if (asteroid.active && asteroid.isFluid &&
-            Vector2Distance(asteroid.position, game.run.player.position) <=
-                asteroid.radius + game.run.player.radius)
+            Vector2Distance(asteroid.position, run.player.position) <=
+                asteroid.radius + run.player.radius)
         {
             touching = true;
             break;
@@ -548,8 +548,8 @@ void updateFluidHazardContact(Game& game)
         return;
     }
 
-    game.run.player.burnDps = solarForgeFluidBurnDps;
-    game.run.player.burnRefreshTimer = solarForgeFluidBurnRefreshDuration;
+    run.player.burnDps = solarForgeFluidBurnDps;
+    run.player.burnRefreshTimer = solarForgeFluidBurnRefreshDuration;
 }
 
 void updateGasHazards(Game& game, float deltaTime)
@@ -705,7 +705,7 @@ void updateWaveSpawner(Game& game, float deltaTime)
             const Vector2 clusterCenter =
                 Vector2Add(game.run.player.position, Vector2{.x = std::cos(clusterAngle) * 500,
                                                              .y = std::sin(clusterAngle) * 500});
-            spawnRockCluster(game, clusterCenter);
+            spawnRockCluster(game.run, clusterCenter);
             return;
         }
 
@@ -746,9 +746,9 @@ void updateWaveSpawner(Game& game, float deltaTime)
 
 constexpr int eliteHazardCap = 3;
 
-void updateSolarForgeEnemyFireParticles(Game& game, float deltaTime)
+void updateSolarForgeEnemyFireParticles(GameplayState& run, float deltaTime)
 {
-    for (const auto& enemy : game.run.enemies)
+    for (const auto& enemy : run.enemies)
     {
         if (!enemy.active || enemy.phased)
         {
@@ -766,7 +766,7 @@ void updateSolarForgeEnemyFireParticles(Game& game, float deltaTime)
 
         const float angle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
         const auto offset = static_cast<float>(GetRandomValue(0, static_cast<int32_t>(kind.radius)));
-        game.run.flameParticles.push_back(Particle{
+        run.flameParticles.push_back(Particle{
             .position = Vector2Add(
                 enemy.position, Vector2{.x = std::cos(angle) * offset, .y = std::sin(angle) * offset}),
             .velocity = Vector2{.x = 0, .y = -solarForgeEnemyFireParticleSpeed * deltaTime},
@@ -776,7 +776,7 @@ void updateSolarForgeEnemyFireParticles(Game& game, float deltaTime)
             .color = GetRandomValue(0, 1) == 0 ? Palette::ElementBurn : Palette::SolarForgeAccent});
     }
 
-    for (const auto& boss : game.run.bosses)
+    for (const auto& boss : run.bosses)
     {
         if (!boss.isSlagmaw || boss.health <= 0)
         {
@@ -791,7 +791,7 @@ void updateSolarForgeEnemyFireParticles(Game& game, float deltaTime)
         const float angle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
         const auto offset =
             static_cast<float>(GetRandomValue(0, static_cast<int32_t>(boss.size.x / 2)));
-        game.run.flameParticles.push_back(Particle{
+        run.flameParticles.push_back(Particle{
             .position = Vector2Add(center, Vector2{.x = std::cos(angle) * offset,
                                                     .y = std::sin(angle) * offset}),
             .velocity = Vector2{.x = 0, .y = -solarForgeEnemyFireParticleSpeed * deltaTime},
@@ -876,7 +876,7 @@ void updateAsteroids(Game& game, float deltaTime)
             if (dist <= game.run.blackhole.radius)
             {
                 asteroid.active = false;
-                breakAsteroid(game, asteroid);
+                breakAsteroid(game.run, asteroid);
                 continue;
             }
         }
@@ -896,7 +896,7 @@ void updateAsteroids(Game& game, float deltaTime)
             }
 
             asteroid.active = false;
-            breakAsteroid(game, asteroid);
+            breakAsteroid(game.run, asteroid);
         }
     }
 }
@@ -1018,7 +1018,7 @@ void updateProjectiles(Game& game, float deltaTime)
             }
 
             asteroid.active = false;
-            breakAsteroid(game, asteroid);
+            breakAsteroid(game.run, asteroid);
 
             if (projectile.fromPlayer)
             {
@@ -1042,7 +1042,7 @@ void updateProjectiles(Game& game, float deltaTime)
             if (projectile.fromPlayer)
             {
                 damageEnemy(game, j, projectile.damage);
-                recordDamage(game, DamageSource::Homing, projectile.damage);
+                recordDamage(game.run, DamageSource::Homing, projectile.damage);
                 // damageEnemy can spawn enemies (Hive Node), invalidating `enemy`.
                 const Enemy& hit = game.run.enemies.at(j);
                 if (!hit.active)
@@ -1094,7 +1094,7 @@ void updateProjectiles(Game& game, float deltaTime)
 
                 projectile.active = false;
                 damageEliteHazard(game, j, projectile.damage);
-                recordDamage(game, DamageSource::Homing, projectile.damage);
+                recordDamage(game.run, DamageSource::Homing, projectile.damage);
                 break;
             }
 
@@ -1112,7 +1112,7 @@ void updateProjectiles(Game& game, float deltaTime)
 
                 projectile.active = false;
                 damageBoss(game, boss, projectile.damage);
-                recordDamage(game, DamageSource::Homing, projectile.damage);
+                recordDamage(game.run, DamageSource::Homing, projectile.damage);
                 break;
             }
         }
@@ -1166,7 +1166,7 @@ void updateProjectiles(Game& game, float deltaTime)
                         : Vector2Scale(projectile.velocity, -deflectedBulletSpeedMult);
                 projectile.fromPlayer = true;
                 projectile.huntingNewTarget = false;
-                tryComboRefund(game);
+                tryComboRefund(game.run);
                 playSFX(game, game.resources.sounds.critical);
             }
             else
@@ -1182,7 +1182,7 @@ void damageEliteHazard(Game& game, size_t index, int32_t amount, bool applyShake
 {
     auto& hazard = game.run.eliteHazards.at(index);
     hazard.health -= amount;
-    spawnDamageNumber(game, hazard.position, amount);
+    spawnDamageNumber(game.run, hazard.position, amount);
     if (applyShake)
     {
         triggerShake(game, damageShakeIntensity(amount), damageShakeDuration);
@@ -1195,7 +1195,7 @@ void damageEliteHazard(Game& game, size_t index, int32_t amount, bool applyShake
     hazard.active = false;
     recordHazardKilled(game, hazard.role);
     game.run.score += eliteHazardScore;
-    spawnKillExplosion(game, hazard.position, Palette::Crit, 18, 1.6F);
+    spawnKillExplosion(game.run, hazard.position, Palette::Crit, 18, 1.6F);
     playSFX(game, game.resources.sounds.explosion);
     gainNerve(game);
 
@@ -1384,24 +1384,24 @@ void updateBlackHoleDust(Game& game, float deltaTime)
     }
 }
 
-void spawnWormholePair(Game& game)
+void spawnWormholePair(GameplayState& run)
 {
     const float angleA = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
     const auto distA = static_cast<float>(GetRandomValue(300, 600));
     const float angleB = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
     const auto distB = static_cast<float>(GetRandomValue(300, 600));
 
-    game.run.wormhole.positionA =
-        Vector2Add(game.run.player.position,
+    run.wormhole.positionA =
+        Vector2Add(run.player.position,
                    Vector2{.x = std::cos(angleA) * distA, .y = std::sin(angleA) * distA});
-    game.run.wormhole.positionB =
-        Vector2Add(game.run.player.position,
+    run.wormhole.positionB =
+        Vector2Add(run.player.position,
                    Vector2{.x = std::cos(angleB) * distB, .y = std::sin(angleB) * distB});
-    game.run.wormhole.facingA = static_cast<WormholeFacing>(GetRandomValue(0, 3));
-    game.run.wormhole.facingB = static_cast<WormholeFacing>(GetRandomValue(0, 3));
-    game.run.wormhole.radius = wormholeRadius;
-    game.run.wormhole.active = true;
-    game.run.wormhole.timer = wormholeLifetime;
+    run.wormhole.facingA = static_cast<WormholeFacing>(GetRandomValue(0, 3));
+    run.wormhole.facingB = static_cast<WormholeFacing>(GetRandomValue(0, 3));
+    run.wormhole.radius = wormholeRadius;
+    run.wormhole.active = true;
+    run.wormhole.timer = wormholeLifetime;
 }
 
 void updateWormhole(Game& game, float deltaTime)
@@ -1410,7 +1410,7 @@ void updateWormhole(Game& game, float deltaTime)
 
     if (!game.sandbox && !game.run.wormhole.active && game.run.wormhole.timer <= 0)
     {
-        spawnWormholePair(game);
+        spawnWormholePair(game.run);
     }
     else if (game.run.wormhole.active && game.run.wormhole.timer <= 0)
     {

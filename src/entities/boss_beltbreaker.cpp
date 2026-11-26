@@ -150,9 +150,9 @@ auto countContributingPlates(Game& game, const Boss& core) -> int32_t
     return count;
 }
 
-void detachBeltbreakerPlates(Game& game, const Boss& core)
+void detachBeltbreakerPlates(GameplayState& run, const Boss& core)
 {
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
         if (boss.isBeltbreakerPlate && boss.plateOwnerId == core.instanceId && boss.plateAttached &&
             boss.health > 0)
@@ -164,9 +164,9 @@ void detachBeltbreakerPlates(Game& game, const Boss& core)
     }
 }
 
-void triggerBeltbreakerReturn(Game& game, const Boss& core)
+void triggerBeltbreakerReturn(GameplayState& run, const Boss& core)
 {
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
         if (boss.isBeltbreakerPlate && boss.plateOwnerId == core.instanceId &&
             !boss.plateAttached && boss.health > 0)
@@ -360,7 +360,7 @@ void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime)
             {
                 beginBeltbreakerPlateRush(game, core);
             }
-            detachBeltbreakerPlates(game, core);
+            detachBeltbreakerPlates(game.run, core);
             core.harassTimer = 0;
             return;
         }
@@ -396,7 +396,7 @@ void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime)
         core.beltbreakerShieldTimer <= beltbreakerReturnLeadTime)
     {
         core.beltbreakerReturnTriggered = true;
-        triggerBeltbreakerReturn(game, core);
+        triggerBeltbreakerReturn(game.run, core);
     }
 
     bool anyStillOut = false;
@@ -446,7 +446,7 @@ void beginBeltbreakerPlateRush(Game& game, Boss& core)
         return;
     }
 
-    bossQteBegin(game, core.instanceId, QteKind::PlateRush);
+    bossQteBegin(game.run, core.instanceId, QteKind::PlateRush);
     game.run.qteTimer = UpdateConstants::beltbreakerPlateRushCueDuration;
     core.plateRushAttacksLeft = UpdateConstants::beltbreakerRushAttacks;
     core.plateRushLastAngle = static_cast<float>(GetRandomValue(0, 359));
@@ -480,7 +480,7 @@ void beginBeltbreakerPlateRush(Game& game, Boss& core)
 // duration while the plates go back to harassing.
 void endBeltbreakerPlateRush(Game& game, Boss& core, bool clean)
 {
-    bossQteEnd(game);
+    bossQteEnd(game.run);
     if (clean)
     {
         core.beltbreakerShielded = false;

@@ -5,6 +5,7 @@
 #include <vector>
 
 struct Game;
+struct GameplayState;
 
 // Punctum background (docs/design/biomes.md): the other Biomes' background objects fall toward
 // the map centre and come apart there, the side nearest the centre first. Each object is drawn
@@ -50,6 +51,6 @@ struct PunctumInfall
 
 void preparePunctumInfallSprites(const Game& game); // call outside any texture mode
 void updatePunctumInfall(Game& game, float deltaTime);
-void drawPunctumInfall(const Game& game);
+void drawPunctumInfall(const GameplayState& run);
 void drawInfallSprite(InfallKind kind, float seed, Vector2 center, float size); // in draw.cpp
 constexpr float infallPlanetSpriteRatio = 3.7F; // sprite side / planet radius: room for the debris ring

@@ -225,15 +225,15 @@ void updatePunctumInfall(Game& game, float deltaTime)
                   });
 }
 
-void drawPunctumInfall(const Game& game)
+void drawPunctumInfall(const GameplayState& run)
 {
-    if (currentBiome(game.run.waveNumber) != Biome::Punctum || game.run.inBanishedRealm || sprites.empty())
+    if (currentBiome(run.waveNumber) != Biome::Punctum || run.inBanishedRealm || sprites.empty())
     {
         return;
     }
     // Layer position -> world position for this parallax.
-    const Vector2 shift = Vector2Scale(game.run.player.position, 1.0F - parallax);
-    for (const auto& obj : game.run.punctumInfall.objects)
+    const Vector2 shift = Vector2Scale(run.player.position, 1.0F - parallax);
+    for (const auto& obj : run.punctumInfall.objects)
     {
         const InfallSprite& sprite = sprites.at(static_cast<size_t>(obj.sprite));
         const Texture2D& texture = sprite.target.texture;

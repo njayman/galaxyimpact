@@ -53,39 +53,39 @@ void clearQtePlayerPose(Player& player)
     player.nerveCharging = false;
 }
 
-void bossQteBegin(Game& game, int32_t bossId, QteKind kind)
+void bossQteBegin(GameplayState& run, int32_t bossId, QteKind kind)
 {
-    game.run.qteBossId = bossId;
-    game.run.qteKind = static_cast<int32_t>(kind);
-    game.run.qtePrompt = QtePrompt::None;
-    game.run.qteTimer = 0;
-    game.run.qteTimerMax = 0;
-    game.run.qteActionTimer = 0;
-    game.run.qteActionVelocity = Vector2{};
-    game.run.qteStickDir = 0;
-    game.run.qteMashCount = 0;
-    game.run.qteMashTarget = 0;
-    game.run.qteChainLive = false;
-    game.run.qteFinisherCharge = 0;
-    clearQtePlayerPose(game.run.player);
+    run.qteBossId = bossId;
+    run.qteKind = static_cast<int32_t>(kind);
+    run.qtePrompt = QtePrompt::None;
+    run.qteTimer = 0;
+    run.qteTimerMax = 0;
+    run.qteActionTimer = 0;
+    run.qteActionVelocity = Vector2{};
+    run.qteStickDir = 0;
+    run.qteMashCount = 0;
+    run.qteMashTarget = 0;
+    run.qteChainLive = false;
+    run.qteFinisherCharge = 0;
+    clearQtePlayerPose(run.player);
 }
 
-void bossQteEnd(Game& game)
+void bossQteEnd(GameplayState& run)
 {
-    if (game.run.qteBossId >= 0 && game.run.qteKind >= 0)
+    if (run.qteBossId >= 0 && run.qteKind >= 0)
     {
-        game.run.qteCooldowns.at(static_cast<size_t>(game.run.qteKind)) = UpdateConstants::qteMinGap;
+        run.qteCooldowns.at(static_cast<size_t>(run.qteKind)) = UpdateConstants::qteMinGap;
     }
-    game.run.qteKind = -1;
-    game.run.qteBossId = -1;
-    game.run.qteEnemyId = -1;
-    game.run.qteFinisherPhase = 0;
-    game.run.qtePrompt = QtePrompt::None;
-    game.run.qteTimer = 0;
-    game.run.qteTimerMax = 0;
-    game.run.qteActionTimer = 0;
-    game.run.qteActionVelocity = Vector2{};
-    clearQtePlayerPose(game.run.player);
+    run.qteKind = -1;
+    run.qteBossId = -1;
+    run.qteEnemyId = -1;
+    run.qteFinisherPhase = 0;
+    run.qtePrompt = QtePrompt::None;
+    run.qteTimer = 0;
+    run.qteTimerMax = 0;
+    run.qteActionTimer = 0;
+    run.qteActionVelocity = Vector2{};
+    clearQtePlayerPose(run.player);
 }
 
 auto qteDirVector(QtePrompt prompt) -> Vector2
@@ -329,7 +329,7 @@ auto qteUpdateFinisher(Game& game, Vector2 target, float deltaTime) -> bool
     run.finisherFxTimer = UpdateConstants::qteFinisherFx;
     run.finisherFxFrom = Vector2Add(run.player.position, Vector2Scale(run.qteAimDir, run.player.radius * 1.4F));
     run.finisherFxTo = target;
-    spawnKillExplosion(game, target, Palette::Charge, 70, 3.0F);
+    spawnKillExplosion(game.run, target, Palette::Charge, 70, 3.0F);
     return true;
 }
 
@@ -391,7 +391,7 @@ void updateBossQte(Game& game, float deltaTime)
             {
                 owner->beltbreakerShielded = false; // the shot is what shatters the shield
             }
-            spawnKillExplosion(game, center, Palette::Crit, 40, 2.0F);
+            spawnKillExplosion(game.run, center, Palette::Crit, 40, 2.0F);
             playSFX(game, game.resources.sounds.explosion);
             if (owner->isBanished)
             {
@@ -410,7 +410,7 @@ void updateBossQte(Game& game, float deltaTime)
             }
             else
             {
-                bossQteEnd(game);
+                bossQteEnd(game.run);
             }
         }
         return;
@@ -441,7 +441,7 @@ void updateBossQte(Game& game, float deltaTime)
         }
     }
     // Owner died mid-cutscene.
-    bossQteEnd(game);
+    bossQteEnd(game.run);
     for (auto& boss : game.run.bosses)
     {
         if (boss.isBeltbreakerPlate && boss.plateRushPhase != 0)

@@ -5,6 +5,7 @@
 #include <vector>
 
 struct Game;
+struct GameplayState;
 
 namespace SpaceConstants
 {
@@ -142,4 +143,4 @@ auto solarForgeCaveWidthScale() -> float;
 
 auto rustbloomNearestPodCenter(Vector2 worldPos) -> Vector2;
 
-void breakAsteroid(Game& game, const Asteroid& asteroid);
+void breakAsteroid(GameplayState& run, const Asteroid& asteroid);

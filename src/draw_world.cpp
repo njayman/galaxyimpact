@@ -173,17 +173,17 @@ void drawGameplayWorld(const Game& game)
 {
     if (game.run.bossCutscenePhase == 13)
     {
-        drawRealmTunnel(game); // nothing else exists while the ship falls down the tear
+        drawRealmTunnel(game.run); // nothing else exists while the ship falls down the tear
         drawShip(game);
         return;
     }
     if (game.run.inBanishedRealm)
     {
-        drawBanishedRealm(game);
+        drawBanishedRealm(game.run);
     }
     drawBackgroundStars(game, game.run.player.position);
-    drawPunctumLightning(game);
-    drawPunctumInfall(game); // other Biomes' wreckage falling to the map centre, over the stars
+    drawPunctumLightning(game.run);
+    drawPunctumInfall(game.run); // other Biomes' wreckage falling to the map centre, over the stars
     if (currentBiome(game.run.waveNumber) == Biome::ShatteredBelt)
     {
         drawBeltPlanet(game); // after the stars: the solid body hides them
@@ -197,7 +197,7 @@ void drawGameplayWorld(const Game& game)
 
     if (game.run.bossCutscenePhase == 11 || game.run.bossCutscenePhase == 12)
     {
-        drawKrakenRemains(game);
+        drawKrakenRemains(game.run);
     }
 
     constexpr float gasCullDistance = 3000.0F; // ponytail: fixed cull, widen if zoom goes further out
@@ -209,8 +209,8 @@ void drawGameplayWorld(const Game& game)
         }
     }
 
-    drawRustPatches(game);
-    drawMagmaPools(game);
+    drawRustPatches(game.run);
+    drawMagmaPools(game.run);
 
     if (game.run.blackhole.active)
     {
@@ -614,9 +614,9 @@ void drawGameplayWorld(const Game& game)
     }
 
     drawOrbitBlades(game);
-    drawOrbitBladeProjectiles(game);
-    drawNerveBallProjectiles(game);
-    drawNerveSpiralProjectiles(game);
+    drawOrbitBladeProjectiles(game.run);
+    drawNerveBallProjectiles(game.run);
+    drawNerveSpiralProjectiles(game.run);
 
     const bool shipVisible =
         game.run.player.health > 0 &&
@@ -1008,9 +1008,9 @@ void drawShip(const Game& game)
     }
 }
 
-void drawNerveBallProjectiles(const Game& game)
+void drawNerveBallProjectiles(const GameplayState& run)
 {
-    for (const auto& proj : game.run.nerveBallProjectiles)
+    for (const auto& proj : run.nerveBallProjectiles)
     {
         if (!proj.active)
         {
@@ -1020,9 +1020,9 @@ void drawNerveBallProjectiles(const Game& game)
     }
 }
 
-void drawNerveSpiralProjectiles(const Game& game)
+void drawNerveSpiralProjectiles(const GameplayState& run)
 {
-    for (const auto& spiral : game.run.nerveSpiralProjectiles)
+    for (const auto& spiral : run.nerveSpiralProjectiles)
     {
         if (!spiral.active)
         {
@@ -1619,9 +1619,9 @@ void drawOrbitBlades(const Game& game)
     }
 }
 
-void drawOrbitBladeProjectiles(const Game& game)
+void drawOrbitBladeProjectiles(const GameplayState& run)
 {
-    for (const auto& proj : game.run.orbitBladeProjectiles)
+    for (const auto& proj : run.orbitBladeProjectiles)
     {
         if (!proj.active)
         {

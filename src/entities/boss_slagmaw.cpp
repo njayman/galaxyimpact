@@ -99,7 +99,7 @@ void spawnSlagmawDrifterBreak(Game& game, Vector2 position, int32_t generation)
     }
 }
 
-void spawnSlagmawHalfBreak(Game& game, const Boss& original, Vector2 bossCenter,
+void spawnSlagmawHalfBreak(GameplayState& run, const Boss& original, Vector2 bossCenter,
                            std::vector<Boss>& pendingHalves)
 {
     const float halfSize = original.size.x * 0.75F;
@@ -110,7 +110,7 @@ void spawnSlagmawHalfBreak(Game& game, const Boss& original, Vector2 bossCenter,
 
     for (int32_t i = 0; i < 2; i++)
     {
-        game.run.bossSpawnCount++;
+        run.bossSpawnCount++;
 
         std::vector<BossAttack> moveset{BossAttack::Barrage,      BossAttack::ChargeDash,
                                         BossAttack::MeteorHell,   BossAttack::MeteorSwarm,
@@ -148,7 +148,7 @@ void spawnSlagmawHalfBreak(Game& game, const Boss& original, Vector2 bossCenter,
                  .hitFlashTimer = 0,
                  .shape = BossShape::SpikedRing,
                  .isBeltbreaker = false,
-                 .instanceId = game.run.bossSpawnCount,
+                 .instanceId = run.bossSpawnCount,
                  .isSlagmaw = true,
                  .slagmawBreaksIntoDrifters = true,
                  .slagmawBreakGeneration = childGeneration};
@@ -177,7 +177,7 @@ auto findSlagmawById(Game& game, int32_t instanceId) -> Boss*
 
 void beginSlagmawSwallowed(Game& game, Boss& slagmaw)
 {
-    bossQteBegin(game, slagmaw.instanceId, QteKind::Swallowed);
+    bossQteBegin(game.run, slagmaw.instanceId, QteKind::Swallowed);
     game.run.qtePrompt = QtePrompt::Mash;
     game.run.qteTimer = UpdateConstants::slagmawSwallowMashDuration;
     game.run.qteTimerMax = UpdateConstants::slagmawSwallowMashDuration;
@@ -191,7 +191,7 @@ void beginSlagmawSwallowed(Game& game, Boss& slagmaw)
 // Either way the ship leaves the maw and Devour is over.
 void endSlagmawSwallowed(Game& game, Boss& slagmaw, bool clean)
 {
-    bossQteEnd(game);
+    bossQteEnd(game.run);
     slagmaw.swallowPromptsLeft = 0;
     const Vector2 maw = slagmawMawCenter(slagmaw);
     game.run.player.position = Vector2Add(maw, Vector2Scale(slagmaw.slagmawFacing, slagmaw.size.x * 0.4F));
@@ -202,7 +202,7 @@ void endSlagmawSwallowed(Game& game, Boss& slagmaw, bool clean)
     {
         slagmaw.slagmawPunishTimer = UpdateConstants::slagmawPunishWindow;
         slagmaw.attackTimer = UpdateConstants::slagmawPunishWindow;
-        spawnKillExplosion(game, maw, Palette::Charge, 30, 1.6F);
+        spawnKillExplosion(game.run, maw, Palette::Charge, 30, 1.6F);
         playSFX(game, game.resources.sounds.critical);
         return;
     }
@@ -249,9 +249,9 @@ auto findMagmaBlob(Vector2 near, float minDist, float maxDist) -> Vector2
 }
 
 // While any Slagmaw lives the magma blobs thicken; they ease back once it dies.
-void updateMagmaDensity(Game& game, float deltaTime)
+void updateMagmaDensity(GameplayState& run, float deltaTime)
 {
-    const bool slagmaw = std::ranges::any_of(game.run.bosses, [](const Boss& b) { return b.isSlagmaw && b.health > 0; });
+    const bool slagmaw = std::ranges::any_of(run.bosses, [](const Boss& b) { return b.isSlagmaw && b.health > 0; });
     const float target = slagmaw ? slagmawCaveWidthScale : 1.0F;
     const float now = solarForgeCaveWidthScale();
     const float step = magmaDensityRate * deltaTime;
@@ -276,7 +276,7 @@ void updateLavaMole(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
                 boss.moleHidden = false; // peeks out of the blob
                 boss.attackTimer = boss.rampageDashesLeft > 0 ? 0.0F
                                                               : static_cast<float>(GetRandomValue(6, 12)) / 10.0F;
-                spawnBlastRing(game, bossCenter, boss.size.x * 0.5F + 60.0F);
+                spawnBlastRing(game.run, bossCenter, boss.size.x * 0.5F + 60.0F);
                 playSFX(game, game.resources.sounds.rockBreak);
             }
         }
@@ -302,7 +302,7 @@ void updateLavaMole(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
         static_cast<float>(boss.health) <= static_cast<float>(boss.maxHealth) * slagmawBloomHealthFrac)
     {
         boss.slagmawBloomed = true;
-        spawnBlastRing(game, bossCenter, 340.0F);
+        spawnBlastRing(game.run, bossCenter, 340.0F);
         throwSlagRing(game, bossCenter, 16);
         triggerShake(game, 10, 0.5F);
         playSFX(game, game.resources.sounds.slamBoom);
@@ -313,7 +313,7 @@ void updateLavaMole(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
 void moleBreach(Game& game, Boss& boss, Vector2 at, float radius)
 {
     boss.moleUnder = 0;
-    spawnBlastRing(game, at, radius + 80.0F);
+    spawnBlastRing(game.run, at, radius + 80.0F);
     throwSlagRing(game, at, eruptSlagCount);
     triggerShake(game, 9, 0.35F);
     playSFX(game, game.resources.sounds.slamBoom);
@@ -371,12 +371,12 @@ void shedPetals(Game& game, Boss& boss, Vector2 bossCenter)
                            .health = 1,
                            .isPetal = true});
     }
-    spawnBlastRing(game, bossCenter, boss.size.x * 0.5F + 120.0F);
+    spawnBlastRing(game.run, bossCenter, boss.size.x * 0.5F + 120.0F);
     playSFX(game, game.resources.sounds.spreadBurst);
 }
 
 // Magma pools along a charge or tunnel, evenly spaced however far a frame moves.
-void dropMagmaTrail(Game& game, Boss& boss, Vector2 bossCenter, Vector2 step)
+void dropMagmaTrail(GameplayState& run, Boss& boss, Vector2 bossCenter, Vector2 step)
 {
     if (!boss.isSlagmaw)
     {
@@ -389,7 +389,7 @@ void dropMagmaTrail(Game& game, Boss& boss, Vector2 bossCenter, Vector2 step)
         boss.magmaTrailDist -= magmaPoolSpacing;
         const Vector2 at =
             Vector2Subtract(Vector2Add(bossCenter, step), Vector2Scale(step, boss.magmaTrailDist / stepLength));
-        game.run.magmaPools.push_back(MagmaPool{.position = at, .life = magmaPoolLife});
+        run.magmaPools.push_back(MagmaPool{.position = at, .life = magmaPoolLife});
     }
 }
 

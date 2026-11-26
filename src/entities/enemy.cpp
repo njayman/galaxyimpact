@@ -361,7 +361,7 @@ void updateOrganicMerges(Game& game, float deltaTime)
     survivor.organicRadiusMult += organicMergeRadiusGrowth;
     absorbed.active = false;
 
-    spawnKillExplosion(game, absorbed.position,
+    spawnKillExplosion(game.run, absorbed.position,
                        enemyKinds.at(static_cast<size_t>(absorbed.kind)).color, 10, 1.1F);
 }
 
@@ -398,7 +398,7 @@ void applyActiveElementalDebuffs(const Game& game, Enemy& enemy)
     }
 }
 
-void spawnOrganicHitSplash(Game& game, Vector2 position, Color color)
+void spawnOrganicHitSplash(GameplayState& run, Vector2 position, Color color)
 {
 
     constexpr int32_t splashCount = 6;
@@ -407,7 +407,7 @@ void spawnOrganicHitSplash(Game& game, Vector2 position, Color color)
         const float angle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
         const float speed = static_cast<float>(GetRandomValue(15, 45)) / 10.0F;
         const float life = static_cast<float>(GetRandomValue(15, 30)) / 100.0F;
-        game.run.deathParticles.push_back(
+        run.deathParticles.push_back(
             Particle{.position = position,
                      .velocity = Vector2{.x = std::cos(angle) * speed, .y = std::sin(angle) * speed},
                      .radius = static_cast<float>(GetRandomValue(2, 4)),
@@ -431,10 +431,10 @@ void damageEnemy(Game& game, size_t index, int32_t amount)
 
     if (kind.shape == EnemyShape::Organic)
     {
-        spawnOrganicHitSplash(game, game.run.enemies.at(index).position, kind.color);
+        spawnOrganicHitSplash(game.run, game.run.enemies.at(index).position, kind.color);
     }
 
-    spawnDamageNumber(game, game.run.enemies.at(index).position, std::min(amount, healthBefore));
+    spawnDamageNumber(game.run, game.run.enemies.at(index).position, std::min(amount, healthBefore));
 
     if (game.run.enemies.at(index).health > 0)
     {
@@ -442,7 +442,7 @@ void damageEnemy(Game& game, size_t index, int32_t amount)
     }
 
     game.run.enemies.at(index).active = false;
-    tryComboRefund(game);
+    tryComboRefund(game.run);
     recordEnemyKilled(game, game.run.enemies.at(index).kind);
     bloomRustPatch(game, game.run.enemies.at(index).position, false);
 
@@ -462,11 +462,11 @@ void damageEnemy(Game& game, size_t index, int32_t amount)
     {
         score *= 2;
         triggerHitPause(game, UpdateConstants::hitFlashDuration);
-        spawnKillExplosion(game, game.run.enemies.at(index).position, kind.color, 14, 1.4F);
+        spawnKillExplosion(game.run, game.run.enemies.at(index).position, kind.color, 14, 1.4F);
     }
     else
     {
-        spawnKillExplosion(game, game.run.enemies.at(index).position, kind.color, 8, 1.0F);
+        spawnKillExplosion(game.run, game.run.enemies.at(index).position, kind.color, 8, 1.0F);
     }
     game.run.score += score;
     gainNerve(game);
@@ -516,7 +516,7 @@ void detonateFuseEnemy(Game& game, size_t index)
     {
         damagePlayer(game, enemyDamage(game, kind.explodeDamage));
     }
-    spawnKillExplosion(game, enemy.position, kind.color, 22, 1.4F);
+    spawnKillExplosion(game.run, enemy.position, kind.color, 22, 1.4F);
     playSFX(game, game.resources.sounds.rockBreak);
     triggerShake(game, 4, 0.2F);
     enemy.active = false;
@@ -543,7 +543,7 @@ void killEnemyForBossAttack(Game& game, size_t index, bool alwaysLoot)
 
 void sniperQteBegin(Game& game, int32_t enemyId, Vector2 aim)
 {
-    bossQteBegin(game, -1, QteKind::Rush); // not a Boss QTE: sets no gap (see bossQteEnd)
+    bossQteBegin(game.run, -1, QteKind::Rush); // not a Boss QTE: sets no gap (see bossQteEnd)
     game.run.qteEnemyId = enemyId;
     game.run.qteThreatDir = aim;
     game.run.qtePrompt = qtePromptForThreat(game, aim, sniperQteParryChance);
@@ -559,18 +559,18 @@ void updateSniperQte(Game& game, float deltaTime)
                                              { return enemy.active && static_cast<int32_t>(enemy.id) == run.qteEnemyId; });
     if (sniper == run.enemies.end())
     {
-        bossQteEnd(game);
+        bossQteEnd(game.run);
         return;
     }
     if (run.qteFinisherPhase > 0)
     {
         if (qteUpdateFinisher(game, sniper->position, deltaTime))
         {
-            spawnKillExplosion(game, sniper->position, enemyKinds.at(static_cast<size_t>(sniper->kind)).color, 30,
+            spawnKillExplosion(game.run, sniper->position, enemyKinds.at(static_cast<size_t>(sniper->kind)).color, 30,
                                1.6F);
             playSFX(game, game.resources.sounds.explosion);
             damageEnemy(game, static_cast<size_t>(std::distance(run.enemies.begin(), sniper)), sniper->health);
-            bossQteEnd(game);
+            bossQteEnd(game.run);
         }
         return;
     }
@@ -600,7 +600,7 @@ void updateSniperQte(Game& game, float deltaTime)
     }
     else if (answer < 0 || run.qteTimer <= 0)
     {
-        bossQteEnd(game);
+        bossQteEnd(game.run);
         run.sniperEventTimer = std::min(run.sniperEventTimer, sniperQteFailTell);
     }
 }
@@ -725,10 +725,10 @@ void updateRicochetRelay(Game& game, float deltaTime)
 // Swarm chaser: steers toward the player at a limited turn rate along its own curve, pushed
 // apart from close neighbours, at a speed that varies per enemy and surges a little.
 // ponytail: O(n^2) separation over at most maxEnemies; a spatial grid if the cap ever grows.
-void steerSwarmEnemy(Game& game, size_t index, float baseSpeed, float deltaTime)
+void steerSwarmEnemy(GameplayState& run, size_t index, float baseSpeed, float deltaTime)
 {
-    Enemy& enemy = game.run.enemies.at(index);
-    const Vector2 toPlayer = Vector2Subtract(game.run.player.position, enemy.position);
+    Enemy& enemy = run.enemies.at(index);
+    const Vector2 toPlayer = Vector2Subtract(run.player.position, enemy.position);
     const float dist = Vector2Length(toPlayer);
     if (dist < 0.01F)
     {
@@ -740,9 +740,9 @@ void steerSwarmEnemy(Game& game, size_t index, float baseSpeed, float deltaTime)
 
     const float myRadius = enemyCollisionRadius(enemy);
     Vector2 push{};
-    for (size_t j = 0; j < game.run.enemies.size(); j++)
+    for (size_t j = 0; j < run.enemies.size(); j++)
     {
-        const Enemy& other = game.run.enemies.at(j);
+        const Enemy& other = run.enemies.at(j);
         if (j == index || !other.active)
         {
             continue;
@@ -771,7 +771,7 @@ void steerSwarmEnemy(Game& game, size_t index, float baseSpeed, float deltaTime)
 // Turret (not the Sniper): rests a random 2.5-4.5 s, flashes a 0.4 s tell, then fires a burst of
 // either a turning four-armed spiral or gapped rings, so the safe lanes keep moving. Its shots fly
 // through other enemies. While bursting `charging` is set.
-void fireTurretShot(Game& game, Vector2 from, float angle)
+void fireTurretShot(GameplayState& run, Vector2 from, float angle)
 {
     const Vector2 dir{.x = std::cos(angle), .y = std::sin(angle)};
     BossProjectile shot{.life = 5.0F,
@@ -784,7 +784,7 @@ void fireTurretShot(Game& game, Vector2 from, float angle)
                         .damage = 1,
                         .health = 1};
     shot.passesEnemies = true;
-    game.run.bossProjectiles.push_back(shot);
+    run.bossProjectiles.push_back(shot);
 }
 
 void updateTurretPattern(Game& game, Enemy& enemy, float deltaTime)
@@ -824,7 +824,7 @@ void updateTurretPattern(Game& game, Enemy& enemy, float deltaTime)
             enemy.patternAngle += turretSpiralStepDeg * DEG2RAD * (enemy.id % 2 == 0 ? 1.0F : -1.0F);
             for (int32_t arm = 0; arm < turretSpiralArms; arm++)
             {
-                fireTurretShot(game, enemy.position, enemy.patternAngle + static_cast<float>(arm) * tau / turretSpiralArms);
+                fireTurretShot(game.run, enemy.position, enemy.patternAngle + static_cast<float>(arm) * tau / turretSpiralArms);
             }
         }
         else
@@ -832,10 +832,10 @@ void updateTurretPattern(Game& game, Enemy& enemy, float deltaTime)
             // A ring with a two-shot gap that turns a little each ring.
             enemy.patternTimer = turretRingInterval;
             enemy.patternAngle += 20.0F * DEG2RAD;
-            spawnBlastRing(game, enemy.position, 90.0F);
+            spawnBlastRing(game.run, enemy.position, 90.0F);
             for (int32_t shot = 2; shot < turretRingCount; shot++)
             {
-                fireTurretShot(game, enemy.position, enemy.patternAngle + static_cast<float>(shot) * tau / turretRingCount);
+                fireTurretShot(game.run, enemy.position, enemy.patternAngle + static_cast<float>(shot) * tau / turretRingCount);
             }
         }
     }
@@ -848,9 +848,9 @@ void updateTurretPattern(Game& game, Enemy& enemy, float deltaTime)
 
 // Bomber: chases; in range it flashes a 0.35 s dive line, then dives straight through where the
 // player stood and well past, dropping bombs that blow a beat later, then comes round again.
-void updateBomberDive(Game& game, Enemy& enemy, const EnemyKind& kind, float speedMod, float deltaTime)
+void updateBomberDive(GameplayState& run, Enemy& enemy, const EnemyKind& kind, float speedMod, float deltaTime)
 {
-    const Vector2 toPlayer = Vector2Subtract(game.run.player.position, enemy.position);
+    const Vector2 toPlayer = Vector2Subtract(run.player.position, enemy.position);
     if (enemy.charging)
     {
         const Vector2 step = Vector2Scale(enemy.velocity, deltaTime * frameScale);
@@ -860,7 +860,7 @@ void updateBomberDive(Game& game, Enemy& enemy, const EnemyKind& kind, float spe
         if (enemy.dropDist >= bomberDropSpacing)
         {
             enemy.dropDist = 0;
-            game.run.enemyBombs.push_back(
+            run.enemyBombs.push_back(
                 Particle{.position = enemy.position, .life = bomberBombFuse, .maxLife = bomberBombFuse, .color = Palette::Accent});
         }
         if (enemy.stateTimer <= 0)
@@ -909,7 +909,7 @@ void updateEnemyBombs(Game& game, float deltaTime)
         {
             damagePlayer(game, enemyDamage(game, bomberBombDamage));
         }
-        spawnKillExplosion(game, bomb.position, Palette::Accent, 10, 0.9F);
+        spawnKillExplosion(game.run, bomb.position, Palette::Accent, 10, 0.9F);
     }
     std::erase_if(game.run.enemyBombs, [](const Particle& p) { return p.life <= 0; });
 }
@@ -952,7 +952,7 @@ void updateEnemies(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(enemy.burnDamageAccum);
                 damageEnemy(game, i, tick);
-                recordDamage(game, DamageSource::Elemental, tick);
+                recordDamage(game.run, DamageSource::Elemental, tick);
                 enemy.burnDamageAccum -= static_cast<float>(tick);
             }
             if (!enemy.active)
@@ -992,7 +992,7 @@ void updateEnemies(Game& game, float deltaTime)
             {
                 if (enemy.kind == enemyKindBomber)
                 {
-                    updateBomberDive(game, enemy, kind, speedMod, deltaTime);
+                    updateBomberDive(game.run, enemy, kind, speedMod, deltaTime);
                     break;
                 }
                 if (kind.fuseRadius > 0 && enemy.telegraphing)
@@ -1040,7 +1040,7 @@ void updateEnemies(Game& game, float deltaTime)
                         break;
                     }
                 }
-                steerSwarmEnemy(game, i, kind.speed * speedMod, deltaTime);
+                steerSwarmEnemy(game.run, i, kind.speed * speedMod, deltaTime);
                 break;
             }
             case EnemyPattern::Zigzag:
@@ -1100,7 +1100,7 @@ void updateEnemies(Game& game, float deltaTime)
                         enemy.telegraphing = false;
                         enemy.charging = true;
                         enemy.stateTimer = Vector2Length(toPlayer) + UpdateConstants::enemyChargeOvershoot;
-                        spawnKillExplosion(game, enemy.position, kind.color, 8, 0.6F);
+                        spawnKillExplosion(game.run, enemy.position, kind.color, 8, 0.6F);
                     }
                     break;
                 }
@@ -1382,14 +1382,14 @@ void updateEnemies(Game& game, float deltaTime)
             if (game.run.player.shieldActive)
             {
                 damageEnemy(game, i, 999);
-                recordDamage(game, DamageSource::Dash, 999);
+                recordDamage(game.run, DamageSource::Dash, 999);
             }
             else
             {
                 const auto dmg =
                     static_cast<int32_t>(static_cast<float>(dashDamage) * currentShip(game).damageMult);
                 damageEnemy(game, i, dmg);
-                recordDamage(game, DamageSource::Dash, dmg);
+                recordDamage(game.run, DamageSource::Dash, dmg);
                 damagePlayer(game, enemyDamage(game, kind.contactDamage));
             }
 

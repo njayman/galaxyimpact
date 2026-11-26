@@ -868,10 +868,10 @@ void updateWeapons(Game& game, float deltaTime)
     }
 }
 
-void recordDamage(Game& game, DamageSource source, int32_t amount)
+void recordDamage(GameplayState& run, DamageSource source, int32_t amount)
 {
-    game.run.damageMeter.bySource.at(static_cast<size_t>(source)) += amount;
-    game.run.damageMeter.total += amount;
+    run.damageMeter.bySource.at(static_cast<size_t>(source)) += amount;
+    run.damageMeter.total += amount;
 }
 
 void aoePulse(Game& game, Vector2 center, float radius, int32_t dmg, DamageSource source,
@@ -888,7 +888,7 @@ void aoePulse(Game& game, Vector2 center, float radius, int32_t dmg, DamageSourc
                 radius + enemyCollisionRadius(enemy))
         {
             damageEnemy(game, j, dmg);
-            recordDamage(game, source, dmg);
+            recordDamage(game.run, source, dmg);
             if (!enemy.active && (source == DamageSource::Mine || source == DamageSource::Shock))
             {
                 recordWeaponKill(game, source == DamageSource::Mine ? WeaponType::Mine
@@ -910,7 +910,7 @@ void aoePulse(Game& game, Vector2 center, float radius, int32_t dmg, DamageSourc
             Vector2Distance(center, hazard.position) <= radius + EliteHazardConstants::radius)
         {
             damageEliteHazard(game, j, dmg);
-            recordDamage(game, source, dmg);
+            recordDamage(game.run, source, dmg);
             hitAny = true;
         }
     }
@@ -927,7 +927,7 @@ void aoePulse(Game& game, Vector2 center, float radius, int32_t dmg, DamageSourc
         if (Vector2Distance(center, bossCenter) <= radius + bossRadius)
         {
             damageBoss(game, boss, dmg);
-            recordDamage(game, source, dmg);
+            recordDamage(game.run, source, dmg);
             if (bossSlowDuration > 0)
             {
                 // Bosses are too heavy to knock back, so the same hit slows them (and any
@@ -966,7 +966,7 @@ void aoePulse(Game& game, Vector2 center, float radius, int32_t dmg, DamageSourc
         {
             asteroid.active = false;
             game.run.score += asteroidScore(asteroid.tier);
-            breakAsteroid(game, asteroid);
+            breakAsteroid(game.run, asteroid);
             hitAny = true;
         }
     }
@@ -1044,7 +1044,7 @@ void updateOrbitBladeContact(Game& game, float deltaTime)
             enemy.orbitContact = true;
             const auto hit = static_cast<int32_t>(firstHit);
             damageEnemy(game, j, hit);
-            recordDamage(game, DamageSource::Orbit, hit);
+            recordDamage(game.run, DamageSource::Orbit, hit);
             if (!enemy.active)
             {
                 recordWeaponKill(game, WeaponType::Orbit);
@@ -1057,7 +1057,7 @@ void updateOrbitBladeContact(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(enemy.orbitDamageAccum);
                 damageEnemy(game, j, tick);
-                recordDamage(game, DamageSource::Orbit, tick);
+                recordDamage(game.run, DamageSource::Orbit, tick);
                 if (!enemy.active)
                 {
                     recordWeaponKill(game, WeaponType::Orbit);
@@ -1082,7 +1082,7 @@ void updateOrbitBladeContact(Game& game, float deltaTime)
             hazard.orbitContact = true;
             const auto hit = static_cast<int32_t>(firstHit);
             damageEliteHazard(game, j, hit);
-            recordDamage(game, DamageSource::Orbit, hit);
+            recordDamage(game.run, DamageSource::Orbit, hit);
         }
         else
         {
@@ -1091,7 +1091,7 @@ void updateOrbitBladeContact(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(hazard.orbitDamageAccum);
                 damageEliteHazard(game, j, tick, false);
-                recordDamage(game, DamageSource::Orbit, tick);
+                recordDamage(game.run, DamageSource::Orbit, tick);
                 hazard.orbitDamageAccum -= static_cast<float>(tick);
             }
         }
@@ -1123,7 +1123,7 @@ void updateOrbitBladeContact(Game& game, float deltaTime)
             boss.orbitContact = true;
             const auto hit = static_cast<int32_t>(firstHit);
             damageBoss(game, boss, hit, true, true);
-            recordDamage(game, DamageSource::Orbit, hit);
+            recordDamage(game.run, DamageSource::Orbit, hit);
         }
         else
         {
@@ -1132,7 +1132,7 @@ void updateOrbitBladeContact(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(boss.orbitDamageAccum);
                 damageBoss(game, boss, tick, false, true);
-                recordDamage(game, DamageSource::Orbit, tick);
+                recordDamage(game.run, DamageSource::Orbit, tick);
                 boss.orbitDamageAccum -= static_cast<float>(tick);
             }
         }
@@ -1144,7 +1144,7 @@ void updateOrbitBladeContact(Game& game, float deltaTime)
         {
             asteroid.active = false;
             game.run.score += asteroidScore(asteroid.tier);
-            breakAsteroid(game, asteroid);
+            breakAsteroid(game.run, asteroid);
         }
     }
 
@@ -1265,7 +1265,7 @@ void updatePiercingProjectiles(Game& game, float deltaTime,
                                       enemyCollisionRadius(enemy)))
             {
                 damageEnemy(game, j, proj.damage);
-                recordDamage(game, source, proj.damage);
+                recordDamage(game.run, source, proj.damage);
             }
         }
 
@@ -1276,7 +1276,7 @@ void updatePiercingProjectiles(Game& game, float deltaTime,
                                                        EliteHazardConstants::radius))
             {
                 damageEliteHazard(game, j, proj.damage);
-                recordDamage(game, source, proj.damage);
+                recordDamage(game.run, source, proj.damage);
             }
         }
 
@@ -1293,7 +1293,7 @@ void updatePiercingProjectiles(Game& game, float deltaTime,
             if (CheckCollisionCircleRec(proj.position, proj.radius, bossRect))
             {
                 damageBoss(game, boss, proj.damage, true, source == DamageSource::Orbit);
-                recordDamage(game, source, proj.damage);
+                recordDamage(game.run, source, proj.damage);
             }
         }
 
@@ -1304,7 +1304,7 @@ void updatePiercingProjectiles(Game& game, float deltaTime,
             {
                 asteroid.active = false;
                 game.run.score += asteroidScore(asteroid.tier);
-                breakAsteroid(game, asteroid);
+                breakAsteroid(game.run, asteroid);
             }
         }
     }
@@ -1361,7 +1361,7 @@ void updateNerveSpiralProjectiles(Game& game, float deltaTime)
                                           enemyCollisionRadius(enemy)))
                 {
                     damageEnemy(game, j, spiral.damagePerBlade);
-                    recordDamage(game, DamageSource::Nerve, spiral.damagePerBlade);
+                    recordDamage(game.run, DamageSource::Nerve, spiral.damagePerBlade);
                     if (!enemy.active)
                     {
                         recordDashOrNerveKill(game);
@@ -1377,7 +1377,7 @@ void updateNerveSpiralProjectiles(Game& game, float deltaTime)
                                           EliteHazardConstants::radius))
                 {
                     damageEliteHazard(game, j, spiral.damagePerBlade);
-                    recordDamage(game, DamageSource::Nerve, spiral.damagePerBlade);
+                    recordDamage(game.run, DamageSource::Nerve, spiral.damagePerBlade);
                 }
             }
 
@@ -1398,7 +1398,7 @@ void updateNerveSpiralProjectiles(Game& game, float deltaTime)
                 if (CheckCollisionCircleRec(bladePos, orbitBladeHitRadius * 2.0F, bossRect))
                 {
                     damageBoss(game, boss, spiral.damagePerBlade);
-                    recordDamage(game, DamageSource::Nerve, spiral.damagePerBlade);
+                    recordDamage(game.run, DamageSource::Nerve, spiral.damagePerBlade);
                 }
             }
 
@@ -1409,7 +1409,7 @@ void updateNerveSpiralProjectiles(Game& game, float deltaTime)
                 {
                     asteroid.active = false;
                     game.run.score += asteroidScore(asteroid.tier);
-                    breakAsteroid(game, asteroid);
+                    breakAsteroid(game.run, asteroid);
                 }
             }
         }
@@ -1473,7 +1473,7 @@ void updateBeamContact(Game& game, float deltaTime)
             enemy.beamContact = true;
             const auto hit = static_cast<int32_t>(firstHit);
             damageEnemy(game, j, hit);
-            recordDamage(game, DamageSource::Beam, hit);
+            recordDamage(game.run, DamageSource::Beam, hit);
             if (!enemy.active)
             {
                 recordWeaponKill(game, WeaponType::Beam);
@@ -1486,7 +1486,7 @@ void updateBeamContact(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(enemy.beamDamageAccum);
                 damageEnemy(game, j, tick);
-                recordDamage(game, DamageSource::Beam, tick);
+                recordDamage(game.run, DamageSource::Beam, tick);
                 if (!enemy.active)
                 {
                     recordWeaponKill(game, WeaponType::Beam);
@@ -1512,7 +1512,7 @@ void updateBeamContact(Game& game, float deltaTime)
             hazard.beamContact = true;
             const auto hit = static_cast<int32_t>(firstHit);
             damageEliteHazard(game, j, hit);
-            recordDamage(game, DamageSource::Beam, hit);
+            recordDamage(game.run, DamageSource::Beam, hit);
         }
         else
         {
@@ -1521,7 +1521,7 @@ void updateBeamContact(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(hazard.beamDamageAccum);
                 damageEliteHazard(game, j, tick, false);
-                recordDamage(game, DamageSource::Beam, tick);
+                recordDamage(game.run, DamageSource::Beam, tick);
                 hazard.beamDamageAccum -= static_cast<float>(tick);
             }
         }
@@ -1547,7 +1547,7 @@ void updateBeamContact(Game& game, float deltaTime)
             boss.beamContact = true;
             const auto hit = static_cast<int32_t>(firstHit);
             damageBoss(game, boss, hit, true, true);
-            recordDamage(game, DamageSource::Beam, hit);
+            recordDamage(game.run, DamageSource::Beam, hit);
         }
         else
         {
@@ -1556,7 +1556,7 @@ void updateBeamContact(Game& game, float deltaTime)
             {
                 const auto tick = static_cast<int32_t>(boss.beamDamageAccum);
                 damageBoss(game, boss, tick, false, true);
-                recordDamage(game, DamageSource::Beam, tick);
+                recordDamage(game.run, DamageSource::Beam, tick);
                 boss.beamDamageAccum -= static_cast<float>(tick);
             }
         }
@@ -1569,7 +1569,7 @@ void updateBeamContact(Game& game, float deltaTime)
         {
             asteroid.active = false;
             game.run.score += asteroidScore(asteroid.tier);
-            breakAsteroid(game, asteroid);
+            breakAsteroid(game.run, asteroid);
         }
     }
 }
@@ -1583,7 +1583,7 @@ void sniperLineHit(Game& game, Vector2 start, Vector2 end, int32_t dmg)
             CheckCollisionCircleLine(enemy.position, enemyCollisionRadius(enemy), start, end))
         {
             damageEnemy(game, j, dmg);
-            recordDamage(game, DamageSource::Sniper, dmg);
+            recordDamage(game.run, DamageSource::Sniper, dmg);
             if (!enemy.active)
             {
                 recordWeaponKill(game, WeaponType::Sniper);
@@ -1598,7 +1598,7 @@ void sniperLineHit(Game& game, Vector2 start, Vector2 end, int32_t dmg)
             CheckCollisionCircleLine(hazard.position, EliteHazardConstants::radius, start, end))
         {
             damageEliteHazard(game, j, dmg);
-            recordDamage(game, DamageSource::Sniper, dmg);
+            recordDamage(game.run, DamageSource::Sniper, dmg);
         }
     }
 
@@ -1613,18 +1613,18 @@ void sniperLineHit(Game& game, Vector2 start, Vector2 end, int32_t dmg)
         if (CheckCollisionCircleLine(bossCenter, boss.size.x / 2, start, end))
         {
             damageBoss(game, boss, dmg, true, true);
-            recordDamage(game, DamageSource::Sniper, dmg);
+            recordDamage(game.run, DamageSource::Sniper, dmg);
         }
     }
 }
 
-void updateSniperShots(Game& game, float deltaTime)
+void updateSniperShots(GameplayState& run, float deltaTime)
 {
-    for (auto& bolt : game.run.sniperShots)
+    for (auto& bolt : run.sniperShots)
     {
         bolt.timer -= deltaTime;
     }
-    std::erase_if(game.run.sniperShots, [](const ChainLightningBolt& bolt)
+    std::erase_if(run.sniperShots, [](const ChainLightningBolt& bolt)
                   { return bolt.timer <= 0; });
 
 }
@@ -1838,7 +1838,7 @@ void updateBullets(Game& game, float deltaTime)
                         bullet.active = false;
                         const int32_t dmg = bulletDamageVsLarge(bullet);
                         damageBoss(game, boss, dmg, true, false, true);
-                        recordDamage(game, bullet.source, dmg);
+                        recordDamage(game.run, bullet.source, dmg);
                     }
                 }
                 continue;
@@ -1860,7 +1860,7 @@ void updateBullets(Game& game, float deltaTime)
                 }
                 const int32_t bossDamage = bulletDamageVsLarge(bullet);
                 damageBoss(game, boss, bossDamage, true, bullet.source == DamageSource::Railgun);
-                recordDamage(game, bullet.source, bossDamage);
+                recordDamage(game.run, bullet.source, bossDamage);
             }
         }
 
@@ -1874,7 +1874,7 @@ void updateBullets(Game& game, float deltaTime)
                 bullet.active = bullet.streak > 0;
                 asteroid.active = false;
                 game.run.score += asteroidScore(asteroid.tier);
-                breakAsteroid(game, asteroid);
+                breakAsteroid(game.run, asteroid);
             }
         }
 
@@ -1887,7 +1887,7 @@ void updateBullets(Game& game, float deltaTime)
                 bullet.active = false;
                 const int32_t dmg = bulletDamageVsLarge(bullet);
                 damageEliteHazard(game, j, dmg);
-                recordDamage(game, bullet.source, dmg);
+                recordDamage(game.run, bullet.source, dmg);
             }
         }
 
@@ -1903,7 +1903,7 @@ void updateBullets(Game& game, float deltaTime)
             if (bulletTouchesCircle(bullet, enemy.position, enemyCollisionRadius(enemy)))
             {
                 damageEnemy(game, j, bullet.damage);
-                recordDamage(game, bullet.source, bullet.damage);
+                recordDamage(game.run, bullet.source, bullet.damage);
                 // damageEnemy can spawn enemies (Hive Node), invalidating `enemy`.
                 const Enemy& hit = game.run.enemies.at(j);
                 if (!hit.active)
@@ -2040,7 +2040,7 @@ void fireChainLightning(Game& game, const Weapon& weapon)
         struck.push_back(*best);
         const Vector2 to = game.run.enemies.at(*best).position;
         damageEnemy(game, *best, dmg);
-        recordDamage(game, DamageSource::ChainLightning, dmg);
+        recordDamage(game.run, DamageSource::ChainLightning, dmg);
         if (!game.run.enemies.at(*best).active)
         {
             recordWeaponKill(game, WeaponType::ChainLightning);
@@ -2057,7 +2057,7 @@ void fireChainLightning(Game& game, const Weapon& weapon)
         if (boss.health > 0 && Vector2Distance(from, center) <= reach + boss.size.x / 2)
         {
             damageBoss(game, boss, dmg);
-            recordDamage(game, DamageSource::ChainLightning, dmg);
+            recordDamage(game.run, DamageSource::ChainLightning, dmg);
             game.run.chainLightningBolts.push_back(
                 ChainLightningBolt{.from = from, .to = center, .timer = chainLightningBoltLife});
             break;
@@ -2069,13 +2069,13 @@ void fireChainLightning(Game& game, const Weapon& weapon)
     }
 }
 
-void updateChainLightningBolts(Game& game, float deltaTime)
+void updateChainLightningBolts(GameplayState& run, float deltaTime)
 {
-    for (auto& bolt : game.run.chainLightningBolts)
+    for (auto& bolt : run.chainLightningBolts)
     {
         bolt.timer -= deltaTime;
     }
-    std::erase_if(game.run.chainLightningBolts,
+    std::erase_if(run.chainLightningBolts,
                   [](const ChainLightningBolt& bolt) { return bolt.timer <= 0; });
 }
 
@@ -2144,7 +2144,7 @@ void updateDroneContactDamage(Game& game, float deltaTime, int32_t followerDmg, 
             enemy.droneContact = true;
             const auto hit = std::max(1, static_cast<int32_t>(dps));
             damageEnemy(game, j, hit);
-            recordDamage(game, source, hit);
+            recordDamage(game.run, source, hit);
         }
         else
         {
@@ -2153,7 +2153,7 @@ void updateDroneContactDamage(Game& game, float deltaTime, int32_t followerDmg, 
             {
                 const auto tick = static_cast<int32_t>(enemy.droneDamageAccum);
                 damageEnemy(game, j, tick);
-                recordDamage(game, source, tick);
+                recordDamage(game.run, source, tick);
                 enemy.droneDamageAccum -= static_cast<float>(tick);
             }
         }
@@ -2208,7 +2208,7 @@ void updateFollowerDrones(Game& game, float deltaTime)
                         Vector2Distance(enemy.position, *target) <= 0.01F)
                     {
                         damageEnemy(game, j, dmg);
-                        recordDamage(game, DamageSource::FollowerDrone, dmg);
+                        recordDamage(game.run, DamageSource::FollowerDrone, dmg);
                         if (!enemy.active)
                         {
                             recordWeaponKill(game, WeaponType::FollowerDrone);
@@ -2286,7 +2286,7 @@ void updateLaserDrones(Game& game, float deltaTime)
                     Vector2Distance(enemy.position, *target) <= 0.01F)
                 {
                     damageEnemy(game, j, dmg);
-                    recordDamage(game, DamageSource::LaserDrone, dmg);
+                    recordDamage(game.run, DamageSource::LaserDrone, dmg);
                     if (!enemy.active)
                     {
                         recordWeaponKill(game, WeaponType::LaserDrone);
@@ -2450,7 +2450,7 @@ void updateFlamethrower(Game& game, float deltaTime)
             // ponytail: int ticks lose fractions at high frame rates; accumulate if low levels read weak.
             const auto tick = std::max(1, static_cast<int32_t>(dps * deltaTime));
             damageEnemy(game, j, tick);
-            recordDamage(game, DamageSource::Flamethrower, tick);
+            recordDamage(game.run, DamageSource::Flamethrower, tick);
             if (!enemy.active)
             {
                 recordWeaponKill(game, WeaponType::Flamethrower);
@@ -2467,7 +2467,7 @@ void updateFlamethrower(Game& game, float deltaTime)
             }
             const auto tick = std::max(1, static_cast<int32_t>(dps * deltaTime));
             damageBoss(game, boss, tick, false);
-            recordDamage(game, DamageSource::Flamethrower, tick);
+            recordDamage(game.run, DamageSource::Flamethrower, tick);
         }
     }
 }

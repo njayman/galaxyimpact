@@ -22,7 +22,7 @@ void updateLavaMole(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
 void moleBreach(Game& game, Boss& boss, Vector2 at, float radius);
 void slagmawErupt(Game& game, Boss& boss);
 void shedPetals(Game& game, Boss& boss, Vector2 bossCenter);
-void dropMagmaTrail(Game& game, Boss& boss, Vector2 bossCenter, Vector2 step);
+void dropMagmaTrail(GameplayState& run, Boss& boss, Vector2 bossCenter, Vector2 step);
 void endKrakenDraggedUnder(Game& game, Boss& kraken, bool clean);
 auto wreckwormCoilSegmentDeg(const Boss& head, int32_t segmentIndex) -> float;
 
