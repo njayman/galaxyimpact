@@ -17,6 +17,8 @@ constexpr float chargeRegenTime = 3.0;
 constexpr int32_t maxCharges = 2;
 constexpr float slamDuration = 1.6F;
 constexpr float bossDeathShockwaveDuration = 3.0F;
+constexpr float shipShardLife = 0.9F;     // a ship piece lasts this long once it breaks loose in a black hole
+constexpr float zoneCloudLife = 6.0F; // Zone wall gas cloud lifetime; it grows in over its first 0.6 s
 constexpr float shockFlashDuration = 0.4F;
 constexpr float waveEnemyScalePerWave = 0.035F;
 
@@ -418,6 +420,8 @@ void updateProjectiles(Game& game, float deltaTime);
 void filterDeadEntities(GameplayState& run);
 void updateBgParticles(Game& game);
 void updateBlackHole(Game& game, float deltaTime);
+void updateBlackHoleCore(Game& game, float deltaTime); // build-up, pull and destruction in the gravity field
+void updateShipBreakup(Game& game, float deltaTime);   // the ship coming apart in the core
 auto spawnBlackHoleDustParticle(const Game& game) -> BlackHoleDustParticle;
 void updateBlackHoleDust(Game& game, float deltaTime);
 void updateWormhole(Game& game, float deltaTime);
@@ -494,6 +498,7 @@ void spawnMiniboss(Game& game);
 void spawnBeltbreaker(Game& game, int32_t wave);
 void spawnWreckworm(Game& game, int32_t wave);
 void spawnSwarmBoss(Game& game);
+void spawnSurpriseSwarm(Game& game); // G11: a swarm boss that can show up on any non-boss wave after 20
 void spawnEnemyAt(Game& game, int kindIndex, Vector2 pos);
 void forceBossAttack(Game& game, Boss& boss, BossAttack attack);
 void spawnBlackHole(Game& game);

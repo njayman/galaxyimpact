@@ -148,6 +148,7 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     bool dashHitPlayer = false;
     bool isMega;
     bool isSwarm;
+    bool isSurprise = false; // a surprise swarm: fights to the normal boss music, not the swarm layer
     float strafePhase;
     float hitFlashTimer;
     BossShape shape;

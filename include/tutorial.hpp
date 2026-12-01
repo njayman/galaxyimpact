@@ -6,5 +6,5 @@
 void startTutorial(Game& game);
 // Returns true while a dialog freezes the run; the caller skips the rest of the frame.
 auto updateTutorial(Game& game, float deltaTime) -> bool;
-auto tutorialDialog(const Game& game) -> const char*;
+auto tutorialDialog(const Game& game) -> std::string;
 auto tutorialObjective(const Game& game) -> const char*;

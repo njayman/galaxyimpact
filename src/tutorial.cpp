@@ -15,9 +15,10 @@ constexpr float moveDistance = 260;  // how far the Move step wants the ship to 
 constexpr float aheadDistance = 260; // scripted drones spawn this far in front of the ship
 constexpr float spawnGap = 1.0F;     // seconds between Level step drones
 constexpr float qteRetryGap = 1.5F;  // seconds before a missed Boss QTE is forced again
-constexpr float invulnerable = 0.5F; // refreshed every frame: the tutorial ship cannot be hurt
+constexpr float settleGap = 0.6F;   // seconds an action is left to finish before the next dialog
 constexpr int32_t drifterKind = 0;   // enemyKinds[0]
-constexpr float beltbreakerHealthFrac = 0.35F; // the tutorial miniboss is an easy Beltbreaker
+constexpr float minibossHealthFrac = 0.35F; // the tutorial miniboss is weak and is not a main boss
+constexpr float sniperDistance = 420;       // the Qte lesson's Sniper starts this far from the ship
 
 constexpr std::array<TutorialStep, 11> order{
     TutorialStep::Welcome, TutorialStep::Move,   TutorialStep::Shoot, TutorialStep::Level,
@@ -37,6 +38,28 @@ auto spawnDrone(Game& game) -> uint32_t
     const Vector2 pos = Vector2Add(game.run.player.position, Vector2{.x = 0, .y = -aheadDistance});
     spawnEnemyAt(game, drifterKind, pos);
     return game.run.enemies.size() > before ? game.run.enemies.back().id : 0;
+}
+
+auto spawnSniper(Game& game) -> uint32_t
+{
+    const size_t before = game.run.enemies.size();
+    const Vector2 pos = Vector2Add(game.run.player.position, Vector2{.x = 0, .y = -sniperDistance});
+    spawnEnemyAt(game, enemyKindSniper, pos);
+    return game.run.enemies.size() > before ? game.run.enemies.back().id : 0;
+}
+
+// Hand-holding: the Sniper's next shot is forced, so the lesson repeats until it is answered.
+void forceSniperShot(Game& game, TutorialState& t)
+{
+    const auto sniper = std::ranges::find_if(game.run.enemies, [&](const Enemy& e)
+                                             { return e.active && e.id == t.targetId; });
+    if (sniper == game.run.enemies.end())
+    {
+        t.targetId = spawnSniper(game);
+        return;
+    }
+    sniper->stateTimer = 0;
+    game.run.sniperEventCooldown = 0;
 }
 
 auto droneAlive(const Game& game) -> bool
@@ -66,15 +89,19 @@ void enterAction(Game& game)
         t.spawnCooldown = 0;
         break;
     case TutorialStep::Qte:
-        spawnBeltbreaker(game, 0);
+        t.targetId = spawnSniper(game);
+        t.qteRetry = 0;
+        break;
+    case TutorialStep::Boss:
+        spawnMiniboss(game);
         if (!game.run.bosses.empty())
         {
             Boss& boss = game.run.bosses.front();
-            boss.health = static_cast<int>(static_cast<float>(boss.maxHealth) * beltbreakerHealthFrac);
+            boss.moveset = {BossAttack::Barrage};
+            boss.attack = BossAttack::Barrage;
+            boss.health = static_cast<int>(static_cast<float>(boss.maxHealth) * minibossHealthFrac);
             boss.maxHealth = std::max(1, boss.health);
-            sandboxForceBossQte(game, boss, BossAttack::PlateHurl);
         }
-        t.qteRetry = qteRetryGap;
         break;
     default:
         break;
@@ -89,6 +116,8 @@ void nextStep(Game& game)
     t.step = order.at(static_cast<size_t>(idx) + 1);
     t.dialog = true;
     t.timer = 0;
+    t.completed = false;
+    t.settle = 0;
 }
 
 void finishTutorial(Game& game)
@@ -100,11 +129,34 @@ void finishTutorial(Game& game)
     game.menuIndex = 0;
 }
 
+// The action's condition is met: the next dialog waits until the ship has finished it.
+void complete(Game& game)
+{
+    game.tutorial.completed = true;
+    game.tutorial.settle = 0;
+}
+
+auto actionSettled(const Game& game) -> bool
+{
+    const Player& p = game.run.player;
+    return !p.dashing && !p.shieldActive && !bossQteActive(game) && game.run.qteEnemyId < 0 &&
+           game.run.qtePrompt == QtePrompt::None && game.run.qteFinisherPhase == 0;
+}
+
 // Completes the current action step when its condition is met. Edge-based steps need a fresh
 // press, so a key already held through the dialog cannot pass a step.
 void checkAction(Game& game, float deltaTime)
 {
     auto& t = game.tutorial;
+    if (t.completed)
+    {
+        t.settle += deltaTime;
+        if (t.settle >= settleGap && actionSettled(game))
+        {
+            nextStep(game);
+        }
+        return;
+    }
     const Player& p = game.run.player;
     const bool combo = p.dashing && p.shieldActive;
     const bool shieldRise = p.shieldActive && !t.prevShield;
@@ -119,19 +171,19 @@ void checkAction(Game& game, float deltaTime)
     case TutorialStep::Move:
         if (Vector2Distance(p.position, t.start) >= moveDistance)
         {
-            nextStep(game);
+            complete(game);
         }
         break;
     case TutorialStep::Shoot:
         if (!targetAlive(game))
         {
-            nextStep(game);
+            complete(game);
         }
         break;
     case TutorialStep::Level:
         if (game.run.level > t.startLevel)
         {
-            nextStep(game); // the level-up card screen has already run and been answered
+            complete(game); // the level-up card screen has already run and been answered
             break;
         }
         t.spawnCooldown -= deltaTime;
@@ -153,46 +205,38 @@ void checkAction(Game& game, float deltaTime)
     case TutorialStep::Shield:
         if (shieldRise)
         {
-            nextStep(game);
+            complete(game);
         }
         break;
     case TutorialStep::Dash:
         if (dashRise)
         {
-            nextStep(game);
+            complete(game);
         }
         break;
     case TutorialStep::Parry:
         if (comboRise)
         {
-            nextStep(game);
+            complete(game);
         }
         break;
     case TutorialStep::Qte:
-    {
-        if (game.run.bosses.empty())
+        if (game.run.qteChainLive && game.run.qteEnemyId >= 0)
         {
-            break; // the Boss step takes over once the shield is down
-        }
-        Boss& boss = game.run.bosses.front();
-        if (boss.beltbreakerPunishTimer > 0 && !bossQteActive(game))
-        {
-            nextStep(game); // clean clear: the shield shattered
+            complete(game); // first correct answer: the lesson is taught
             break;
         }
-        // A missed QTE is forced again, so the player must answer it to go on.
         t.qteRetry -= deltaTime;
-        if (!bossQteActive(game) && t.qteRetry <= 0)
+        if (game.run.qteEnemyId < 0 && game.run.sniperEventPhase == 0 && t.qteRetry <= 0)
         {
-            sandboxForceBossQte(game, boss, BossAttack::PlateHurl);
+            forceSniperShot(game, t);
             t.qteRetry = qteRetryGap;
         }
         break;
-    }
     case TutorialStep::Boss:
         if (game.run.bosses.empty())
         {
-            nextStep(game);
+            complete(game);
         }
         break;
     default:
@@ -213,8 +257,6 @@ auto updateTutorial(Game& game, float deltaTime) -> bool
     {
         return false;
     }
-    Player& p = game.run.player;
-    p.immunityTimer = std::max(p.immunityTimer, invulnerable);
 
     if (IsKeyPressed(KEY_ESCAPE) || pausePressed(game))
     {
@@ -252,7 +294,7 @@ auto updateTutorial(Game& game, float deltaTime) -> bool
     return t.dialog;
 }
 
-auto tutorialDialog(const Game& game) -> const char*
+auto tutorialDialog(const Game& game) -> std::string
 {
     const bool touch = touchInputActive(game);
     switch (game.tutorial.step)
@@ -267,7 +309,10 @@ auto tutorialDialog(const Game& game) -> const char*
     case TutorialStep::Level:
         return "Destroy drones to gain XP. Fill the bar to level up.";
     case TutorialStep::Upgrade:
-        return "Pick an upgrade. Upgrades make your weapons stronger. Weapons evolve at max level.";
+        return "Each level-up offers 3 cards. A weapon card adds a new weapon while a slot is free,\n"
+               "or raises one you own up to its max level. Some cards are passives that help your ship.\n"
+               "Raise a weapon to level 3 with its linked passive also at level 3, and an evolve\n"
+               "card can appear on level up to turn it into a stronger weapon.";
     case TutorialStep::Shield:
         return touch ? "Hold a Shield button to raise your shield. It blocks damage."
                      : "Hold Right Click to raise your shield. It blocks damage.";
@@ -276,9 +321,9 @@ auto tutorialDialog(const Game& game) -> const char*
     case TutorialStep::Parry:
         return "Dash and shield at the same time to parry.";
     case TutorialStep::Qte:
-        return "A miniboss is here. Its shield only breaks in a Boss QTE. Answer each prompt on screen.";
+        return "A Sniper is lining up a shot. Answer its prompt before the line goes live.";
     case TutorialStep::Boss:
-        return "Its shield is down. Destroy the miniboss.";
+        return "A miniboss is here. Destroy it.";
     case TutorialStep::Done:
         return "Tutorial complete. Good flying, pilot.";
     }
@@ -303,7 +348,7 @@ auto tutorialObjective(const Game& game) -> const char*
     case TutorialStep::Parry:
         return "Dash and shield together";
     case TutorialStep::Qte:
-        return "Answer the Boss QTE prompts";
+        return "Answer the Sniper prompt";
     case TutorialStep::Boss:
         return "Destroy the miniboss";
     default:

@@ -84,6 +84,8 @@ struct TutorialState
     bool prevShield = false; // edge detection: an action needs a fresh press, not a held one
     bool prevDash = false;
     bool prevCombo = false;
+    bool completed = false; // the action is done; the next dialog waits for the ship to settle
+    float settle = 0;
 };
 
 enum class GameState : std::uint8_t
@@ -232,6 +234,27 @@ struct TendrilPull
     float cellY = 0;
 };
 
+// The ship breaking apart in a black hole's core: hull pieces stay on the ship, then come loose and
+// spiral in, like Punctum's infall. See updateShipBreakup.
+struct ShipShard
+{
+    Vector2 local{}; // offset from the ship while attached
+    Vector2 pos{};   // world position once loose
+    Vector2 vel{};
+    float size = 0;
+    float rotation = 0;
+    float delay = 0; // fraction of the break that passes before this piece comes loose
+    bool loose = false;
+    float life = 0;
+};
+
+struct ShipBreakup
+{
+    bool active = false;
+    float timer = 0;
+    std::vector<ShipShard> shards;
+};
+
 struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped by topic; reordering only saves bytes
 {
     Player player;
@@ -260,6 +283,7 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     TacticTracker tactics;
     BlackHole blackhole;
     std::vector<BlackHoleDustParticle> blackHoleDust;
+    ShipBreakup shipBreakup;
     Wormhole wormhole{};
     std::vector<Star> stars;
     std::vector<BgParticle> bgParticles;

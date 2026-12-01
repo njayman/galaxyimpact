@@ -5,6 +5,10 @@
 
 namespace DrawDetail
 {
+void drawWavyLine(Vector2 from, Vector2 to, float amp, float phase, float thickness, Color color);
+void drawRoundedLane(Vector2 origin, Vector2 end, float half, float amp, float phase, Color fill, Color edge,
+                     float edgeWidth);
+
 
 void drawMeteorBossShape(Vector2 center, float radius, int32_t seed, Color baseColor)
 {
@@ -602,7 +606,6 @@ void drawBoss(const Game& game, const Boss& boss)
                                        ? boss.wormholeBeamOrigin
                                        : bossCenter;
             const Vector2 dir = Vector2Normalize(Vector2Subtract(boss.targetPosition, origin));
-            const Vector2 side{.x = -dir.y, .y = dir.x};
             const float length = beam ? 2000.0F
                                       : chargeDashSpeed * chargeDashDuration *
                                             (boss.isBeltbreakerPlate ? beltbreakerPlateAttackScale : 1.0F);
@@ -610,20 +613,13 @@ void drawBoss(const Game& game, const Boss& boss)
             const Vector2 end = Vector2Add(origin, Vector2Scale(dir, length));
             const float blink = 0.5F + 0.5F * std::sin(static_cast<float>(GetTime()) * 18.0F);
             const Color edge = locked ? Fade(Palette::Crit, 0.55F + 0.35F * blink) : Fade(Palette::Crit, 0.12F + 0.3F * progress);
-            const Vector2 a1 = Vector2Add(origin, Vector2Scale(side, half));
-            const Vector2 a2 = Vector2Subtract(origin, Vector2Scale(side, half));
-            const Vector2 b1 = Vector2Add(end, Vector2Scale(side, half));
-            const Vector2 b2 = Vector2Subtract(end, Vector2Scale(side, half));
             const Color fill = Fade(Palette::Accent, locked ? 0.16F : 0.05F + 0.06F * progress);
-            DrawTriangle(a1, b1, b2, fill); // both windings: raylib culls one
-            DrawTriangle(a1, b2, b1, fill);
-            DrawTriangle(a1, b2, a2, fill);
-            DrawTriangle(a1, a2, b2, fill);
-            DrawLineEx(a1, b1, locked ? 2.0F : 1.0F, edge);
-            DrawLineEx(a2, b2, locked ? 2.0F : 1.0F, edge);
+            const float lanePhase = static_cast<float>(GetTime()) * 6.0F;
+            const float amp = locked ? 0.5F : 1.0F + 1.5F * progress;
+            drawRoundedLane(origin, end, half, amp, lanePhase, fill, edge, locked ? 2.0F : 1.0F);
             if (!locked) // centre line while still aiming
             {
-                DrawLineEx(origin, end, 1.0F, Fade(Palette::Crit, 0.1F + 0.25F * progress));
+                drawWavyLine(origin, end, 1.0F + 1.0F * progress, lanePhase, 1.0F, Fade(Palette::Crit, 0.1F + 0.25F * progress));
             }
             if (beam) // energy gathering where the beam will leave
             {
@@ -2099,6 +2095,69 @@ void drawBeamCharge(Vector2 at, float radius, float progress, float lock, Color 
     DrawCircleV(at, radius * (0.25F + 0.5F * progress) * (1.0F + 0.08F * lock * std::sin(t * 40.0F)), ColorLerp(color, WHITE, 0.6F * lock));
 }
 
+// A polyline from `from` to `to` that bends sideways by `amp` (zero at both ends), so a beam or
+// lane reads as energy rather than a ruler.
+void drawWavyLine(Vector2 from, Vector2 to, float amp, float phase, float thickness, Color color)
+{
+    const Vector2 span = Vector2Subtract(to, from);
+    const float len = Vector2Length(span);
+    if (len < 1.0F)
+    {
+        return;
+    }
+    const Vector2 dir = Vector2Scale(span, 1.0F / len);
+    const Vector2 side{.x = -dir.y, .y = dir.x};
+    constexpr int32_t segments = 28;
+    Vector2 prev = from;
+    for (int32_t i = 1; i <= segments; i++)
+    {
+        const float f = static_cast<float>(i) / static_cast<float>(segments);
+        const float bend = std::sin(f * 10.0F * std::numbers::pi_v<float> / 2.0F + phase) *
+                           std::sin(f * std::numbers::pi_v<float>) * amp;
+        const Vector2 point = Vector2Add(Vector2Add(from, Vector2Scale(span, f)), Vector2Scale(side, bend));
+        DrawLineEx(prev, point, thickness, color);
+        prev = point;
+    }
+}
+
+// A rounded lane of half-width `half` from `origin` to `end`: a wavy-edged fill with round caps
+// at both ends and a soft outer glow.
+void drawRoundedLane(Vector2 origin, Vector2 end, float half, float amp, float phase, Color fill, Color edge,
+                     float edgeWidth)
+{
+    const Vector2 span = Vector2Subtract(end, origin);
+    const float len = Vector2Length(span);
+    if (len < 1.0F)
+    {
+        return;
+    }
+    const Vector2 dir = Vector2Scale(span, 1.0F / len);
+    const Vector2 side{.x = -dir.y, .y = dir.x};
+    constexpr int32_t segments = 24;
+    Vector2 prevL = Vector2Add(origin, Vector2Scale(side, half));
+    Vector2 prevR = Vector2Subtract(origin, Vector2Scale(side, half));
+    for (int32_t i = 1; i <= segments; i++)
+    {
+        const float f = static_cast<float>(i) / static_cast<float>(segments);
+        const float bend = std::sin(f * 8.0F * std::numbers::pi_v<float> / 2.0F + phase) * amp *
+                           std::sin(f * std::numbers::pi_v<float>);
+        const Vector2 mid = Vector2Add(origin, Vector2Scale(span, f));
+        const Vector2 l = Vector2Add(mid, Vector2Scale(side, half + bend));
+        const Vector2 r = Vector2Subtract(mid, Vector2Scale(side, half - bend));
+        DrawTriangle(prevL, l, prevR, fill);
+        DrawTriangle(prevR, l, r, fill);
+        DrawTriangle(prevL, prevR, l, fill);
+        DrawLineEx(prevL, l, edgeWidth, edge);
+        DrawLineEx(prevR, r, edgeWidth, edge);
+        prevL = l;
+        prevR = r;
+    }
+    DrawCircleV(origin, half, fill); // round caps
+    DrawCircleV(end, half, fill);
+    DrawCircleLinesV(origin, half, edge);
+    DrawCircleLinesV(end, half, edge);
+}
+
 // A beam from `from` to `to`: three flat bands, plates racing down it, ragged teeth flicking off
 // its edges, and rings thrown off where it leaves. It snaps open, holds, and pinches shut.
 void drawBeam(Vector2 from, Vector2 to, float width, float life, Color color)
@@ -2116,12 +2175,16 @@ void drawBeam(Vector2 from, Vector2 to, float width, float life, Color color)
         return;
     }
     const Vector2 dir = Vector2Scale(Vector2Subtract(to, from), 1.0F / length);
-    const Vector2 side{.x = -dir.y, .y = dir.x};
     const float heading = std::atan2(dir.y, dir.x) * RAD2DEG;
     const Color hot = ColorLerp(color, WHITE, 0.7F);
-    DrawLineEx(from, to, w * 2.4F, Fade(color, 0.12F));
-    DrawLineEx(from, to, w * 1.3F, Fade(color, 0.5F));
-    DrawLineEx(from, to, w * 0.55F, hot);
+    // Round-capped glow, then a wavy core whose ends are round, not cut off.
+    const float phase = t * 14.0F;
+    drawWavyLine(from, to, w * 0.25F, phase, w * 2.4F, Fade(color, 0.12F));
+    drawWavyLine(from, to, w * 0.15F, phase, w * 1.3F, Fade(color, 0.5F));
+    drawWavyLine(from, to, w * 0.08F, phase, w * 0.55F, hot);
+    DrawCircleV(to, w * 1.2F, Fade(color, 0.12F));
+    DrawCircleV(to, w * 0.65F, Fade(color, 0.5F));
+    DrawCircleV(to, w * 0.3F, hot);
     // plates racing down the core
     constexpr float spacing = 96.0F;
     const float plateStart = std::fmod(t * 1700.0F, spacing);
@@ -2129,18 +2192,6 @@ void drawBeam(Vector2 from, Vector2 to, float width, float life, Color color)
     {
         const float d = plateStart + static_cast<float>(di) * spacing;
         DrawPoly(Vector2Add(from, Vector2Scale(dir, d)), 4, w * 0.5F, heading, Fade(WHITE, 0.6F));
-    }
-    // teeth flicking off both edges
-    const float frame = std::floor(t * 24.0F);
-    int32_t n = 0;
-    for (; 30.0F + static_cast<float>(n) * 58.0F < length; n++)
-    {
-        const float d = 30.0F + static_cast<float>(n) * 58.0F;
-        const float sign = (n % 2) == 0 ? 1.0F : -1.0F;
-        const float tall = w * (0.4F + 1.1F * hashNoise(frame * 0.37F + static_cast<float>(n) * 1.9F));
-        const Vector2 base = Vector2Add(Vector2Add(from, Vector2Scale(dir, d)), Vector2Scale(side, sign * w * 0.6F));
-        flatTriangle(Vector2Subtract(base, Vector2Scale(dir, 14.0F)), Vector2Add(base, Vector2Scale(dir, 14.0F)),
-                     Vector2Add(Vector2Add(base, Vector2Scale(dir, 26.0F)), Vector2Scale(side, sign * tall)), Fade(color, 0.55F));
     }
     // rings thrown off the muzzle
     for (int32_t k = 0; k < 2; k++)
@@ -2150,6 +2201,7 @@ void drawBeam(Vector2 from, Vector2 to, float width, float life, Color color)
         plateRing(from, r, r + w * 0.25F, 4, t * 220.0F + static_cast<float>(k) * 45.0F, 30.0F, Fade(color, 1.0F - u));
     }
     DrawCircleV(from, w * 1.05F, hot);
+    DrawCircleV(from, w * 2.4F, Fade(color, 0.12F));
 }
 
 // The lane a finale dash will take, the Doom Gaze (charging, aiming and firing), and the open

@@ -654,6 +654,11 @@ void updateWaveSpawner(Game& game, float deltaTime)
             {
                 spawnBossWave(game, miniBossHealthMult, miniBossSizeMult, false);
             }
+            else if (game.run.waveNumber > surpriseSwarmFirstWave &&
+                     GetRandomValue(0, 99) < surpriseSwarmChancePercent)
+            {
+                spawnSurpriseSwarm(game); // G11: a surprise on an ordinary wave
+            }
         }
     }
 
@@ -1326,6 +1331,123 @@ void updateBlackHole(Game& game, float deltaTime)
             game.run.blackhole.position = Vector2Add(game.run.blackhole.position,
                                                      Vector2Scale(drift, deltaTime * frameScale));
         }
+    }
+}
+
+namespace
+{
+constexpr float shipBreakupDuration = 1.2F; // seconds from the first piece coming loose to the end
+
+void startShipBreakup(Game& game)
+{
+    auto& run = game.run;
+    run.shipBreakup.active = true;
+    run.shipBreakup.timer = shipBreakupDuration;
+    run.shipBreakup.shards.clear();
+    const float radius = run.player.radius;
+    for (int32_t i = 0; i < 7; i++)
+    {
+        const float a = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
+        const float d = radius * 0.6F * static_cast<float>(GetRandomValue(20, 90)) / 100.0F;
+        ShipShard shard{};
+        shard.local = Vector2{.x = std::cos(a) * d, .y = std::sin(a) * d};
+        shard.size = radius * (0.35F + 0.25F * static_cast<float>(GetRandomValue(0, 100)) / 100.0F);
+        shard.rotation = static_cast<float>(GetRandomValue(0, 359));
+        shard.delay = 0.1F + 0.6F * static_cast<float>(GetRandomValue(0, 100)) / 100.0F;
+        run.shipBreakup.shards.push_back(shard);
+    }
+    triggerShake(game, 10, 0.4F);
+    playSFX(game, game.resources.sounds.explosion);
+}
+} // namespace
+
+void updateShipBreakup(Game& game, float deltaTime)
+{
+    auto& run = game.run;
+    auto& breakup = run.shipBreakup;
+    breakup.timer -= deltaTime;
+    const float progress = std::clamp(1.0F - breakup.timer / shipBreakupDuration, 0.0F, 1.0F);
+    const Vector2 hole = run.blackhole.position;
+    const float holeR = std::max(1.0F, run.blackhole.radius);
+    for (auto& shard : breakup.shards)
+    {
+        if (!shard.loose)
+        {
+            shard.pos = Vector2Add(run.player.position, shard.local);
+            if (progress >= shard.delay)
+            {
+                shard.loose = true;
+                shard.life = UpdateConstants::shipShardLife;
+                const Vector2 outward = Vector2Normalize(shard.local.x == 0 && shard.local.y == 0 ? Vector2{.x = 0, .y = -1} : shard.local);
+                shard.vel = Vector2Scale(outward, 40.0F);
+            }
+            continue;
+        }
+        if (shard.life <= 0)
+        {
+            continue;
+        }
+        shard.life -= deltaTime;
+        const Vector2 toHole = Vector2Subtract(hole, shard.pos);
+        const float d = std::max(Vector2Length(toHole), 1.0F);
+        const Vector2 inward = Vector2Scale(toHole, 1.0F / d);
+        const Vector2 swirl{.x = -inward.y, .y = inward.x};
+        shard.vel = Vector2Add(shard.vel, Vector2Scale(Vector2Add(Vector2Scale(inward, 320.0F), Vector2Scale(swirl, 70.0F)), deltaTime));
+        shard.pos = Vector2Add(shard.pos, Vector2Scale(shard.vel, deltaTime));
+        shard.rotation += 300.0F * deltaTime;
+        if (d < holeR * 0.6F)
+        {
+            shard.life = 0; // swallowed
+        }
+    }
+    if (breakup.timer <= 0)
+    {
+        breakup.active = false;
+        breakup.shards.clear();
+        damagePlayer(game, instakillDamage);
+    }
+}
+
+void updateBlackHoleCore(Game& game, float deltaTime)
+{
+    auto& run = game.run;
+    auto& player = run.player;
+    if (run.shipBreakup.active)
+    {
+        updateShipBreakup(game, deltaTime);
+        return;
+    }
+    if (player.health <= 0 || !run.blackhole.active)
+    {
+        player.blackHolePull = 0;
+        player.blackHoleCoreTimer = 0;
+        return;
+    }
+    const float dist = Vector2Distance(player.position, run.blackhole.position);
+    if (dist > run.blackhole.influenceRadius)
+    {
+        player.blackHolePull = 0;
+        player.blackHoleCoreTimer = 0;
+        return;
+    }
+    // 0 at the field's edge, 1 at the core. Visible from the edge on, so the ship reacts as soon as it is caught.
+    const float span = std::max(1.0F, run.blackhole.influenceRadius - run.blackhole.radius);
+    const float depth = std::clamp(1.0F - (dist - run.blackhole.radius) / span, 0.0F, 1.0F);
+    player.blackHolePull = 0.2F + 0.8F * depth;
+    if (run.punctumTrapActive && !run.inBanishedRealm)
+    {
+        if (dist <= run.blackhole.radius && run.bossCutscenePhase == 0)
+        {
+            run.bossCutscenePhase = 10;
+            run.bossCutsceneTimer = banishedEntryTwirlDuration;
+        }
+        return;
+    }
+    player.blackHoleCoreTimer += deltaTime * depth;
+    if (player.blackHoleCoreTimer >= 1.0F)
+    {
+        player.blackHoleCoreTimer = 0;
+        startShipBreakup(game);
     }
 }
 

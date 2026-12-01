@@ -162,6 +162,16 @@ void spawnSwarmBoss(Game& game)
     playSFX(game, game.resources.sounds.bossWindUp);
 }
 
+void spawnSurpriseSwarm(Game& game)
+{
+    const size_t before = game.run.bosses.size();
+    spawnSwarmBoss(game);
+    for (size_t i = before; i < game.run.bosses.size(); i++)
+    {
+        game.run.bosses.at(i).isSurprise = true;
+    }
+}
+
 // Rush is over for this plate: fly back to its slot with no leftover dash state.
 void sendRushPlateHome(Boss& plate)
 {

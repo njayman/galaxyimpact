@@ -140,7 +140,8 @@ auto qtePromptForThreat(const Game& game, Vector2 threatDir, int32_t parryChance
         return QtePrompt::Shield;
     }
     // Full nerve (built up by answering prompts) unlocks the burst finisher.
-    if (game.run.player.nerve >= UpdateConstants::nerveMax && GetRandomValue(0, 1) == 0)
+    // The tutorial teaches no Nerve prompt.
+    if (!game.tutorial.active && game.run.player.nerve >= UpdateConstants::nerveMax && GetRandomValue(0, 1) == 0)
     {
         return QtePrompt::Nerve;
     }

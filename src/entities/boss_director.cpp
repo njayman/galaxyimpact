@@ -73,7 +73,6 @@ constexpr float desperationDamageMult = 1.35F;
 constexpr int32_t zoneClouds = 5;
 constexpr float zoneAhead = 260;
 constexpr float zoneSpacing = 75;
-constexpr float zoneCloudLife = 6.0F;
 
 // StrafeRun (Saucer Hunter): fly past the player, dropping a line of bullets that drifts inward.
 constexpr float strafeLead = 520;      // run starts this far before the player along the line
@@ -171,6 +170,10 @@ void fireNova(Game& game, Vector2 center, int32_t count)
 // A line of anchored gas clouds across the player's path.
 void layZoneWall(Game& game, Vector2 bossCenter)
 {
+    if (game.tutorial.active)
+    {
+        return; // the tutorial does not teach Zone walls
+    }
     const Vector2 heading = playerHeading(game, bossCenter);
     const Vector2 across{.x = -heading.y, .y = heading.x};
     const Vector2 mid = Vector2Add(game.run.player.position, Vector2Scale(heading, zoneAhead));
@@ -180,7 +183,7 @@ void layZoneWall(Game& game, Vector2 bossCenter)
         game.run.gasHazards.push_back(GasHazard{.position = Vector2Add(mid, Vector2Scale(across, off)),
                                                 .radius = static_cast<float>(GetRandomValue(45, 55)),
                                                 .seed = static_cast<float>(GetRandomValue(0, 10000)),
-                                                .life = zoneCloudLife,
+                                                .life = UpdateConstants::zoneCloudLife,
                                                 .anchored = true});
     }
     playSFX(game, game.resources.sounds.spreadBurst);

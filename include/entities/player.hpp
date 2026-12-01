@@ -22,7 +22,8 @@ class Player
     float shieldTimer{};
     float shieldCooldownTimer{};
     float immunityTimer{};
-    float blackHoleCoreTimer{};
+    float blackHoleCoreTimer{}; // build-up toward destruction, 0 to 1 (seconds in the field, weighted by pull)
+    float blackHolePull{};      // 0 outside the gravity field, 1 at the core: drives the visual pull
     float boundaryWallTimer = 0;
     float bossBodyTimer{};
     float slowTimer{};

@@ -1,4 +1,5 @@
 #include "draw_internal.hpp"
+#include "rlgl.h"
 
 namespace DrawDetail
 {
@@ -169,6 +170,74 @@ static void drawBreathPuff(const GasHazard& cloud)
     }
 }
 
+// Zone wall cloud (anchored), themed by biome, flat and matte with no outline. It grows out of a
+// telegraph ring over its first 0.6 s.
+static void drawZoneCloud(const GasHazard& cloud, Biome biome)
+{
+    const auto t = static_cast<float>(GetTime());
+    const float age = UpdateConstants::zoneCloudLife - cloud.life;
+    const float pop = std::clamp(age / 0.6F, 0.0F, 1.0F);
+    const float fade = std::min(1.0F, cloud.life / 1.5F);
+    const float spin = cloud.seed * 0.001F + t * 0.25F;
+    const float ringR = cloud.radius * (1.0F + 0.8F * (1.0F - pop));
+
+    if (biome == Biome::ShatteredBelt)
+    {
+        // A faceted stone chunk with amber dust thrown off it, like the broken planets.
+        const Color stone = Palette::StructMid;
+        const Color amber = Palette::ShatteredBeltAccent;
+        if (pop < 1.0F)
+        {
+            DrawRing(cloud.position, ringR - 2.0F, ringR, 0, 360, 48, Fade(amber, (1.0F - pop) * fade));
+        }
+        DrawPoly(cloud.position, 5, cloud.radius * pop, spin * RAD2DEG, Fade(stone, 0.7F * fade));
+        DrawPoly(cloud.position, 5, cloud.radius * 0.55F * pop, spin * RAD2DEG + 36.0F, Fade(Palette::StructDark, 0.6F * fade));
+        for (int32_t k = 0; k < 8; k++)
+        {
+            const float a = spin * 2.0F + static_cast<float>(k) * 2.0F * std::numbers::pi_v<float> / 8.0F;
+            const float d = cloud.radius * (1.25F + 0.1F * static_cast<float>(k % 3)) * pop;
+            const Vector2 at{.x = cloud.position.x + std::cos(a) * d, .y = cloud.position.y + std::sin(a) * d};
+            DrawRectanglePro(Rectangle{.x = at.x, .y = at.y, .width = 3, .height = 3}, Vector2{.x = 1.5F, .y = 1.5F},
+                             a * RAD2DEG, Fade(amber, 0.6F * fade));
+        }
+        return;
+    }
+
+    if (biome == Biome::Rustbloom)
+    {
+        // A flat rust disc with sickly-green plate arcs turning round it.
+        const Color rust = Palette::RustbloomHaze;
+        const Color green = Palette::RustbloomAccent;
+        if (pop < 1.0F)
+        {
+            DrawRing(cloud.position, ringR - 2.0F, ringR, 0, 360, 48, Fade(green, (1.0F - pop) * fade));
+        }
+        DrawCircleV(cloud.position, cloud.radius * pop, Fade(rust, 0.35F * fade));
+        for (int32_t k = 0; k < 5; k++)
+        {
+            const float start = -spin * RAD2DEG + static_cast<float>(k) * 72.0F;
+            DrawRing(cloud.position, cloud.radius * 0.8F * pop, cloud.radius * 0.95F * pop, start, start + 48.0F, 8,
+                     Fade(green, 0.55F * fade));
+        }
+        return;
+    }
+
+    // Other biomes: a flat disc with a turning plate ring.
+    const Color body = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomVoid, 0.45F);
+    const Color plate = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomHaze, 0.3F);
+    if (pop < 1.0F)
+    {
+        DrawRing(cloud.position, ringR - 2.0F, ringR, 0, 360, 48, Fade(plate, (1.0F - pop) * fade));
+    }
+    DrawCircleV(cloud.position, cloud.radius * pop, Fade(body, 0.55F * fade));
+    for (int32_t k = 0; k < 6; k++)
+    {
+        const float start = spin * RAD2DEG + static_cast<float>(k) * 60.0F;
+        DrawRing(cloud.position, cloud.radius * 1.05F * pop, cloud.radius * 1.2F * pop, start, start + 40.0F, 8,
+                 Fade(plate, 0.5F * fade));
+    }
+}
+
 void drawGameplayWorld(const Game& game)
 {
     if (game.run.bossCutscenePhase == 13)
@@ -256,6 +325,11 @@ void drawGameplayWorld(const Game& game)
         if (cloud.breath)
         {
             drawBreathPuff(cloud);
+            continue;
+        }
+        if (cloud.anchored)
+        {
+            drawZoneCloud(cloud, currentBiome(game.run.waveNumber));
             continue;
         }
         const float pulse =
@@ -452,14 +526,61 @@ void drawGameplayWorld(const Game& game)
         DrawCircleV(bolt.to, 4.0F * fade + 2.0F, Fade(Palette::ElementStatic, 0.8F * fade)); // the strike
     }
 
+    // Sniper line: a wavy aim tell that tightens into a tapered, round-capped beam with a flare
+    // at the muzzle and the impact.
     for (const auto& shot : game.run.sniperShots)
     {
         const float fade = std::clamp(shot.timer / sniperLineFlashDuration, 0.0F, 1.0F);
         const Color lineColor = Palette::Crit;
-        const float width = game.run.sniperEventPhase == 2 ? sniperLineWidth : 4.0F;
-        DrawLineEx(shot.from, shot.to, width + 4.0F, Fade(lineColor, 0.2F * fade));
-        DrawLineEx(shot.from, shot.to, width, Fade(lineColor, 0.75F * fade));
+        const Vector2 span = Vector2Subtract(shot.to, shot.from);
+        const float len = Vector2Length(span);
+        if (len <= 0.0F || fade <= 0.0F)
+        {
+            continue;
+        }
+        const Vector2 dir = Vector2Scale(span, 1.0F / len);
+        const Vector2 perp{.x = -dir.y, .y = dir.x};
+        const float now = static_cast<float>(GetTime());
+        if (game.run.sniperEventPhase != 2)
+        {
+            // Tell: the wobble flattens as the shot gets closer to firing.
+            const float wobble = 10.0F * (1.0F - fade) + 4.0F;
+            constexpr int32_t segments = 32;
+            Vector2 prev = shot.from;
+            for (int32_t i = 1; i <= segments; i++)
+            {
+                const float f = static_cast<float>(i) / static_cast<float>(segments);
+                const float bend = std::sin(f * 9.0F - now * 10.0F) * wobble * std::sin(f * std::numbers::pi_v<float>);
+                const Vector2 point = Vector2Add(Vector2Add(shot.from, Vector2Scale(span, f)), Vector2Scale(perp, bend));
+                DrawLineEx(prev, point, 2.0F, Fade(lineColor, 0.7F * fade));
+                prev = point;
+            }
+            const float beadF = std::fmod(now * 0.9F, 1.0F);
+            DrawCircleV(Vector2Add(shot.from, Vector2Scale(span, beadF)), 3.0F, Fade(WHITE, 0.9F * fade));
+            DrawCircleLines(static_cast<int32_t>(shot.to.x), static_cast<int32_t>(shot.to.y),
+                            8.0F + 4.0F * std::sin(now * 8.0F), Fade(lineColor, 0.5F * fade));
+            continue;
+        }
+        // Fire: tapered from the muzzle to the impact, round caps, glow and a core.
+        constexpr int32_t taper = 6;
+        const float maxWidth = sniperLineWidth + 6.0F;
+        for (int32_t i = 0; i < taper; i++)
+        {
+            const float f0 = static_cast<float>(i) / static_cast<float>(taper);
+            const float f1 = static_cast<float>(i + 1) / static_cast<float>(taper);
+            const float w = maxWidth * (1.0F - 0.6F * f0);
+            const Vector2 a = Vector2Add(shot.from, Vector2Scale(span, f0));
+            const Vector2 b = Vector2Add(shot.from, Vector2Scale(span, f1));
+            DrawLineEx(a, b, w, Fade(lineColor, 0.22F * fade));
+            DrawCircleV(a, w / 2, Fade(lineColor, 0.22F * fade));
+        }
+        DrawCircleV(shot.to, maxWidth / 2, Fade(lineColor, 0.22F * fade));
+        DrawLineEx(shot.from, shot.to, sniperLineWidth, Fade(lineColor, 0.85F * fade));
+        DrawCircleV(shot.from, sniperLineWidth / 2, Fade(lineColor, 0.85F * fade));
+        DrawCircleV(shot.to, sniperLineWidth / 2, Fade(lineColor, 0.85F * fade));
         DrawLineEx(shot.from, shot.to, 2.0F, Fade(WHITE, fade));
+        DrawCircleLines(static_cast<int32_t>(shot.to.x), static_cast<int32_t>(shot.to.y),
+                        10.0F + 22.0F * (1.0F - fade), Fade(lineColor, 0.6F * fade));
     }
 
     for (const auto& wave : game.run.bossDeathShockwaves)
@@ -605,12 +726,51 @@ void drawGameplayWorld(const Game& game)
         }
     }
 
-    if (game.run.player.blackHoleCoreTimer > 0)
+    // Black hole: from the field's edge the ship is pulled and shaken, glitches, sparks, and a warning ring
+    // collapses onto it. Pulled copies trail toward the hole. On destruction the hull breaks apart.
+    const Player& ship = game.run.player;
+    const float pull = ship.blackHolePull;
+    const float build = std::clamp(ship.blackHoleCoreTimer, 0.0F, 1.0F);
+    const float intensity = std::max(pull * 0.7F, build);
+    const auto holeT = static_cast<float>(GetTime());
+    const float holeFrame = std::floor(holeT * 45.0F);
+    const Vector2 shake{.x = (hashNoise(holeFrame * 1.3F) - 0.5F) * 2.0F * intensity * intensity * 5.0F,
+                        .y = (hashNoise(holeFrame * 2.7F + 9.0F) - 0.5F) * 2.0F * intensity * intensity * 5.0F};
+    const bool glitched = intensity > 0.25F && hashNoise(holeFrame * 0.9F + 4.0F) < intensity * 0.55F;
+    const bool breaking = game.run.shipBreakup.active;
+    if (pull > 0.0F && !breaking)
     {
-        DrawCircleLines(static_cast<int32_t>(game.run.player.position.x),
-                        static_cast<int32_t>(game.run.player.position.y),
-                        game.run.player.radius + 6,
-                        Fade(Palette::Accent, game.run.player.blackHoleCoreTimer));
+        const Vector2 at = ship.position;
+        const float ringR = ship.radius + 6.0F + 26.0F * (1.0F - build);
+        DrawRing(at, ringR - 1.5F, ringR, 0, 360, 48, Fade(Palette::Crit, 0.2F + 0.6F * intensity));
+        constexpr int32_t sparkCount = 8;
+        for (int32_t k = 0; k < sparkCount; k++)
+        {
+            const float seed = holeFrame * 0.37F + static_cast<float>(k) * 3.1F;
+            if (hashNoise(seed) > intensity)
+            {
+                continue;
+            }
+            const float a = hashNoise(seed + 1.0F) * 2.0F * std::numbers::pi_v<float>;
+            const float d = ship.radius * (1.1F + 0.9F * hashNoise(seed + 2.0F));
+            DrawRectanglePro(Rectangle{.x = at.x + std::cos(a) * d, .y = at.y + std::sin(a) * d, .width = 3, .height = 3},
+                             Vector2{.x = 1.5F, .y = 1.5F}, a * RAD2DEG, Fade(Palette::Crit, 0.4F + 0.5F * intensity));
+        }
+    }
+
+    if (breaking)
+    {
+        const Color hull = ship.color;
+        for (const auto& shard : game.run.shipBreakup.shards)
+        {
+            const float fade = shard.loose ? std::clamp(shard.life / UpdateConstants::shipShardLife, 0.0F, 1.0F) : 1.0F;
+            if (fade <= 0.0F)
+            {
+                continue;
+            }
+            DrawPoly(shard.pos, 3, shard.size, shard.rotation, Fade(hull, fade));
+            DrawPoly(shard.pos, 3, shard.size * 0.5F, shard.rotation, Fade(Palette::StructDark, fade));
+        }
     }
 
     drawOrbitBlades(game);
@@ -619,11 +779,24 @@ void drawGameplayWorld(const Game& game)
     drawNerveSpiralProjectiles(game.run);
 
     const bool shipVisible =
-        game.run.player.health > 0 &&
-        (game.run.player.immunityTimer <= 0 || static_cast<int>(GetTime() * 10) % 2 == 0);
-    if (shipVisible)
+        ship.health > 0 && !breaking &&
+        (ship.immunityTimer <= 0 || static_cast<int>(GetTime() * 10) % 2 == 0);
+    if (shipVisible && !glitched)
     {
+        // Spaghettification: the hull is stretched along the line to the hole and pinched across it.
+        const Vector2 toHole = Vector2Subtract(game.run.blackhole.position, ship.position);
+        const float theta = Vector2Length(toHole) > 0 && pull > 0 ? std::atan2(toHole.y, toHole.x) * RAD2DEG : 0.0F;
+        const float stretch = 1.0F + 1.6F * pull;
+        const float pinch = 1.0F - 0.45F * pull;
+        rlPushMatrix();
+        rlTranslatef(shake.x, shake.y, 0);
+        rlTranslatef(ship.position.x, ship.position.y, 0);
+        rlRotatef(theta, 0, 0, 1);
+        rlScalef(stretch, pinch, 1.0F);
+        rlRotatef(-theta, 0, 0, 1);
+        rlTranslatef(-ship.position.x, -ship.position.y, 0);
         drawShip(game);
+        rlPopMatrix();
     }
 
     if (game.run.player.shieldActive && game.run.player.dashing &&
@@ -913,14 +1086,10 @@ void drawShip(const Game& game)
     drawShipHull(shipClass, p, r, angle, shipColor);
 
     const auto t = static_cast<float>(GetTime());
-    // A ray of energy: a wide soft band, a gold body, a white core, and crackling filaments
-    // writhing along both edges. `w` is the body's half width.
+    // A ray of energy: round-capped glow, gold body and white core, with two smooth filaments
+    // that bend round the beam and taper into its ends (no zigzags, no square cut-offs).
     const auto drawFinisherBeam = [&](Vector2 from, Vector2 to, float w, float alpha)
     {
-        DrawLineEx(from, to, w * 5.0F, Fade(Palette::Charge, 0.18F * alpha));
-        DrawLineEx(from, to, w * 2.0F, Fade(Palette::Charge, 0.85F * alpha));
-        DrawLineEx(from, to, w * 1.1F, Fade(Palette::Crit, alpha));
-        DrawLineEx(from, to, w * 0.45F, Fade(WHITE, alpha));
         const Vector2 span = Vector2Subtract(to, from);
         const float length = Vector2Length(span);
         if (length < 1.0F)
@@ -929,19 +1098,36 @@ void drawShip(const Game& game)
         }
         const Vector2 dir = Vector2Scale(span, 1.0F / length);
         const Vector2 side{.x = -dir.y, .y = dir.x};
+        const float layers[4] = {w * 5.0F, w * 2.0F, w * 1.1F, w * 0.45F};
+        const Color colors[4] = {Fade(Palette::Charge, 0.18F * alpha), Fade(Palette::Charge, 0.85F * alpha),
+                                 Fade(Palette::Crit, alpha), Fade(WHITE, alpha)};
+        for (int32_t layer = 0; layer < 4; layer++)
+        {
+            DrawLineEx(from, to, layers[layer], colors[layer]);
+            DrawCircleV(from, layers[layer] / 2, colors[layer]);
+            DrawCircleV(to, layers[layer] / 2, colors[layer]);
+        }
+        constexpr int32_t steps = 28;
         for (const float sgn : {1.0F, -1.0F})
         {
-            Vector2 prev = Vector2Add(from, Vector2Scale(side, sgn * w));
-            constexpr int32_t steps = 18;
+            Vector2 prev = from;
             for (int32_t i = 1; i <= steps; i++)
             {
                 const float f = static_cast<float>(i) / steps;
-                const float wave = std::sin(f * 40.0F + t * 50.0F * sgn) * w * 0.7F;
-                const Vector2 next = Vector2Add(Vector2Add(from, Vector2Scale(span, f)), Vector2Scale(side, sgn * (w * 1.3F + wave)));
-                DrawLineEx(prev, next, 1.5F, Fade(WHITE, 0.7F * alpha));
+                const float bend = std::sin(f * 6.0F * std::numbers::pi_v<float> + t * 9.0F * sgn) *
+                                   std::sin(f * std::numbers::pi_v<float>) * w * 0.4F;
+                const Vector2 next = Vector2Add(Vector2Add(from, Vector2Scale(span, f)),
+                                                Vector2Scale(side, sgn * (w * 1.2F + bend)));
+                DrawLineEx(prev, next, 1.5F, Fade(WHITE, 0.6F * alpha));
                 prev = next;
             }
         }
+        // Impact: a bright disc with two rings thrown out from where the beam lands.
+        const float pulse = std::fmod(t * 2.5F, 1.0F);
+        DrawCircleV(to, w * 1.4F, Fade(Palette::Charge, 0.3F * alpha));
+        DrawCircleV(to, w * 0.6F, Fade(WHITE, alpha));
+        DrawCircleLines(static_cast<int32_t>(to.x), static_cast<int32_t>(to.y), w * (1.5F + 3.0F * pulse),
+                        Fade(Palette::Charge, (1.0F - pulse) * alpha));
     };
 
     // QTE finisher: energy streams into the nose and a swelling orb, then a huge beam fires.

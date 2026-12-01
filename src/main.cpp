@@ -30,13 +30,9 @@ auto main(int argc, char** argv) -> int
         argv + 1, argv + argc, [](const char* arg)
         { return std::strcmp(arg, "-sandbox") == 0 || std::strcmp(arg, "--sandbox") == 0; });
 
-    // Seeded before InitGame so the world layout reproduces for --autoplay.
+    // raylib reseeds from the clock inside InitWindow, so the seed is applied after it (below).
     const char* seedArg = argValue(argc, argv, "--seed");
     const auto seed = static_cast<uint32_t>(seedArg != nullptr ? std::strtoul(seedArg, nullptr, 10) : 0);
-    if (seedArg != nullptr)
-    {
-        SetRandomSeed(seed);
-    }
 
     constexpr int minWindowWidth = 320;
     constexpr int minWindowHeight = 240;
@@ -71,6 +67,10 @@ auto main(int argc, char** argv) -> int
     }
 #endif
 
+    if (seedArg != nullptr)
+    {
+        SetRandomSeed(seed); // before InitGame so the world layout reproduces for --autoplay
+    }
     Game game = InitGame();
     syncScreenSize(game);
     setupGuiTheme(game);

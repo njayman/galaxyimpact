@@ -708,7 +708,7 @@ void updateBgmLayers(Game& game, float deltaTime)
     bool swarmBossActive = false;
     for (const auto& boss : game.run.bosses)
     {
-        if (boss.isSwarm)
+        if (boss.isSwarm && !boss.isSurprise)
         {
             swarmBossActive = true;
         }

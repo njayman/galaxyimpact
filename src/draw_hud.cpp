@@ -257,17 +257,41 @@ void drawHUD(const Game& game)
         if (game.tutorial.dialog)
         {
             // Dialog: the run is frozen until the player continues.
-            const char* text = tutorialDialog(game);
+            // Lines are split on '\n' (the box does not wrap).
+            const std::string text = tutorialDialog(game);
+            std::vector<std::string> lines;
+            for (size_t start = 0;;)
+            {
+                const size_t end = text.find('\n', start);
+                lines.push_back(text.substr(start, end == std::string::npos ? std::string::npos : end - start));
+                if (end == std::string::npos)
+                {
+                    break;
+                }
+                start = end + 1;
+            }
             constexpr int32_t dialogSize = 22;
+            constexpr int32_t lineGap = 8;
             constexpr int32_t hintSize = 14;
             constexpr int32_t pad = 28;
-            const int32_t boxW = std::min(width - 2 * margin, measureText(game, text, dialogSize) + 2 * pad);
-            const int32_t boxH = dialogSize + hintSize + 3 * pad;
+            int32_t widest = 0;
+            for (const auto& line : lines)
+            {
+                widest = std::max(widest, measureText(game, line.c_str(), dialogSize));
+            }
+            const int32_t textH = static_cast<int32_t>(lines.size()) * (dialogSize + lineGap);
+            const int32_t boxW = std::min(width - 2 * margin, widest + 2 * pad);
+            const int32_t boxH = textH + hintSize + 3 * pad;
             const int32_t boxX = (width - boxW) / 2;
-            const int32_t boxY = height * 2 / 3;
+            const int32_t boxY = height * 2 / 3 - (textH - dialogSize - lineGap) / 2;
             DrawRectangle(boxX, boxY, boxW, boxH, Fade(Palette::StructDark, 0.9F));
-            drawText(game, text, boxX + pad, boxY + pad, dialogSize, Palette::StructLight);
-            drawText(game, "Enter or click to continue", boxX + pad, boxY + pad + dialogSize + pad / 2,
+            for (size_t i = 0; i < lines.size(); i++)
+            {
+                drawText(game, lines.at(i).c_str(), boxX + pad,
+                         boxY + pad + static_cast<int32_t>(i) * (dialogSize + lineGap), dialogSize,
+                         Palette::StructLight);
+            }
+            drawText(game, "Enter or click to continue", boxX + pad, boxY + pad + textH,
                      hintSize, Fade(Palette::StructLight, 0.6F));
         }
         else

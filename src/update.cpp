@@ -577,32 +577,7 @@ void updateGameplay(Game& game, float deltaTime)
     updateBeltbreakerRubble(game, deltaTime);
     updateMagmaDensity(game.run, deltaTime);
 
-    if (game.run.player.health > 0 && game.run.blackhole.active &&
-        Vector2Distance(game.run.player.position, game.run.blackhole.position) <=
-            game.run.blackhole.radius)
-    {
-        if (game.run.punctumTrapActive && !game.run.inBanishedRealm)
-        {
-            if (game.run.bossCutscenePhase == 0)
-            {
-                game.run.bossCutscenePhase = 10;
-                game.run.bossCutsceneTimer = banishedEntryTwirlDuration;
-            }
-        }
-        else
-        {
-            game.run.player.blackHoleCoreTimer += deltaTime;
-            if (game.run.player.blackHoleCoreTimer >= 1.0F)
-            {
-                game.run.player.blackHoleCoreTimer = 0;
-                damagePlayer(game, instakillDamage);
-            }
-        }
-    }
-    else
-    {
-        game.run.player.blackHoleCoreTimer = 0;
-    }
+    updateBlackHoleCore(game, deltaTime);
 
     for (auto& boss : game.run.bosses)
     {
