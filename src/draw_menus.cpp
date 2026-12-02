@@ -1498,9 +1498,13 @@ void drawSandboxToggleIndicator(const Game& game)
         "PlateRush", "Constrict", "Rush", "Swallowed", "DraggedUnder", "Juggled"};
     static constexpr std::array<std::string_view, 10> qtePromptNames{
         "none", "Up", "Left", "Right", "Down", "Shield", "Dash", "Parry", "Nerve", "Mash"};
-    const bool qteLive = game.run.qteBossId >= 0 || game.run.qtePrompt != QtePrompt::None;
+    const bool qteLive = game.run.qteBossId >= 0 || game.run.qteEnemyId >= 0 || game.run.qtePrompt != QtePrompt::None;
     const auto kindName = [&game]() -> std::string_view
     {
+        if (game.run.qteBossId < 0 && game.run.qteEnemyId >= 0)
+        {
+            return "Sniper"; // a Sniper's shot QTE reuses the Rush kind but has no Boss
+        }
         return game.run.qteKind >= 0 && game.run.qteKind < static_cast<int32_t>(qteKindNames.size())
                    ? qteKindNames.at(static_cast<size_t>(game.run.qteKind))
                    : std::string_view{"none"};

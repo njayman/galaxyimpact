@@ -491,7 +491,7 @@ void updateGameplay(Game& game, float deltaTime)
     game.run.damageMeter = DamageMeter{};
 
     // The tutorial owns the run first: a dialog can freeze it, and Esc opens its pause menu.
-    if (game.sandbox)
+    if (game.sandbox || game.tutorial.active)
     {
         sandboxLogQtePrompt(game.run);
     }

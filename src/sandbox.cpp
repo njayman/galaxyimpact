@@ -785,6 +785,16 @@ void sandboxSpawnBiomeBoss(Game& game)
     sandboxSpawnSignatureBoss(game);
 }
 
+// ponytail: test hook, spawns a miniboss whose director pattern is Zone (lays Zone walls)
+void sandboxSpawnZoneMiniboss(Game& game)
+{
+    spawnMiniboss(game);
+    if (!game.run.bosses.empty())
+    {
+        forceBossPattern(game, game.run.bosses.back(), BossPattern::Zone);
+    }
+}
+
 // ponytail: test hook, kills the Wreckworm head so its body can be checked
 void sandboxKillWreckwormHead(Game& game)
 {
