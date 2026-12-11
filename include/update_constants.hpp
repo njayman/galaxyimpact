@@ -715,6 +715,9 @@ constexpr float ricochetStraferSpawnDistMin = 300.0F;
 constexpr float ricochetStraferSpawnDistMax = 520.0F;
 constexpr float ricochetRelaySpeed = 9.0F;   // px per frame
 constexpr float ricochetRelayRestart = 1.0F; // a lost relay bullet relaunches after this
+constexpr float ricochetRelayHopBeat = 0.5F; // pause after a bullet lands before the next one
+constexpr float ricochetCatcherGlideSpeed = 900.0F; // px per second the catcher glides round the ship
+constexpr float ricochetCatcherFireTolerance = 6.0F; // fire once the catcher is this close to its spot
 // round(wave * 2 / 10), but 2 while that is under 10.
 constexpr auto ricochetStraferMax(int32_t wave) -> int32_t
 {

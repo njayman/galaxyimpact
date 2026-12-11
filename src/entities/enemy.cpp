@@ -608,10 +608,43 @@ void updateSniperQte(Game& game, float deltaTime)
 // --- Ricochet Strafers --------------------------------------------------------
 //
 // Strafers spawn one at a time on a ring round the player, up to ricochetStraferMax.
-// While two or more live, one bullet relays between them across the screen, each
-// arrival sending it on to another strafer, until they are down to one. It passes
-// through enemies; hitting the player or being lost relaunches it after a beat.
-// --------------------------------------------------------------------------
+// With two or more live, a shooter fires a bullet at a catcher. The catcher glides to
+// the far side of the ship (the mirror of the shooter through the player, tracking the
+// ship), so the bullet always crosses the player. It fires once the catcher is in
+// place. On landing the catcher becomes the shooter and the next catcher is picked.
+// The bullet passes through enemies; hitting the player or losing its catcher ends the
+// hop and the relay restarts after a beat.
+// --------------------------------------------------------------------------------
+
+auto ricochetFind(GameplayState& run, uint32_t id) -> Enemy*
+{
+    if (id == 0)
+    {
+        return nullptr;
+    }
+    for (auto& enemy : run.enemies)
+    {
+        if (enemy.active && enemy.id == id && enemy.kind == enemyKindRicochetStrafer)
+        {
+            return &enemy;
+        }
+    }
+    return nullptr;
+}
+
+void ricochetGlide(Enemy& enemy, Vector2 target, float step)
+{
+    const Vector2 toTarget = Vector2Subtract(target, enemy.position);
+    const float dist = Vector2Length(toTarget);
+    if (dist <= step)
+    {
+        enemy.position = target;
+    }
+    else
+    {
+        enemy.position = Vector2Add(enemy.position, Vector2Scale(toTarget, step / dist));
+    }
+}
 
 void updateRicochetRelay(Game& game, float deltaTime)
 {
@@ -644,82 +677,127 @@ void updateRicochetRelay(Game& game, float deltaTime)
         }
     }
 
-    const auto pickOther = [&](uint32_t exceptId) -> const Enemy*
+    // Every strafer holds its ring spot round the ship (orbitAngle, orbitDist) and follows the
+    // ship as it moves. A new one takes the ring spot it spawned at.
+    const float step = ricochetCatcherGlideSpeed * deltaTime;
+    for (const size_t i : strafers)
     {
-        std::vector<const Enemy*> others;
-        for (const size_t i : strafers)
+        Enemy& enemy = run.enemies.at(i);
+        const Vector2 fromShip = Vector2Subtract(enemy.position, run.player.position);
+        if (enemy.orbitDist <= 0)
         {
-            if (run.enemies.at(i).id != exceptId)
-            {
-                others.push_back(&run.enemies.at(i));
-            }
+            enemy.orbitDist = Vector2Length(fromShip);
+            enemy.orbitAngle = std::atan2(fromShip.y, fromShip.x);
         }
-        return others.empty() ? nullptr
-                              : others.at(static_cast<size_t>(GetRandomValue(0, static_cast<int32_t>(others.size()) - 1)));
-    };
+        const Vector2 spot = Vector2Add(run.player.position,
+                                        Vector2{.x = std::cos(enemy.orbitAngle) * enemy.orbitDist,
+                                                .y = std::sin(enemy.orbitAngle) * enemy.orbitDist});
+        ricochetGlide(enemy, spot, step);
+    }
+
     const auto aim = [&](BossProjectile& bullet, const Enemy& target)
     {
         bullet.relayTargetId = target.id;
         bullet.velocity =
             Vector2Scale(Vector2Normalize(Vector2Subtract(target.position, bullet.position)), ricochetRelaySpeed);
     };
-
-    const auto relay = std::ranges::find_if(run.bossProjectiles, [](const BossProjectile& p)
-                                            { return p.active && p.relayTargetId != 0; });
-    if (relay == run.bossProjectiles.end())
+    const auto endHop = [&](float beat)
     {
-        run.ricochetRelayDelay -= deltaTime;
-        if (strafers.size() < 2 || run.ricochetRelayDelay > 0)
+        run.ricochetFired = false;
+        run.ricochetCatcherId = 0;
+        run.ricochetRelayDelay = beat;
+    };
+
+    if (run.ricochetFired)
+    {
+        const auto relay = std::ranges::find_if(run.bossProjectiles, [](const BossProjectile& p)
+                                                { return p.active && p.relayTargetId != 0; });
+        const Enemy* target = relay == run.bossProjectiles.end() ? nullptr : ricochetFind(run, relay->relayTargetId);
+        if (relay == run.bossProjectiles.end() || target == nullptr)
         {
+            // Hit the player (or the catcher died): the hop is lost, relaunch after a beat.
+            if (relay != run.bossProjectiles.end())
+            {
+                relay->active = false;
+            }
+            endHop(ricochetRelayRestart);
             return;
         }
-        run.ricochetRelayDelay = ricochetRelayRestart;
-        const Enemy& from = run.enemies.at(strafers.at(static_cast<size_t>(GetRandomValue(0, static_cast<int32_t>(strafers.size()) - 1))));
-        const Enemy* to = pickOther(from.id);
-        BossProjectile bullet{.position = from.position,
-                              .velocity = Vector2{},
-                              .radius = 7,
-                              .homing = false,
-                              .active = true,
-                              .fromPlayer = false,
-                              .damage = crossfireProjectileDamage,
-                              .health = 1};
-        aim(bullet, *to);
-        bullet.position = Vector2Add(from.position, Vector2Scale(Vector2Normalize(bullet.velocity), kind.radius + 8.0F));
-        run.bossProjectiles.push_back(bullet);
-        playSFX(game, game.resources.sounds.spreadBurst);
+        if (Vector2Distance(relay->position, target->position) <= kind.radius)
+        {
+            // Landed: the catcher now shoots, and the next catcher is picked.
+            relay->active = false;
+            run.ricochetShooterId = target->id;
+            endHop(ricochetRelayHopBeat);
+            return;
+        }
+        aim(*relay, *target);
         return;
     }
 
-    const auto target = std::ranges::find_if(strafers, [&](size_t i) { return run.enemies.at(i).id == relay->relayTargetId; });
-    if (target == strafers.end())
+    if (strafers.size() < 2)
     {
-        // Its target died: on to another, or the relay ends with fewer than one left to reach.
-        if (const Enemy* next = pickOther(0); next != nullptr && strafers.size() >= 2)
-        {
-            aim(*relay, *next);
-        }
-        else
-        {
-            relay->active = false;
-        }
+        run.ricochetShooterId = 0;
+        run.ricochetCatcherId = 0;
         return;
     }
-    const Enemy& at = run.enemies.at(*target);
-    if (Vector2Distance(relay->position, at.position) > kind.radius)
+
+    run.ricochetRelayDelay -= deltaTime;
+    if (run.ricochetRelayDelay > 0)
     {
-        aim(*relay, at); // keep homing on the (static) target
         return;
     }
-    if (const Enemy* next = pickOther(at.id); next != nullptr)
+
+    Enemy* shooter = ricochetFind(run, run.ricochetShooterId);
+    if (shooter == nullptr)
     {
-        aim(*relay, *next);
-        playSFX(game, game.resources.sounds.menuMove);
+        shooter = &run.enemies.at(strafers.at(static_cast<size_t>(GetRandomValue(0, static_cast<int32_t>(strafers.size()) - 1))));
+        run.ricochetShooterId = shooter->id;
+        run.ricochetCatcherId = 0;
     }
-    else
+    Enemy* catcher = ricochetFind(run, run.ricochetCatcherId);
+    if (catcher == nullptr || catcher->id == shooter->id)
     {
-        relay->active = false;
+        std::vector<size_t> others;
+        for (const size_t i : strafers)
+        {
+            if (run.enemies.at(i).id != shooter->id)
+            {
+                others.push_back(i);
+            }
+        }
+        catcher = &run.enemies.at(others.at(static_cast<size_t>(GetRandomValue(0, static_cast<int32_t>(others.size()) - 1))));
+        run.ricochetCatcherId = catcher->id;
     }
+    // The catcher takes the spot opposite the shooter: the line between them crosses the ship.
+    catcher->orbitAngle = shooter->orbitAngle + std::numbers::pi_v<float>;
+    catcher->orbitDist = shooter->orbitDist;
+
+    // Both strafers in place (they keep gliding to their spots as the ship moves): fire.
+    const auto spotOf = [&](const Enemy& enemy)
+    {
+        return Vector2Add(run.player.position, Vector2{.x = std::cos(enemy.orbitAngle) * enemy.orbitDist,
+                                                       .y = std::sin(enemy.orbitAngle) * enemy.orbitDist});
+    };
+    if (Vector2Distance(catcher->position, spotOf(*catcher)) > ricochetCatcherFireTolerance ||
+        Vector2Distance(shooter->position, spotOf(*shooter)) > ricochetCatcherFireTolerance)
+    {
+        return;
+    }
+
+    BossProjectile bullet{.position = shooter->position,
+                          .velocity = Vector2{},
+                          .radius = 7,
+                          .homing = false,
+                          .active = true,
+                          .fromPlayer = false,
+                          .damage = crossfireProjectileDamage,
+                          .health = 1};
+    aim(bullet, *catcher);
+    bullet.position = Vector2Add(shooter->position, Vector2Scale(Vector2Normalize(bullet.velocity), kind.radius + 8.0F));
+    run.bossProjectiles.push_back(bullet);
+    run.ricochetFired = true;
+    playSFX(game, game.resources.sounds.spreadBurst);
 }
 
 // Swarm chaser: steers toward the player at a limited turn rate along its own curve, pushed

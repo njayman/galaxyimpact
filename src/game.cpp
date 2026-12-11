@@ -329,6 +329,9 @@ void resetRun(Game& game)
     game.run.dasherSpawnCooldown = 0;
     game.run.specialSpawnCooldown = 0;
     game.run.ricochetRelayDelay = 0;
+    game.run.ricochetFired = false;
+    game.run.ricochetShooterId = 0;
+    game.run.ricochetCatcherId = 0;
     game.run.solarForgeGelWobble = Vector2{};
     game.run.solarForgeGelWobbleVel = Vector2{};
     game.run.solarForgeGelPocket = 0;

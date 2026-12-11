@@ -350,6 +350,9 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     float dasherSpawnCooldown = 0;
     float specialSpawnCooldown = 0;
     float ricochetRelayDelay = 0;
+    bool ricochetFired = false;          // a relay bullet is in flight
+    uint32_t ricochetShooterId = 0;      // strafer the bullet leaves from
+    uint32_t ricochetCatcherId = 0;      // strafer it flies to (glides to the far side of the ship)
     Vector2 solarForgeGelWobble{};    // offset of the gel round the ship (spring)
     Vector2 solarForgeGelWobbleVel{};
     float solarForgeGelPocket = 0;    // 0..1, how far the gel has parted round the ship
