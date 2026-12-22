@@ -18,7 +18,8 @@
         --accent: #c43a3a;
         --accent-dim: #8c2828;
         --shield: #96b4c8;
-        --charge: #e0b26e;
+        --text: #e6ecf3;
+        --line: rgba(150, 165, 185, 0.12);
       }
       * { box-sizing: border-box; }
       html, body {
@@ -32,7 +33,7 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 6vh 5vw 4vh;
+        padding: 24px 5vw 16px;
       }
       .title-art {
         color: var(--accent);
@@ -41,58 +42,77 @@
         font-size: clamp(2rem, 6vw, 3.5rem);
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        margin: 0 0 0.25em;
-        text-shadow: 0 0 20px rgba(196, 58, 58, 0.4);
+        margin: 0;
+        line-height: 1.1;
+      }
+      /* signature: thin segmented line under the wordmark */
+      .rule {
+        position: relative;
+        width: min(240px, 60vw);
+        height: 1px;
+        margin: 16px 0 24px;
+        background: var(--line);
+      }
+      .rule::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: -1px;
+        width: 48px;
+        height: 3px;
+        background: var(--accent);
       }
       .tagline {
         color: var(--struct-light);
         font-size: clamp(1rem, 2.2vw, 1.3rem);
-        margin: 0 0 2em;
+        margin: 0 0 32px;
         text-align: center;
       }
       .panel {
         background: var(--struct-dark);
-        border: 1px solid var(--struct-mid);
-        border-radius: 10px;
-        padding: 2em;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 32px;
         max-width: 640px;
         width: 100%;
       }
-      .panel p { line-height: 1.6; }
-      .panel ul { line-height: 1.8; padding-left: 1.2em; }
-      .panel strong { color: var(--charge); }
+      .panel p { line-height: 1.6; margin: 0; }
+      .panel ul { line-height: 1.8; padding-left: 20px; margin: 16px 0 0; }
+      .panel strong { color: var(--text); font-weight: 600; }
       .actions {
         display: flex;
-        gap: 1em;
+        gap: 16px;
         flex-wrap: wrap;
         justify-content: center;
-        margin-top: 2.5em;
+        margin-top: 40px;
       }
       .btn {
         display: inline-block;
-        padding: 0.9em 2em;
-        border-radius: 6px;
+        padding: 12px 28px;
+        border-radius: 8px;
+        border: 1px solid transparent;
         text-decoration: none;
-        font-weight: bold;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        font-weight: 600;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
       }
-      .btn:hover { transform: translateY(-2px); }
+      .btn:focus-visible,
+      a:focus-visible {
+        outline: 2px solid var(--shield);
+        outline-offset: 3px;
+      }
       .btn-play {
         background: var(--accent);
-        color: var(--void);
-        box-shadow: 0 0 0 rgba(196, 58, 58, 0);
+        color: #f4f6f9;
       }
-      .btn-play:hover { box-shadow: 0 4px 18px rgba(196, 58, 58, 0.5); }
+      .btn-play:hover { background: var(--accent-dim); }
       .btn-steam {
         background: transparent;
-        color: var(--shield);
-        border: 1px solid var(--shield);
+        color: var(--text);
+        border-color: var(--line);
       }
-      .btn-steam:hover { box-shadow: 0 4px 18px rgba(150, 180, 200, 0.35); }
+      .btn-steam:hover { background: rgba(150, 165, 185, 0.08); }
       .demo-note {
-        margin-top: 3em;
+        margin-top: 48px;
         color: var(--struct-light);
         font-size: 0.85rem;
         text-align: center;
@@ -102,6 +122,7 @@
   </head>
   <body>
     <h1 class="title-art">Galaxy Impact</h1>
+    <div class="rule"></div>
     <p class="tagline">A twin-stick roguelite bullet-heaven shooter.</p>
 
     <div class="panel">
@@ -110,16 +131,16 @@
         down massive bosses in this fast, frame-independent bullet-heaven shooter.
       </p>
       <ul>
-        <li><strong>Twin-stick combat</strong> &mdash; aim and dash your way through swarms.</li>
-        <li><strong>Build your loadout</strong> &mdash; mix weapons and skills every level up.</li>
-        <li><strong>Boss fights</strong> &mdash; huge enemies with telegraphed, dodgeable attacks.</li>
-        <li><strong>Runs scale with you</strong> &mdash; easy, normal, and hard difficulty.</li>
+        <li><strong>Twin-stick combat:</strong> aim and dash your way through swarms.</li>
+        <li><strong>Build your loadout:</strong> mix weapons and skills every level up.</li>
+        <li><strong>Boss fights:</strong> huge enemies with telegraphed, dodgeable attacks.</li>
+        <li><strong>Scaled difficulty:</strong> easy, normal and hard.</li>
       </ul>
     </div>
 
     <div class="actions">
-      <a class="btn btn-play" href="GalaxyImpact.html">Play the Demo</a>
-      <a class="btn btn-steam" href="#">Get the Full Version on Steam</a>
+      <a class="btn btn-play" href="GalaxyImpact.html">Play the demo</a>
+      <a class="btn btn-steam" href="#">Get the full version on Steam</a>
     </div>
 
     <p class="demo-note">
