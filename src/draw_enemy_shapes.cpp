@@ -68,11 +68,11 @@ void facets(const Frame& f, std::span<const Vector2> unit, Color color, Vector2 
     }
 }
 
-// A ring of lit plates; `gapEvery` > 0 leaves every gapEvery-th plate out.
-void facetRing(Vector2 center, float inner, float outer, int32_t plates, float rotDeg, Color color, int32_t gapEvery = 0)
+// A ring of lit plates; `gapEvery` > 0 leaves every gapEvery-th plate out, `count` >= 0 draws only the first few.
+void facetRing(Vector2 center, float inner, float outer, int32_t plates, float rotDeg, Color color, int32_t gapEvery = 0, int32_t count = -1)
 {
     const float step = 360.0F / static_cast<float>(plates);
-    for (int32_t i = 0; i < plates; i++)
+    for (int32_t i = 0; i < (count >= 0 ? count : plates); i++)
     {
         if (gapEvery > 0 && i % gapEvery == 0)
         {
@@ -283,10 +283,10 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
     case EnemyShape::CrackedRock: // Rubble Splitter: the break is already showing
     {
         rock(still, seed, color);
-        const Color crack = Fade(Palette::Void, alpha);
-        DrawLineEx(still.at(Vector2{.x = -0.7F, .y = -0.25F}), still.at(Vector2{.x = -0.1F, .y = 0.1F}), 2.0F, crack);
-        DrawLineEx(still.at(Vector2{.x = -0.1F, .y = 0.1F}), still.at(Vector2{.x = 0.2F, .y = -0.2F}), 2.0F, crack);
-        DrawLineEx(still.at(Vector2{.x = 0.2F, .y = -0.2F}), still.at(Vector2{.x = 0.75F, .y = 0.2F}), 2.0F, crack);
+        // two splits running in from the sides, each a dark wedge
+        const Color split = shade(color, -0.55F);
+        flatTriangle(still.at(Vector2{.x = -0.78F, .y = -0.38F}), still.at(Vector2{.x = -0.78F, .y = 0.0F}), still.at(Vector2{.x = 0.05F, .y = 0.12F}), split);
+        flatTriangle(still.at(Vector2{.x = 0.78F, .y = 0.0F}), still.at(Vector2{.x = 0.74F, .y = 0.36F}), still.at(Vector2{.x = -0.05F, .y = -0.12F}), split);
         break;
     }
     case EnemyShape::MoltenRock: // Forgeborn, Meteor Chunk: rock round a live core
@@ -363,7 +363,9 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
 
 // Roaming Boss hulls (the Biome Bosses have their own drawing), in the same matte parts as the
 // Enemies, at Boss size: turning rings and plates round a still core.
-void drawBossHull(BossShape shape, Vector2 center, Vector2 size, Color color)
+// damage 0..1 is the HexPlated health readout: its outer plates are shot off one by one and the hex
+// under them wears down and darkens.
+void drawBossHull(BossShape shape, Vector2 center, Vector2 size, Color color, float damage)
 {
     const auto t = static_cast<float>(GetTime());
     const float radius = size.x / 2;
@@ -412,11 +414,13 @@ void drawBossHull(BossShape shape, Vector2 center, Vector2 size, Color color)
         facetRing(center, radius * 0.86F, radius * 1.04F, 6, t * -22.0F, part, 2);
         break;
     case BossShape::HexPlated: // armour: six plates bolted round a hex
-        regular(still, 6, 0.74F, body);
-        facetRing(center, radius * 0.84F, radius * 1.0F, 6, -30.0F, part);
+    {
+        regular(still, 6, 0.74F - 0.12F * damage, ColorLerp(body, dark, 0.6F * damage));
+        facetRing(center, radius * 0.84F, radius * 1.0F, 6, -30.0F, part, 0, static_cast<int32_t>(std::ceil(6.0F * (1.0F - damage))));
         regular(still, 6, 0.4F, dark);
         DrawCircleV(center, radius * 0.14F, part);
         break;
+    }
     case BossShape::Segment:
         DrawCircleV(center, radius, body);
         DrawCircleV(center, radius * 0.55F, Fade(Palette::StructLight, 0.3F * alpha));

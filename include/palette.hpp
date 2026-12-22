@@ -12,6 +12,16 @@ constexpr Color StructLight{.r = 118, .g = 132, .b = 154, .a = 255};
 constexpr Color Haze{.r = 150, .g = 165, .b = 185, .a = 255};
 
 constexpr Color Accent{.r = 196, .g = 58, .b = 58, .a = 255};
+// Player ships: a tinted body and one trim colour each, muted to sit together. The darker parts are
+// the body leaned toward ShipShade, a dusk violet, so shadows stay coloured rather than grey.
+constexpr Color RangerBody{.r = 236, .g = 220, .b = 202, .a = 255}; // ivory
+constexpr Color RangerTrim{.r = 208, .g = 100, .b = 74, .a = 255};  // terracotta
+constexpr Color InterceptorBody{.r = 146, .g = 168, .b = 200, .a = 255}; // dusk blue
+constexpr Color InterceptorTrim{.r = 238, .g = 200, .b = 134, .a = 255}; // pale gold
+constexpr Color BastionBody{.r = 176, .g = 200, .b = 182, .a = 255}; // sage
+constexpr Color BastionTrim{.r = 60, .g = 126, .b = 124, .a = 255};  // deep pine
+constexpr Color ShipShade{.r = 62, .g = 50, .b = 92, .a = 255};
+constexpr Color ShipGlass{.r = 34, .g = 32, .b = 62, .a = 255};
 constexpr Color AccentDim{.r = 140, .g = 40, .b = 40, .a = 255};
 
 constexpr Color Shield{.r = 150, .g = 180, .b = 200, .a = 255};
@@ -46,6 +56,12 @@ constexpr Color RustbloomHaze{.r = 150, .g = 120, .b = 80, .a = 255};
 constexpr Color RustbloomAccent{.r = 140, .g = 165, .b = 70, .a = 255};
 
 constexpr Color SolarForgeVoid{.r = 16, .g = 4, .b = 4, .a = 255};
+// Solar Forge cave rock (docs/design/biomes.md): flat steps, all darker than anything the player fights,
+// and all clearly lighter than SolarForgeVoid, so rock never reads as an open cave.
+constexpr Color Basalt{.r = 48, .g = 24, .b = 19, .a = 255};
+constexpr Color BasaltCore{.r = 58, .g = 30, .b = 23, .a = 255};
+constexpr Color SolarForgeAsh{.r = 122, .g = 100, .b = 88, .a = 255}; // drifting specks: not red, red is danger
+constexpr Color MoltenDim{.r = 104, .g = 58, .b = 24, .a = 255};
 constexpr Color SolarForgeHaze{.r = 190, .g = 35, .b = 25, .a = 255};
 constexpr Color SolarForgeAccent{.r = 225, .g = 15, .b = 15, .a = 255};
 

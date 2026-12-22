@@ -1357,7 +1357,7 @@ void drawSandboxBrowser(const Game& game)
     {
         const auto shipClass = static_cast<ShipClass>(game.browserShipIndex);
         drawShipHull(shipClass, center, 20, 0,
-                     ships.at(static_cast<size_t>(game.browserShipIndex)).color);
+                     ships.at(static_cast<size_t>(game.browserShipIndex)).color, ships.at(static_cast<size_t>(game.browserShipIndex)).body);
         break;
     }
     case 3:

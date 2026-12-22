@@ -275,7 +275,6 @@ void resetRun(Game& game)
     game.run.nerveBallProjectiles.clear();
     game.run.nerveSpiralProjectiles.clear();
     game.run.deathParticles.clear();
-    game.run.dashWedges.clear();
     game.run.blastRings.clear();
     game.run.punctumInfall = PunctumInfall{};
     game.run.podJiggle.clear();
@@ -284,6 +283,7 @@ void resetRun(Game& game)
     game.run.dashBlasts.clear();
     game.run.flamethrowerCycle = 0;
     game.run.flamethrowerEmit = 0;
+    game.run.flamethrowerSteps = 0;
     game.run.enemyBombs.clear();
     game.run.flameParticles.clear();
     game.run.damageNumbers.clear();
@@ -372,6 +372,7 @@ void resetRun(Game& game)
     game.run.debrisSquallTimer = debrisSquallIntervalStart;
     game.run.debrisSquallPhase = 0;
     game.run.rustPatches.clear();
+    game.run.shipBreakup = ShipBreakup{};
     game.run.magmaPools.clear();
     setSolarForgeCaveWidthScale(1.0F);
     game.run.magmaPoolTick = 0;

@@ -359,10 +359,13 @@ auto rollLevelUpChoices(Game& game) -> std::vector<LevelUpChoice>
             choices.push_back(LevelUpChoice{.type = ChoiceType::Skill, .skill = id});
         }
 
-        while (choices.size() < 3 && !eligible.empty())
+        // Fewer than three skills left to level: Ascensions fill the gap, not repeats of a card.
+        for (const auto& extra : rollAscensionChoices(game))
         {
-            const auto extra = sampleDistinct(eligible, 1);
-            choices.push_back(LevelUpChoice{.type = ChoiceType::Skill, .skill = extra.front()});
+            if (choices.size() < 3)
+            {
+                choices.push_back(extra);
+            }
         }
     }
 

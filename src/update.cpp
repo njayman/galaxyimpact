@@ -550,7 +550,7 @@ void updateGameplay(Game& game, float deltaTime)
         updatePlayerMovement(game, deltaTime);
     }
     updateShieldAndBarrier(game.run, deltaTime);
-    if (!cutsceneLocked)
+    if (!cutsceneLocked && !game.run.shipBreakup.active)
     {
         updateWeapons(game, deltaTime);
     }
@@ -579,8 +579,11 @@ void updateGameplay(Game& game, float deltaTime)
 
     updateBlackHoleCore(game, deltaTime);
 
-    for (auto& boss : game.run.bosses)
+    // By index: updateKrakenSummon adds bosses, which can move the vector's storage.
+    const size_t bossCount = game.run.bosses.size();
+    for (size_t bossIndex = 0; bossIndex < bossCount; bossIndex++)
     {
+        Boss& boss = game.run.bosses[bossIndex];
         if (boss.retreating)
         {
             const Vector2 bossCenter{.x = boss.position.x + boss.size.x / 2,
@@ -631,7 +634,6 @@ void updateGameplay(Game& game, float deltaTime)
         updateWreckwormSegmentVolley(game, boss, deltaTime);
         updateKrakenTentacle(game, boss, deltaTime);
         updateKrakenLimbs(game.run, boss, deltaTime);
-        updateKrakenSummon(game, boss, deltaTime);
 
         if (boss.isWreckwormHead && deltaTime > 0)
         {
@@ -639,6 +641,8 @@ void updateGameplay(Game& game, float deltaTime)
                 Vector2Scale(Vector2Subtract(boss.position, boss.wreckwormPrevPosition), 1.0F / deltaTime);
             boss.wreckwormPrevPosition = boss.position;
         }
+
+        updateKrakenSummon(game, boss, deltaTime); // last: `boss` may dangle after it
     }
 
     updateBullets(game, deltaTime);
@@ -657,6 +661,7 @@ void updateGameplay(Game& game, float deltaTime)
     updateProjectiles(game, deltaTime);
     updateMines(game, deltaTime);
     updatePickups(game, deltaTime);
+    updateBlackHoleCatch(game, deltaTime); // after everything has moved itself
 
     filterDeadEntities(game.run);
 
@@ -842,19 +847,20 @@ void filterDeadEntities(GameplayState& run)
 
 void updateBgParticles(Game& game)
 {
+    const float step = GetFrameTime() * frameScale; // drift speeds are per 1/60 s
     const auto tileW = static_cast<float>(game.resources.screenWidth);
     const auto tileH = static_cast<float>(game.resources.screenHeight);
 
     const bool inPunctum = currentBiome(game.run.waveNumber) == Biome::Punctum;
     const bool spiraling = inPunctum && game.run.punctumTrapActive;
     // A particle's stored .position is a LOCAL tile coordinate in [0,tileW)x[0,tileH);
-    // its actual on-screen position each frame comes from tiledWorldPos(player.position, pos, ...),
-    // which wraps (pos - player.position) into the nearest copy of the tile. To pull particles
+    // its actual on-screen position each frame comes from drawBackgroundStars, which wraps
+    // (pos - player.position * parallax) into the nearest copy of the tile. To pull particles
     // toward a specific WORLD point (the black hole), we need to compare/adjust that same wrapped
     // delta-from-player, not the raw local coordinate directly.
-    const auto localDeltaFromPlayer = [&](Vector2 pos) -> Vector2
+    const auto localDeltaFromPlayer = [&](Vector2 pos, float parallax) -> Vector2
     {
-        float dx = std::fmod(pos.x - game.run.player.position.x, tileW);
+        float dx = std::fmod(pos.x - game.run.player.position.x * parallax, tileW);
         if (dx > tileW / 2)
         {
             dx -= tileW;
@@ -863,7 +869,7 @@ void updateBgParticles(Game& game)
         {
             dx += tileW;
         }
-        float dy = std::fmod(pos.y - game.run.player.position.y, tileH);
+        float dy = std::fmod(pos.y - game.run.player.position.y * parallax, tileH);
         if (dy > tileH / 2)
         {
             dy -= tileH;
@@ -881,8 +887,8 @@ void updateBgParticles(Game& game)
                                     : Vector2{};
 
     // Punctum: everything streams toward the map centre, from wherever it is on the map.
-    const auto worldOf = [&](Vector2 pos) { return Vector2Add(game.run.player.position, localDeltaFromPlayer(pos)); };
-    const auto driftFor = [&](Vector2 pos) -> Vector2
+    const auto worldOf = [&](Vector2 pos, float parallax) { return Vector2Add(game.run.player.position, localDeltaFromPlayer(pos, parallax)); };
+    const auto driftFor = [&](Vector2 pos, float parallax) -> Vector2
     {
         if (!spiraling)
         {
@@ -890,11 +896,11 @@ void updateBgParticles(Game& game)
             {
                 return Vector2{};
             }
-            const Vector2 world = worldOf(pos);
+            const Vector2 world = worldOf(pos, parallax);
             const float d = std::max(Vector2Length(world), 1.0F);
             return Vector2Scale(world, -punctumPullSpeed / d);
         }
-        const Vector2 toCenter = Vector2Subtract(desiredDelta, localDeltaFromPlayer(pos));
+        const Vector2 toCenter = Vector2Subtract(desiredDelta, localDeltaFromPlayer(pos, parallax));
         if (Vector2Length(toCenter) < 1.0F)
         {
             return Vector2{};
@@ -913,29 +919,30 @@ void updateBgParticles(Game& game)
 
     // Swallowed at the centre, or (rarely) reborn anywhere, so the flow never bunches into a line.
     const float rebirthChance = GetFrameTime() / 5.0F;
-    const auto swallowed = [&](Vector2 pos)
+    const auto swallowed = [&](Vector2 pos, float parallax)
     {
         return inPunctum && !spiraling &&
-               (Vector2Length(worldOf(pos)) < punctumTrapConsumeRadius ||
+               (Vector2Length(worldOf(pos, parallax)) < punctumTrapConsumeRadius ||
                 static_cast<float>(GetRandomValue(0, 99999)) < rebirthChance * 100000.0F);
     };
 
     for (auto& p : game.run.bgParticles)
     {
-        if (swallowed(p.position))
+        const float parallax = dustParallax(p.radius);
+        if (swallowed(p.position, parallax))
         {
             p.position = respawnAtEdge();
             continue;
         }
         if (spiraling &&
-            Vector2Length(Vector2Subtract(desiredDelta, localDeltaFromPlayer(p.position))) <=
+            Vector2Length(Vector2Subtract(desiredDelta, localDeltaFromPlayer(p.position, parallax))) <=
                 punctumTrapConsumeRadius)
         {
             p.position = respawnAtEdge();
             continue;
         }
 
-        p.position = Vector2Add(p.position, Vector2Add(p.velocity, driftFor(p.position)));
+        p.position = Vector2Add(p.position, Vector2Scale(Vector2Add(p.velocity, driftFor(p.position, parallax)), step));
 
         if (p.position.x < 0)
         {
@@ -959,20 +966,21 @@ void updateBgParticles(Game& game)
     {
         for (auto& s : game.run.stars)
         {
-            if (swallowed(s.position))
+            const float parallax = starParallax(s.radius);
+            if (swallowed(s.position, parallax))
             {
                 s.position = respawnAtEdge();
                 continue;
             }
             if (spiraling &&
-                Vector2Length(Vector2Subtract(desiredDelta, localDeltaFromPlayer(s.position))) <=
+                Vector2Length(Vector2Subtract(desiredDelta, localDeltaFromPlayer(s.position, parallax))) <=
                     punctumTrapConsumeRadius)
             {
                 s.position = respawnAtEdge();
                 continue;
             }
 
-            s.position = Vector2Add(s.position, driftFor(s.position));
+            s.position = Vector2Add(s.position, Vector2Scale(driftFor(s.position, parallax), step));
 
             if (s.position.x < 0)
             {

@@ -2385,7 +2385,8 @@ void updateFlamethrower(Game& game, float deltaTime)
 {
     for (auto& particle : game.run.flameParticles)
     {
-        particle.position = Vector2Add(particle.position, particle.velocity);
+        particle.position =
+            Vector2Add(particle.position, Vector2Scale(particle.velocity, deltaTime * frameScale));
         particle.life -= deltaTime;
     }
     std::erase_if(game.run.flameParticles, [](const Particle& p) { return p.life <= 0; });
@@ -2413,12 +2414,15 @@ void updateFlamethrower(Game& game, float deltaTime)
     const auto emit = static_cast<int32_t>(game.run.flamethrowerEmit);
     game.run.flamethrowerEmit -= static_cast<float>(emit);
 
+    const int32_t steps = UpdateConstants::fixedSteps(game.run.flamethrowerSteps, deltaTime);
+    const int32_t tick = std::max(1, static_cast<int32_t>(dps / frameScale)) * steps;
+
     for (const Vector2& dir : flamethrowerRayDirs(game))
     {
         const Vector2 end = Vector2Add(start, Vector2Scale(dir, flamethrowerRayLength));
         // The jet: flame particles pour out of the nozzle and race the length of the jet,
-        // spreading and cooling from white-gold to red as they go (velocity is per frame).
-        const float perFrame = flamethrowerRayLength / flamethrowerJetLife * deltaTime;
+        // spreading and cooling from white-gold to red as they go (velocity is per 1/60 s).
+        const float perFrame = flamethrowerRayLength / flamethrowerJetLife / frameScale;
         for (int32_t i = 0; i < emit; i++)
         {
             const float spread = static_cast<float>(GetRandomValue(-100, 100)) / 100.0F * 2.5F * DEG2RAD;
@@ -2427,7 +2431,7 @@ void updateFlamethrower(Game& game, float deltaTime)
             game.run.flameParticles.push_back(Particle{
                 .position = Vector2Add(start, Vector2Scale(dir, game.run.player.radius)),
                 .velocity = Vector2Add(Vector2Scale(Vector2Rotate(dir, spread), perFrame * pace),
-                                       Vector2Scale(game.run.player.velocity, deltaTime)),
+                                       Vector2Scale(game.run.player.velocity, 1.0F / frameScale)),
                 .radius = halfWidth * (1.6F + static_cast<float>(GetRandomValue(0, 100)) / 100.0F * 1.4F),
                 .life = flamethrowerJetLife,
                 .maxLife = flamethrowerJetLife,
@@ -2439,6 +2443,11 @@ void updateFlamethrower(Game& game, float deltaTime)
                 }()});
         }
 
+        if (steps == 0)
+        {
+            continue;
+        }
+
         for (size_t j = 0; j < game.run.enemies.size(); j++)
         {
             auto& enemy = game.run.enemies.at(j);
@@ -2447,8 +2456,6 @@ void updateFlamethrower(Game& game, float deltaTime)
             {
                 continue;
             }
-            // ponytail: int ticks lose fractions at high frame rates; accumulate if low levels read weak.
-            const auto tick = std::max(1, static_cast<int32_t>(dps * deltaTime));
             damageEnemy(game, j, tick);
             recordDamage(game.run, DamageSource::Flamethrower, tick);
             if (!enemy.active)
@@ -2465,7 +2472,6 @@ void updateFlamethrower(Game& game, float deltaTime)
             {
                 continue;
             }
-            const auto tick = std::max(1, static_cast<int32_t>(dps * deltaTime));
             damageBoss(game, boss, tick, false);
             recordDamage(game.run, DamageSource::Flamethrower, tick);
         }

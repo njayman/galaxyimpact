@@ -2,6 +2,7 @@
 
 // Declarations shared by the draw_*.cpp files. Not for use outside drawing code.
 
+#include "ships/hull.hpp"
 #include "draw.hpp"
 
 #include "bestiary.hpp"
@@ -52,7 +53,7 @@ void drawTitle(const Game& game);
 void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facingDeg, Color color, float seed = 0);
 void drawEliteHazardShape(EliteHazardRole role, Vector2 center, float radius, Color body, Color signal);
 void drawEliteHazardAura(Vector2 center, float radius, Color signal, float turn);
-void drawBossHull(BossShape shape, Vector2 center, Vector2 size, Color color);
+void drawBossHull(BossShape shape, Vector2 center, Vector2 size, Color color, float damage = 0);
 void drawShipSelect(const Game& game);
 void drawGameOver(const Game& game);
 void drawEnding(const Game& game);
@@ -75,10 +76,12 @@ void drawGameplayWorld(const Game& game);
 void drawPunctumLightning(const GameplayState& run);
 void drawDebrisSquall(const Game& game);
 void drawRustPatches(const GameplayState& run);
-void drawShipHull(ShipClass shipClass, Vector2 p, float r, float angle, Color shipColor);
+void drawShipHull(ShipClass shipClass, Vector2 p, float r, float angle, Color shipColor, Color body = BLANK,
+                  const HullWarp* warp = nullptr);
 void drawShip(const Game& game);
 void drawEngineFlame(Vector2 p, float r, float angle);
 void drawEnemy(const Game& game, const Enemy& enemy, bool buffed);
+void drawEnemyBody(const Game& game, const Enemy& enemy, Color color);
 void drawEliteHazard(const EliteHazard& hazard, Color body);
 void drawBoss(const Game& game, const Boss& boss);
 void drawOrbitBlades(const Game& game);
@@ -97,7 +100,7 @@ void drawLavaChunk(Vector2 center, float radius, float seed, Vector2 velocity);
 void drawWreckwormHeadShape(Vector2 center, float radius, float seed, Color color, Vector2 facing, float open);
 void drawKrakenShape(Vector2 center, float radius, float seed, Color color, Vector2 facing = Vector2{.x = 0, .y = 1},
                      float life = 1.0F, Color signal = Palette::ElementFreeze);
-void drawChain(std::span<const Vector2> pts, float rootWidth, float tipWidth, Color a, Color b);
+void drawChain(std::span<const Vector2> pts, float rootWidth, float tipWidth, Color light, Color dark, Color tip = BLANK);
 void plateRing(Vector2 center, float inner, float outer, int32_t plates, float rotDeg, float gapDeg, Color color);
 void drawTearPortal(Vector2 center, float radius, float open);
 void flatTriangle(Vector2 a, Vector2 b, Vector2 c, Color color);
@@ -194,6 +197,7 @@ void drawSquallRockFlame(Vector2 pos, Vector2 along, Vector2 across, float radiu
 void drawSquallRock(Vector2 pos, Vector2 along, float radius, float rotationDeg, float seed);
 void drawBlackHoleGradient(Vector2 center, float radius);
 void drawBlackHoleTwirl(Vector2 center, float radius, const std::vector<BlackHoleDustParticle>& dust);
+void drawFarRocks(const Game& game, Color rock);
 void drawKrakenRemains(const GameplayState& run);
 void drawPlayerBullet(const Bullet& b);
 void drawOrbitRingBlade(Vector2 pos, Color color, bool evolved);
@@ -203,7 +207,7 @@ void drawSpiralBlade(Vector2 pos, bool evolved);
 void drawElementalDebuffEffects(Vector2 pos, float radius, bool burning, bool shocked, bool frozen);
 void drawWreckwormGooBridge(Vector2 from, Vector2 to, float fromRadius, float toRadius, float seed);
 void drawWreckwormSegmentGun(Vector2 center, float radius, Vector2 aim, float ext, bool flash);
-void drawWreckwormSegmentShape(Vector2 center, float radius, float seed, Color baseColor, bool armor, float spinDeg, Vector2 spineDir);
+void drawWreckwormSegmentShape(Vector2 center, float radius, float seed, Color baseColor, bool armor, float spinDeg, Vector2 spineDir, float damage);
 void drawKrakenPortal(Vector2 portal, float t, float open = 1.0F);
 void drawKrakenRope(const std::array<Vector2, Boss::krakenRopePoints>& pts, float rootWidth, float tipWidth, float alpha);
 void drawBanishedPortal(Vector2 position, float progress);

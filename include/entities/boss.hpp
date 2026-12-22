@@ -183,6 +183,7 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     int32_t plateSlotIndex = 0;
     bool plateAttached = true;
     bool plateReturning = false;
+    float plateRegenSteps = 0; // fractional regen steps owed (see fixedSteps)
     // Plate rush: 0 normal, 1 bursting out, 2 parked off-screen, 3 incoming (prompted),
     // 4 missed - live dash, 5 answered - flying back off-screen.
     int32_t plateRushPhase = 0;

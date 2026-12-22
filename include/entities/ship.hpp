@@ -22,7 +22,8 @@ struct ShipDef
 {
     std::string_view name;
     std::string_view description;
-    Color color;
+    Color color; // trim
+    Color body;
     float radius;
     float speed;
     float maxHealth;
@@ -37,10 +38,14 @@ struct ShipDef
     float forwardFireRateMult;
 };
 
+// The ship is drawn larger than its hitbox (ShipDef::radius), so grazes favour the player.
+constexpr float shipDrawScale = 1.6F;
+
 constexpr std::array<ShipDef, static_cast<size_t>(ShipClass::Count)> ships{
     ShipDef{.name = "Bastion",
             .description = "Orbit blades spin much faster.",
-            .color = Palette::Teal,
+            .color = Palette::BastionTrim,
+            .body = Palette::BastionBody,
             .radius = 15,
             .speed = 5,
             .maxHealth = 5,
@@ -55,7 +60,8 @@ constexpr std::array<ShipDef, static_cast<size_t>(ShipClass::Count)> ships{
             .forwardFireRateMult = 1.0F},
     ShipDef{.name = "Ranger",
             .description = "All-rounder. Faster bullets, faster forward fire rate.",
-            .color = Palette::Accent,
+            .color = Palette::RangerTrim,
+            .body = Palette::RangerBody,
             .radius = 15,
             .speed = 5,
             .maxHealth = 5,
@@ -70,7 +76,8 @@ constexpr std::array<ShipDef, static_cast<size_t>(ShipClass::Count)> ships{
             .forwardFireRateMult = 2.0F},
     ShipDef{.name = "Interceptor",
             .description = "Starts with Laser Shots. Longer laser bolts and beams.",
-            .color = Palette::Crit,
+            .color = Palette::InterceptorTrim,
+            .body = Palette::InterceptorBody,
             .radius = 15,
             .speed = 5,
             .maxHealth = 5,

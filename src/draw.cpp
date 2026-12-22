@@ -125,7 +125,7 @@ auto biomeHazeColor(const Game& game) -> Color
     case Biome::Rustbloom:
         return Palette::RustbloomHaze;
     case Biome::SolarForge:
-        return Palette::SolarForgeHaze;
+        return Palette::SolarForgeAsh;
     case Biome::Punctum:
         return Palette::PunctumHaze;
     }
@@ -137,15 +137,23 @@ void drawBackgroundStars(const Game& game, Vector2 relativeTo)
     const auto tileW = static_cast<float>(game.resources.screenWidth);
     const auto tileH = static_cast<float>(game.resources.screenHeight);
 
+    // A layer that follows only `parallax` of the camera's movement, drawn round the camera.
+    const auto layered = [&](Vector2 pos, float parallax)
+    {
+        return Vector2Add(tiledWorldPos(Vector2Scale(relativeTo, parallax), pos, tileW, tileH),
+                          Vector2Scale(relativeTo, 1.0F - parallax));
+    };
+
     for (const auto& p : game.run.bgParticles)
     {
-        DrawCircleV(tiledWorldPos(relativeTo, p.position, tileW, tileH), p.radius, p.color);
+        DrawCircleV(layered(p.position, dustParallax(p.radius)), p.radius, p.color);
     }
 
     const Color haze = biomeHazeColor(game);
     for (const auto& s : game.run.stars)
     {
-        DrawCircleV(tiledWorldPos(relativeTo, s.position, tileW, tileH), s.radius, haze);
+        // the farther, the dimmer
+        DrawCircleV(layered(s.position, starParallax(s.radius)), s.radius, Fade(haze, 0.35F + 0.65F * (s.radius - 1.0F)));
     }
 }
 
@@ -238,13 +246,15 @@ void drawShipSelect(const Game& game)
 
     const ShipSelectLayout layout = shipSelectLayout(game);
 
+    const auto dim = [](Color c) { return ColorLerp(Palette::StructDark, c, 0.45F); }; // side ships and locked ones
+
     // The ships either side, small and dim, so the roster is visible at a glance.
     for (const int32_t side : {-1, 1})
     {
         const auto index = static_cast<size_t>((game.menuIndex + side + count) % count);
         const Vector2 pos{.x = layout.previewPos.x + static_cast<float>(side) * 290.0F * scale, .y = layout.previewPos.y};
         drawShipHull(static_cast<ShipClass>(index), pos, layout.previewRadius * 0.4F, 0,
-                     ColorLerp(Palette::StructDark, ships.at(index).color, 0.4F));
+                     dim(ships.at(index).color), dim(ships.at(index).body));
     }
 
     brokenRing(layout.previewPos, layout.previewRadius * 1.8F, 3 * scale, 5, 16, t * -12, Palette::StructDark);
@@ -261,7 +271,8 @@ void drawShipSelect(const Game& game)
     {
         drawEngineFlame(layout.previewPos, layout.previewRadius, previewAngle);
     }
-    drawShipHull(shipClass, layout.previewPos, layout.previewRadius, previewAngle, shipColor);
+    drawShipHull(shipClass, layout.previewPos, layout.previewRadius, previewAngle, shipColor,
+                 unlocked ? highlighted.body : dim(highlighted.body));
     endPop();
 
     const Vector2 mouse = GetMousePosition();

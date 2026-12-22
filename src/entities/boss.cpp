@@ -293,9 +293,9 @@ void updateBossMovement(Game& game, float deltaTime, Boss& boss, Vector2 bossCen
             {
                 const float healPerSecond =
                     static_cast<float>(boss.maxHealth) / beltbreakerPlateRegenDuration;
-                boss.health =
-                    std::min(boss.maxHealth,
-                             boss.health + static_cast<int32_t>(healPerSecond * deltaTime) + 1);
+                const int32_t healPerStep = static_cast<int32_t>(healPerSecond / frameScale) + 1;
+                boss.health = std::min(
+                    boss.maxHealth, boss.health + healPerStep * UpdateConstants::fixedSteps(boss.plateRegenSteps, deltaTime));
             }
             return;
         }

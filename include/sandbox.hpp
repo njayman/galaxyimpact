@@ -8,6 +8,7 @@
 
 void enterSandbox(Game& game);
 void sandboxSpawnBiomeBoss(Game& game);
+void sandboxDeadlyBlackHole(Game& game); // a hole beside the ship, death on: shows the drag and the break-up
 void sandboxKillWreckwormHead(Game& game);
 void sandboxSpawnZoneMiniboss(Game& game);
 void sandboxLogQtePrompt(const GameplayState& run);

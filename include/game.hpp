@@ -234,25 +234,13 @@ struct TendrilPull
     float cellY = 0;
 };
 
-// The ship breaking apart in a black hole's core: hull pieces stay on the ship, then come loose and
-// spiral in, like Punctum's infall. See updateShipBreakup.
-struct ShipShard
-{
-    Vector2 local{}; // offset from the ship while attached
-    Vector2 pos{};   // world position once loose
-    Vector2 vel{};
-    float size = 0;
-    float rotation = 0;
-    float delay = 0; // fraction of the break that passes before this piece comes loose
-    bool loose = false;
-    float life = 0;
-};
-
+// The ship breaking apart in a black hole's core. Drawn from the progress alone: the hull's own
+// triangles tear loose, circle the core and are swallowed (see blackHoleBreakWarp in draw_world.cpp).
 struct ShipBreakup
 {
     bool active = false;
     float timer = 0;
-    std::vector<ShipShard> shards;
+    float angle = 0; // the ship's facing when it broke
 };
 
 struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped by topic; reordering only saves bytes
@@ -290,7 +278,6 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     std::vector<Star> borderStars;
     std::vector<GasCloud> gasClouds;
     std::vector<Particle> deathParticles;
-    std::vector<Particle> dashWedges; // afterimages; velocity holds the dash direction, radius the length
     std::vector<Particle> dashBlasts; // markers along the dash path; life is the fuse
     std::vector<Particle> enemyBombs; // Bomber drops; life is the fuse
     std::vector<Particle> flameParticles;
@@ -302,6 +289,7 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     std::unordered_map<int64_t, TendrilPull> tendrilPull; // pod cell key * 2 + (0 right, 1 down)
     float flamethrowerCycle = 0; // time into the Flamethrower's burst + charge cycle
     float flamethrowerEmit = 0;  // fractional jet particles owed
+    float flamethrowerSteps = 0; // fractional damage steps owed (see fixedSteps)
     std::vector<DamageNumber> damageNumbers;
     std::optional<WeaponDowngrade> weaponDowngrade;
     std::vector<FollowerDrone> followerDrones;

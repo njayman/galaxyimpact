@@ -753,6 +753,8 @@ constexpr int eliteHazardCap = 3;
 
 void updateSolarForgeEnemyFireParticles(GameplayState& run, float deltaTime)
 {
+    // The chance is per 1/60 s, so the fires look the same at any FPS.
+    const float firePer10k = static_cast<float>(solarForgeEnemyFireChancePercent) * 100 * deltaTime * frameScale;
     for (const auto& enemy : run.enemies)
     {
         if (!enemy.active || enemy.phased)
@@ -764,7 +766,7 @@ void updateSolarForgeEnemyFireParticles(GameplayState& run, float deltaTime)
         {
             continue;
         }
-        if (GetRandomValue(0, 99) >= solarForgeEnemyFireChancePercent)
+        if (static_cast<float>(GetRandomValue(0, 9999)) >= firePer10k)
         {
             continue;
         }
@@ -774,7 +776,7 @@ void updateSolarForgeEnemyFireParticles(GameplayState& run, float deltaTime)
         run.flameParticles.push_back(Particle{
             .position = Vector2Add(
                 enemy.position, Vector2{.x = std::cos(angle) * offset, .y = std::sin(angle) * offset}),
-            .velocity = Vector2{.x = 0, .y = -solarForgeEnemyFireParticleSpeed * deltaTime},
+            .velocity = Vector2{.x = 0, .y = -solarForgeEnemyFireParticleSpeed / frameScale},
             .radius = solarForgeEnemyFireParticleRadius,
             .life = solarForgeEnemyFireParticleLife,
             .maxLife = solarForgeEnemyFireParticleLife,
@@ -787,7 +789,7 @@ void updateSolarForgeEnemyFireParticles(GameplayState& run, float deltaTime)
         {
             continue;
         }
-        if (GetRandomValue(0, 99) >= solarForgeEnemyFireChancePercent * 3)
+        if (static_cast<float>(GetRandomValue(0, 9999)) >= firePer10k * 3)
         {
             continue;
         }
@@ -799,7 +801,7 @@ void updateSolarForgeEnemyFireParticles(GameplayState& run, float deltaTime)
         run.flameParticles.push_back(Particle{
             .position = Vector2Add(center, Vector2{.x = std::cos(angle) * offset,
                                                     .y = std::sin(angle) * offset}),
-            .velocity = Vector2{.x = 0, .y = -solarForgeEnemyFireParticleSpeed * deltaTime},
+            .velocity = Vector2{.x = 0, .y = -solarForgeEnemyFireParticleSpeed / frameScale},
             .radius = solarForgeEnemyFireParticleRadius * 1.5F,
             .life = solarForgeEnemyFireParticleLife,
             .maxLife = solarForgeEnemyFireParticleLife,
@@ -873,9 +875,15 @@ void updateAsteroids(Game& game, float deltaTime)
 
             if (!asteroid.grinderOrbit && dist <= game.run.blackhole.influenceRadius && dist > 0)
             {
-                const Vector2 pull = Vector2Scale(Vector2Normalize(toHole), blackHoleAsteroidPull);
-                asteroid.position =
-                    Vector2Add(asteroid.position, Vector2Scale(pull, deltaTime * frameScale));
+                if (asteroid.inCluster)
+                {
+                    // Torn out of its cluster, keeping the way it was circling.
+                    asteroid.inCluster = false;
+                    const float along = (asteroid.clusterAngleDeg + 90.0F) * DEG2RAD;
+                    const float speed = asteroid.clusterOrbitRadius * asteroid.clusterRotationSpeed * DEG2RAD / frameScale;
+                    asteroid.velocity = Vector2{.x = std::cos(along) * speed, .y = std::sin(along) * speed};
+                }
+                blackHoleDrag(game.run.blackhole, asteroid.position, blackHoleAsteroidPull, blackHoleSwirl, deltaTime);
             }
 
             if (dist <= game.run.blackhole.radius)
@@ -1336,75 +1344,176 @@ void updateBlackHole(Game& game, float deltaTime)
 
 namespace
 {
-constexpr float shipBreakupDuration = 1.2F; // seconds from the first piece coming loose to the end
-
 void startShipBreakup(Game& game)
 {
-    auto& run = game.run;
-    run.shipBreakup.active = true;
-    run.shipBreakup.timer = shipBreakupDuration;
-    run.shipBreakup.shards.clear();
-    const float radius = run.player.radius;
-    for (int32_t i = 0; i < 7; i++)
-    {
-        const float a = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
-        const float d = radius * 0.6F * static_cast<float>(GetRandomValue(20, 90)) / 100.0F;
-        ShipShard shard{};
-        shard.local = Vector2{.x = std::cos(a) * d, .y = std::sin(a) * d};
-        shard.size = radius * (0.35F + 0.25F * static_cast<float>(GetRandomValue(0, 100)) / 100.0F);
-        shard.rotation = static_cast<float>(GetRandomValue(0, 359));
-        shard.delay = 0.1F + 0.6F * static_cast<float>(GetRandomValue(0, 100)) / 100.0F;
-        run.shipBreakup.shards.push_back(shard);
-    }
-    triggerShake(game, 10, 0.4F);
+    const Vector2 facing = aimAtMouse(game);
+    game.run.shipBreakup = ShipBreakup{.active = true,
+                                       .timer = UpdateConstants::shipBreakupDuration,
+                                       .angle = std::atan2(facing.y, facing.x) + std::numbers::pi_v<float> / 2};
     playSFX(game, game.resources.sounds.explosion);
 }
 } // namespace
 
 void updateShipBreakup(Game& game, float deltaTime)
 {
-    auto& run = game.run;
-    auto& breakup = run.shipBreakup;
+    auto& breakup = game.run.shipBreakup;
+    game.run.blackhole.timer = std::max(game.run.blackhole.timer, 0.5F); // the hole outlasts its meal
     breakup.timer -= deltaTime;
-    const float progress = std::clamp(1.0F - breakup.timer / shipBreakupDuration, 0.0F, 1.0F);
-    const Vector2 hole = run.blackhole.position;
-    const float holeR = std::max(1.0F, run.blackhole.radius);
-    for (auto& shard : breakup.shards)
-    {
-        if (!shard.loose)
-        {
-            shard.pos = Vector2Add(run.player.position, shard.local);
-            if (progress >= shard.delay)
-            {
-                shard.loose = true;
-                shard.life = UpdateConstants::shipShardLife;
-                const Vector2 outward = Vector2Normalize(shard.local.x == 0 && shard.local.y == 0 ? Vector2{.x = 0, .y = -1} : shard.local);
-                shard.vel = Vector2Scale(outward, 40.0F);
-            }
-            continue;
-        }
-        if (shard.life <= 0)
-        {
-            continue;
-        }
-        shard.life -= deltaTime;
-        const Vector2 toHole = Vector2Subtract(hole, shard.pos);
-        const float d = std::max(Vector2Length(toHole), 1.0F);
-        const Vector2 inward = Vector2Scale(toHole, 1.0F / d);
-        const Vector2 swirl{.x = -inward.y, .y = inward.x};
-        shard.vel = Vector2Add(shard.vel, Vector2Scale(Vector2Add(Vector2Scale(inward, 320.0F), Vector2Scale(swirl, 70.0F)), deltaTime));
-        shard.pos = Vector2Add(shard.pos, Vector2Scale(shard.vel, deltaTime));
-        shard.rotation += 300.0F * deltaTime;
-        if (d < holeR * 0.6F)
-        {
-            shard.life = 0; // swallowed
-        }
-    }
     if (breakup.timer <= 0)
     {
         breakup.active = false;
-        breakup.shards.clear();
         damagePlayer(game, instakillDamage);
+        if (game.run.player.health <= 0)
+        {
+            game.run.deathParticles.clear(); // swallowed: nothing is left to burst
+        }
+    }
+}
+
+auto blackHoleDrag(const BlackHole& hole, Vector2& position, float pull, float swirl, float deltaTime) -> bool
+{
+    const Vector2 rel = Vector2Subtract(position, hole.position);
+    const float dist = Vector2Length(rel);
+    if (dist > hole.influenceRadius)
+    {
+        return false;
+    }
+    if (dist > 0.01F)
+    {
+        // The turn is about the hole, so it never adds to the inward pull; it grows with depth, the
+        // way the pieces turn when the ship breaks (see blackHoleBreakWarp). Inside the core the
+        // fall slows with distance, so things circle in.
+        const float depth = std::clamp((hole.influenceRadius - dist) / std::max(1.0F, hole.influenceRadius - hole.radius), 0.0F, 1.0F);
+        const float rate = pull * frameScale / std::max(dist, hole.influenceRadius * blackHoleDustCoreFraction);
+        const float turn = swirl * (0.2F + 0.8F * depth) * rate * deltaTime;
+        position = Vector2Add(hole.position, Vector2Scale(Vector2Rotate(rel, turn), std::max(0.0F, 1.0F - rate * deltaTime)));
+    }
+    return Vector2Distance(position, hole.position) <= hole.radius;
+}
+
+void updateBlackHoleCatch(Game& game, float deltaTime)
+{
+    auto& run = game.run;
+    if (!run.blackhole.active || run.bossCutscenePhase != 0 || bossQteActive(game))
+    {
+        return;
+    }
+    const BlackHole hole = run.blackhole;
+    const auto drag = [&](Vector2& position, float pull) { return blackHoleDrag(hole, position, pull, blackHoleSwirl, deltaTime); };
+
+    // By index: a swallowed enemy can split or spawn others.
+    const size_t enemyCount = run.enemies.size();
+    for (size_t i = 0; i < enemyCount; i++)
+    {
+        if (!run.enemies.at(i).active || run.enemies.at(i).phased || !drag(run.enemies.at(i).position, blackHoleEnemyPull))
+        {
+            continue;
+        }
+        // Its drops and splits are thrown clear of the field, or the hole would eat the reward too.
+        const size_t firstDrop = run.pickups.size();
+        const size_t firstSpawn = run.enemies.size();
+        damageEnemy(game, i, run.enemies.at(i).health);
+        const auto throwClear = [&](Vector2& position)
+        {
+            const float a = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
+            const float reach = hole.influenceRadius + 30.0F;
+            position = Vector2Add(hole.position, Vector2{.x = std::cos(a) * reach, .y = std::sin(a) * reach});
+        };
+        for (size_t k = firstDrop; k < run.pickups.size(); k++)
+        {
+            throwClear(run.pickups.at(k).position);
+        }
+        for (size_t k = firstSpawn; k < run.enemies.size(); k++)
+        {
+            throwClear(run.enemies.at(k).position);
+        }
+    }
+
+    for (auto& hazard : run.eliteHazards)
+    {
+        drag(hazard.position, blackHoleBossPull);
+    }
+    for (auto& boss : run.bosses)
+    {
+        // Attached parts follow their body, and a plate on its rush is scripted.
+        const bool carried = (boss.isBeltbreakerPlate && (boss.plateAttached || boss.plateRushPhase != 0)) ||
+                             (boss.isWreckwormSegment && !boss.wreckwormFreed);
+        if (boss.deathAnimTimer < 0 && !carried && !boss.isBanished)
+        {
+            const Vector2 half = Vector2Scale(boss.size, 0.5F);
+            Vector2 centre = Vector2Add(boss.position, half);
+            drag(centre, blackHoleBossPull);
+            boss.position = Vector2Subtract(centre, half);
+        }
+    }
+
+    // Shots curve round the hole, keeping their speed, and are gone if they reach the core.
+    const auto bend = [&](Vector2 position, Vector2& velocity) -> bool
+    {
+        const Vector2 to = Vector2Subtract(hole.position, position);
+        const float dist = Vector2Length(to);
+        if (dist <= hole.radius)
+        {
+            return true;
+        }
+        const float speed = Vector2Length(velocity);
+        if (dist < hole.influenceRadius && speed > 0.01F)
+        {
+            const float depth = 0.3F + 0.7F * (hole.influenceRadius - dist) / (hole.influenceRadius - hole.radius);
+            const Vector2 turned = Vector2Add(velocity, Vector2Scale(to, speed * blackHoleBend * depth * deltaTime * frameScale / dist));
+            velocity = Vector2Scale(Vector2Normalize(turned), speed);
+        }
+        return false;
+    };
+    const auto bendAll = [&](auto& shots)
+    {
+        for (auto& shot : shots)
+        {
+            if (shot.active && bend(shot.position, shot.velocity))
+            {
+                shot.active = false;
+            }
+        }
+    };
+    bendAll(run.bullets);
+    bendAll(run.orbitBladeProjectiles);
+    bendAll(run.nerveBallProjectiles);
+    for (auto& shot : run.bossProjectiles)
+    {
+        if (shot.active && shot.orbitTime <= 0 && bend(shot.position, shot.velocity)) // cage blades run on their own ring
+        {
+            shot.active = false;
+        }
+    }
+
+    for (auto& pickup : run.pickups)
+    {
+        drag(pickup.position, blackHoleLoosePull); // swallowed in updatePickups
+    }
+    for (auto& mine : run.mines)
+    {
+        if (drag(mine.position, blackHoleLoosePull))
+        {
+            mine.active = false;
+        }
+    }
+    for (auto& cloud : run.gasHazards)
+    {
+        if (!cloud.anchored)
+        {
+            drag(cloud.position, blackHoleLoosePull);
+        }
+    }
+    std::erase_if(run.enemyBombs, [&](Particle& bomb) { return drag(bomb.position, blackHoleLoosePull); }); // gone, not set off
+    for (auto* loose : {&run.deathParticles, &run.flameParticles})
+    {
+        for (auto& particle : *loose)
+        {
+            if (drag(particle.position, blackHoleLoosePull))
+            {
+                particle.life = 0;
+            }
+        }
     }
 }
 
@@ -1447,6 +1556,11 @@ void updateBlackHoleCore(Game& game, float deltaTime)
     if (player.blackHoleCoreTimer >= 1.0F)
     {
         player.blackHoleCoreTimer = 0;
+        if (player.shieldStacks > 0 || player.secondWindReady || player.invulnerable)
+        {
+            damagePlayer(game, instakillDamage); // something saves the ship, so it does not come apart
+            return;
+        }
         startShipBreakup(game);
     }
 }

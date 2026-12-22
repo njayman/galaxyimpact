@@ -43,25 +43,48 @@ void drawSolarForgeCaveBackground(const Game& game)
         }
     }
 
-    for (int32_t iy = 0; startY + static_cast<float>(iy) * cellSize < center.y + halfH; iy++)
+    // The rock is one mass, drawn in flat steps: every blob in the body tone, then the
+    // deep interior, then dull molten pools. Overlapping blobs merge within a step, so only the shared
+    // silhouette shows, and it is the caves' edge. No rim: borders are out (art direction).
+    struct Blob
+    {
+        Vector2 at;
+        float radius;
+        bool deep;
+        float molten; // 0 none .. 1 pool centre
+    };
+    constexpr int32_t pad = 2; // cells looked at beyond the drawn ones, to tell how deep a cell is
+    const auto columns = static_cast<int32_t>(std::ceil((center.x + halfW - startX) / cellSize));
+    const auto rows = static_cast<int32_t>(std::ceil((center.y + halfH - startY) / cellSize));
+    const int32_t stride = columns + 2 * pad;
+    std::vector<uint8_t> rock(static_cast<size_t>(stride) * static_cast<size_t>(rows + 2 * pad));
+    const auto rockAt = [&](int32_t ix, int32_t iy) -> uint8_t&
+    { return rock.at(static_cast<size_t>((iy + pad) * stride + ix + pad)); };
+    for (int32_t iy = -pad; iy < rows + pad; iy++)
+    {
+        for (int32_t ix = -pad; ix < columns + pad; ix++)
+        {
+            rockAt(ix, iy) = isSolarForgeCaveOpen(Vector2{.x = startX + (static_cast<float>(ix) + 0.5F) * cellSize,
+                                                           .y = startY + (static_cast<float>(iy) + 0.5F) * cellSize})
+                                 ? 0
+                                 : 1;
+        }
+    }
+
+    std::vector<Blob> blobs;
+    for (int32_t iy = 0; iy < rows; iy++)
     {
         const float y = startY + static_cast<float>(iy) * cellSize;
-        for (int32_t ix = 0; startX + static_cast<float>(ix) * cellSize < center.x + halfW; ix++)
+        for (int32_t ix = 0; ix < columns; ix++)
         {
-            const float x = startX + static_cast<float>(ix) * cellSize;
-            const Vector2 cellCenter{.x = x + cellSize / 2, .y = y + cellSize / 2};
-            if (isSolarForgeCaveOpen(cellCenter))
+            if (rockAt(ix, iy) == 0)
             {
                 continue;
             }
-            const float shade = hashNoise(x * 0.013F + y * 0.029F);
-            const Color rock =
-                ColorLerp(Palette::SolarForgeAccent, Palette::Void, 0.5F + shade * 0.25F);
-
+            const float x = startX + static_cast<float>(ix) * cellSize;
             const float jx = (hashNoise(x * 0.071F + y * 0.019F + 4.1F) - 0.5F) * cellSize * 0.6F;
             const float jy = (hashNoise(x * 0.019F + y * 0.071F + 8.3F) - 0.5F) * cellSize * 0.6F;
-            const Vector2 restCenter{.x = cellCenter.x + jx, .y = cellCenter.y + jy};
-            Vector2 blobCenter = restCenter;
+            Vector2 blobCenter{.x = x + cellSize / 2 + jx, .y = y + cellSize / 2 + jy};
             float blobRadius =
                 cellSize * (0.74F + (hashNoise(x * 0.037F + y * 0.053F + 1.7F) - 0.5F) * 0.3F);
 
@@ -87,25 +110,50 @@ void drawSolarForgeCaveBackground(const Game& game)
                 }
             }
 
-            DrawCircleV(blobCenter, blobRadius, Fade(rock, 0.62F));
-            DrawCircleV(Vector2Add(blobCenter, Vector2{.x = -blobRadius * 0.28F, .y = -blobRadius * 0.28F}),
-                        blobRadius * 0.42F, Fade(ColorLerp(rock, WHITE, 0.3F), 0.14F));
-            DrawCircleLines(static_cast<int32_t>(blobCenter.x), static_cast<int32_t>(blobCenter.y),
-                            blobRadius, Fade(ColorLerp(rock, WHITE, 0.2F), 0.2F));
-            if (shade > 0.78F)
+            const bool inner = rockAt(ix - 1, iy) + rockAt(ix + 1, iy) + rockAt(ix, iy - 1) + rockAt(ix, iy + 1) == 4;
+            const bool deep = inner && rockAt(ix - 2, iy) + rockAt(ix + 2, iy) + rockAt(ix, iy - 2) + rockAt(ix, iy + 2) == 4;
+            // Slow waves across the map: where they crest, a molten pool, so pools come in few, uneven sizes.
+            const float wave = std::sin(x * 0.0061F + 1.7F * std::sin(y * 0.0047F)) * std::sin(y * 0.0083F + 1.3F * std::sin(x * 0.0039F));
+            const float molten = deep ? std::clamp((wave - 0.45F) / 0.35F, 0.0F, 1.0F) : 0.0F;
+            blobs.push_back({.at = blobCenter, .radius = blobRadius, .deep = deep, .molten = molten});
+            // A plug for the hole between four neighbours; it sits inside them, off the silhouette.
+            if (rockAt(ix + 1, iy) + rockAt(ix, iy + 1) + rockAt(ix + 1, iy + 1) == 3)
             {
-                const float ex =
-                    (hashNoise(x * 0.091F + y * 0.061F + 2.3F) - 0.5F) * cellSize * 0.5F;
-                const float ey =
-                    (hashNoise(x * 0.061F + y * 0.091F + 6.7F) - 0.5F) * cellSize * 0.5F;
-
-                const float glowPulse =
-                    0.5F + 0.5F * std::sin(static_cast<float>(GetTime()) * 1.3F + shade * 30.0F);
-                const Color emberColor = ColorLerp(Palette::ElementBurn, YELLOW, glowPulse * 0.5F);
-                DrawCircleV(Vector2Add(Vector2{.x = cellCenter.x + ex, .y = cellCenter.y + ey},
-                                       Vector2Subtract(blobCenter, restCenter)),
-                            cellSize * 0.16F, Fade(emberColor, 0.5F + glowPulse * 0.3F));
+                // Rides along with this cell's blob, so it parts round the ship and Slagmaw too.
+                const Vector2 corner{.x = x + cellSize, .y = y + cellSize};
+                const Vector2 moved = Vector2Subtract(blobCenter, Vector2{.x = x + cellSize / 2 + jx, .y = y + cellSize / 2 + jy});
+                blobs.push_back({.at = Vector2Add(corner, moved), .radius = cellSize * 0.62F, .deep = deep, .molten = 0});
             }
+        }
+    }
+
+    // The walls: the same rock on a lower plane, darker, so the caves read as cut into it. The top
+    // edge is still the caves' edge.
+    for (const Blob& b : blobs)
+    {
+        if (!b.deep)
+        {
+            const Vector2 low = Vector2Lerp(b.at, center, 0.045F);
+            DrawCircleV(low, b.radius, ColorLerp(Palette::SolarForgeVoid, Palette::Basalt, 0.45F));
+        }
+    }
+    for (const Blob& b : blobs)
+    {
+        DrawCircleV(b.at, b.radius, Palette::Basalt);
+    }
+    for (const Blob& b : blobs)
+    {
+        if (b.deep)
+        {
+            DrawCircleV(b.at, b.radius, Palette::BasaltCore);
+        }
+    }
+    const Color pool = ColorLerp(Palette::MoltenDim, Palette::Basalt, 0.2F + 0.2F * std::sin(t * 0.8F));
+    for (const Blob& b : blobs)
+    {
+        if (b.molten > 0)
+        {
+            DrawCircleV(b.at, b.radius * (0.3F + 0.6F * b.molten), pool);
         }
     }
 }
@@ -324,20 +372,63 @@ void drawBeltPlanetBody(const BeltPlanet& planet, Vector2 center, float radius,
         const float lit = 0.15F + 0.85F * std::max(0.0F, Vector3DotProduct(face.normal, light));
         // Darken toward the silhouette so the sphere reads round.
         const float limb = 0.55F + 0.45F * std::clamp(face.normal.z, 0.0F, 1.0F);
-        fillConvexQuad(pts, tone(ColorBrightness(rock, -0.75F + 0.75F * lit * limb), 1.0F));
-
-        const bool seam = planet.live && face.fracture > 0;
-        const Color edge = seam ? tone(emberHot, (0.6F + 0.9F * face.fracture) * pulse) : tone(rock, 0.35F + 0.2F * lit);
-        const float width = seam ? 1.0F + 1.5F * face.fracture : 1.0F;
-        for (size_t i = 0; i < pts.size(); i++)
+        const Color fill = tone(ColorBrightness(rock, -0.75F + 0.75F * lit * limb), 1.0F);
+        fillConvexQuad(pts, fill);
+        // Facets differ by shade only. Broken ones stand apart, so the molten core shows between
+        // them; the rest get a hairline in their own shade to close the joints.
+        if (!planet.live || face.fracture <= 0)
         {
-            DrawLineEx(pts.at(i), pts.at((i + 1) % pts.size()), width, edge);
+            for (size_t i = 0; i < pts.size(); i++)
+            {
+                DrawLineEx(pts.at(i), pts.at((i + 1) % pts.size()), 1.0F, fill);
+            }
         }
     }
 
     drawRing(true);
 }
 } // namespace
+
+// Two far layers of drifting rock, dim and flat, for the Biomes with nothing between the stars and
+// the play field. The nearer layer is bigger, lighter and slides faster.
+void drawFarRocks(const Game& game, Color rock)
+{
+    const Vector2 player = game.run.player.position;
+    const float halfW = static_cast<float>(game.resources.screenWidth) / 2;
+    const float halfH = static_cast<float>(game.resources.screenHeight) / 2;
+    const auto t = static_cast<float>(GetTime());
+    struct Layer
+    {
+        float parallax, cell, size, strength;
+    };
+    for (const Layer& layer : {Layer{0.16F, 230.0F, 16.0F, 0.16F}, Layer{0.4F, 420.0F, 40.0F, 0.28F}})
+    {
+        const Vector2 centre = Vector2Scale(player, layer.parallax);
+        const Vector2 shift = Vector2Scale(player, 1.0F - layer.parallax);
+        const Color top = ColorLerp(biomeVoidColor(game), rock, layer.strength);
+        const Color side = ColorLerp(biomeVoidColor(game), rock, layer.strength * 0.55F);
+        const auto first = [&](float at, float half) { return static_cast<int32_t>(std::floor((at - half) / layer.cell)) - 1; };
+        const auto last = [&](float at, float half) { return static_cast<int32_t>(std::floor((at + half) / layer.cell)) + 1; };
+        for (int32_t iy = first(centre.y, halfH); iy <= last(centre.y, halfH); iy++)
+        {
+            for (int32_t ix = first(centre.x, halfW); ix <= last(centre.x, halfW); ix++)
+            {
+                const float seed = static_cast<float>(ix) * 12.9F + static_cast<float>(iy) * 78.2F + layer.cell;
+                if (hashNoise(seed) > 0.4F)
+                {
+                    continue;
+                }
+                const Vector2 at{.x = (static_cast<float>(ix) + hashNoise(seed + 1.0F)) * layer.cell + shift.x,
+                                 .y = (static_cast<float>(iy) + hashNoise(seed + 2.0F)) * layer.cell + shift.y};
+                const float size = layer.size * (0.5F + 0.9F * hashNoise(seed + 3.0F));
+                const float turn = hashNoise(seed + 4.0F) * 360.0F + t * (hashNoise(seed + 5.0F) - 0.5F) * 8.0F;
+                const int32_t sides = 5 + static_cast<int32_t>(hashNoise(seed + 6.0F) * 3.0F);
+                DrawPoly(at, sides, size, turn, side);
+                DrawPoly(Vector2Add(at, Vector2{.x = -size * 0.12F, .y = -size * 0.14F}), sides, size * 0.8F, turn, top);
+            }
+        }
+    }
+}
 
 void drawBeltPlanet(const Game& game)
 {
@@ -504,7 +595,7 @@ void drawRustbloomDerelict(Vector2 center, float angle, float length, float seed
     }
 
     // Hull: each section split along the keel into a lit and a shadowed facet, plated in
-    // slightly different tones, with faint seams on every facet edge.
+    // slightly different tones.
     for (size_t i = 0; i + 1 < count; i++)
     {
         const DerelictStation& a = st.at(i);
@@ -521,11 +612,6 @@ void drawRustbloomDerelict(Vector2 center, float angle, float length, float seed
                                            toWorld(b.u, 0, b.aft), toWorld(a.u, 0, a.aft)};
             const bool lit = (side > 0) == (topLit > 0.5F);
             fillConvexQuad(q, tone(ColorBrightness(hull, lit ? 0.0F : -0.45F), plate));
-            for (size_t k = 0; k < q.size(); k++)
-            {
-                DrawLineEx(q.at(k), q.at((k + 1) % q.size()), 1.0F,
-                           tone(Palette::StructLight, lit ? 0.9F : 0.5F));
-            }
             const Vector2 inside = toWorld((a.u + b.u) / 2, 0, a.aft);
             furEdge(q[0], q[1], inside, 0.5F, seed + static_cast<float>(i) * 2.0F + side);
         }
@@ -544,11 +630,7 @@ void drawRustbloomDerelict(Vector2 center, float angle, float length, float seed
             v = Vector2Add(v, Vector2Scale(castShadow, lift));
         }
         fillConvexQuad(shadow, tone(ColorBrightness(hull, -0.7F), 1.0F));
-        fillConvexQuad(q, tone(ColorBrightness(hull, 0.05F + 0.05F * lift), 1.0F));
-        for (size_t k = 0; k < q.size(); k++)
-        {
-            DrawLineEx(q.at(k), q.at((k + 1) % q.size()), 1.0F, tone(Palette::StructLight, 0.7F));
-        }
+        fillConvexQuad(q, tone(ColorBrightness(hull, 0.12F + 0.1F * lift), 1.0F));
     };
     constexpr int32_t blocks = 3;
     for (int32_t k = 0; k < blocks; k++)
@@ -582,7 +664,7 @@ void drawRustbloomDerelict(Vector2 center, float angle, float length, float seed
                                       0.5F * hashNoise(seed + 40.0F + static_cast<float>(k))) /
                                      (ribs + 1);
         DrawLineEx(toWorld(u + breakSkew * 0.85F, baredHw, false),
-                   toWorld(u - breakSkew * 0.85F, -baredHw, false), 1.5F, tone(hull, 0.8F));
+                   toWorld(u - breakSkew * 0.85F, -baredHw, false), 4.0F, tone(hull, 0.8F));
     }
 
     // The break: both cut faces thick with bloom, and a few torn-off chunks adrift in the gap.
@@ -1369,24 +1451,17 @@ void drawInfallSprite(InfallKind kind, float seed, Vector2 center, float size)
     }
     case InfallKind::GelBlobs:
     {
-        // A clump of Solar Forge cave gel: dark red globules with a sheen, one with an ember.
+        // A clump of Solar Forge cave rock: one merged flat mass with a molten heart.
         const int32_t count = 6 + GetRandomValue(0, 3);
         for (int32_t i = 0; i < count; i++)
         {
             const auto k = static_cast<float>(i);
             const float a = h(11.0F + k) * 2.0F * std::numbers::pi_v<float>;
             const float d = size * 0.22F * std::sqrt(h(21.0F + k));
-            const Vector2 c = Vector2Add(center, Vector2{.x = std::cos(a) * d, .y = std::sin(a) * d});
-            const float r = size * (0.12F + 0.07F * h(31.0F + k));
-            const Color rock = ColorLerp(Palette::SolarForgeAccent, Palette::Void, 0.45F + 0.25F * h(41.0F + k));
-            DrawCircleV(c, r, rock);
-            DrawCircleV(Vector2Add(c, Vector2{.x = -r * 0.28F, .y = -r * 0.28F}), r * 0.42F, ColorLerp(rock, WHITE, 0.12F));
-            DrawCircleLines(static_cast<int32_t>(c.x), static_cast<int32_t>(c.y), r, ColorLerp(rock, WHITE, 0.25F));
-            if (i == 0)
-            {
-                DrawCircleV(c, r * 0.3F, ColorLerp(Palette::ElementBurn, YELLOW, 0.3F));
-            }
+            DrawCircleV(Vector2Add(center, Vector2{.x = std::cos(a) * d, .y = std::sin(a) * d}),
+                        size * (0.12F + 0.07F * h(31.0F + k)), Palette::Basalt);
         }
+        DrawCircleV(center, size * 0.08F, Palette::MoltenDim);
         break;
     }
     }

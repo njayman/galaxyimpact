@@ -23,9 +23,36 @@ void drawTriangleAnyWinding(Vector2 a, Vector2 b, Vector2 c, Color color)
     DrawTriangle(a, b, c, color);
 }
 
+// A triangle bent by the warp. Bending the whole hull splits it in four first, so it curves.
+void drawWarpedTriangle(Vector2 a, Vector2 b, Vector2 c, Color color, const HullWarp* warp)
+{
+    if (warp == nullptr)
+    {
+        drawTriangleAnyWinding(a, b, c, color);
+        return;
+    }
+    const auto draw = [&](Vector2 u, Vector2 v, Vector2 w)
+    {
+        const Vector2 centre = Vector2Scale(Vector2Add(Vector2Add(u, v), w), 1.0F / 3.0F);
+        drawTriangleAnyWinding(warp->map(u, centre), warp->map(v, centre), warp->map(w, centre), color);
+    };
+    if (warp->pieces)
+    {
+        draw(a, b, c);
+        return;
+    }
+    const Vector2 ab = Vector2Lerp(a, b, 0.5F);
+    const Vector2 bc = Vector2Lerp(b, c, 0.5F);
+    const Vector2 ca = Vector2Lerp(c, a, 0.5F);
+    draw(a, ab, ca);
+    draw(ab, b, bc);
+    draw(ca, bc, c);
+    draw(ab, bc, ca);
+}
+
 // Ear clipping, since hull silhouettes are concave. ponytail: re-triangulates every frame (~20
 // verts, 3 hulls max on screen); cache the triangle indices per hull if it ever shows in a profile.
-void fillPolygon(const std::vector<Vector2>& v, Color color)
+void fillPolygon(const std::vector<Vector2>& v, Color color, const HullWarp* warp)
 {
     float area = 0;
     for (size_t i = 0; i < v.size(); i++)
@@ -69,7 +96,7 @@ void fillPolygon(const std::vector<Vector2>& v, Color color)
             {
                 continue;
             }
-            drawTriangleAnyWinding(v[ia], v[ib], v[ic], color);
+            drawWarpedTriangle(v[ia], v[ib], v[ic], color, warp);
             idx.erase(idx.begin() + static_cast<std::ptrdiff_t>(i));
             clipped = true;
         }
@@ -80,7 +107,7 @@ void fillPolygon(const std::vector<Vector2>& v, Color color)
     }
     if (idx.size() == 3)
     {
-        drawTriangleAnyWinding(v[idx[0]], v[idx[1]], v[idx[2]], color);
+        drawWarpedTriangle(v[idx[0]], v[idx[1]], v[idx[2]], color, warp);
     }
 }
 } // namespace
@@ -107,7 +134,8 @@ auto flipX(std::vector<Vector2> points) -> std::vector<Vector2>
     return points;
 }
 
-void drawPanelHull(const PanelHull& hull, Vector2 p, float r, float angle, Color tint)
+void drawPanelHull(const PanelHull& hull, Vector2 p, float r, float angle, Color tint, Color body,
+                   const HullWarp* warp)
 {
     const float cosA = std::cos(angle);
     const float sinA = std::sin(angle);
@@ -127,42 +155,42 @@ void drawPanelHull(const PanelHull& hull, Vector2 p, float r, float angle, Color
         return out;
     };
 
+    const bool livery = body.a > 0;
+    const bool whole = warp == nullptr || !warp->pieces;
+    const std::vector<Vector2> silhouette = place(hull.silhouette);
+
     // Fades (twirl-in, phasing) arrive via tint alpha; carry them onto every layer.
     const float alpha = static_cast<float>(tint.a) / 255.0F;
     const float flicker = 0.65F + 0.35F * std::sin(static_cast<float>(GetTime()) * 28.0F);
     const Color flameOuter = ColorAlpha(tint, (0.7F + 0.3F * flicker) * alpha);
-    const Color flameInner = Fade(Color{.r = 255, .g = 240, .b = 220, .a = 255}, 0.9F * alpha);
+    const Color flameInner = livery ? body : Fade(Color{.r = 255, .g = 240, .b = 220, .a = 255}, 0.9F * alpha);
     for (const Vector3 jet : hull.jets)
     {
-        drawTriangleAnyWinding(at({jet.x - jet.z, jet.y}),
+        if (!whole)
+        {
+            break;
+        }
+        drawWarpedTriangle(at({jet.x - jet.z, jet.y}),
                                at({jet.x, jet.y + 0.9F * (0.55F + 0.35F * flicker)}),
-                               at({jet.x + jet.z, jet.y}), flameOuter);
-        drawTriangleAnyWinding(at({jet.x - jet.z / 2, jet.y}),
+                               at({jet.x + jet.z, jet.y}), flameOuter, warp);
+        drawWarpedTriangle(at({jet.x - jet.z / 2, jet.y}),
                                at({jet.x, jet.y + 0.9F * (0.35F + 0.2F * flicker)}),
-                               at({jet.x + jet.z / 2, jet.y}), flameInner);
+                               at({jet.x + jet.z / 2, jet.y}), flameInner, warp);
     }
 
-    const std::vector<Vector2> silhouette = place(hull.silhouette);
-    fillPolygon(silhouette, tint);
+    fillPolygon(silhouette, livery ? body : tint, warp);
 
-    const Color panelColor = ColorLerp(tint, Fade(Palette::Void, alpha), 0.38F);
+    const Color shadeColor = livery ? ColorLerp(body, Palette::ShipShade, 0.34F) : ColorLerp(tint, Fade(Palette::Void, alpha), 0.2F);
+    for (const auto& part : hull.shaded)
+    {
+        fillPolygon(place(part), shadeColor, warp);
+    }
+    const Color panelColor = livery ? tint : ColorLerp(tint, Fade(Palette::Void, alpha), 0.38F);
     for (const auto& panel : hull.panels)
     {
-        fillPolygon(place(panel), panelColor);
+        fillPolygon(place(panel), panelColor, warp);
     }
 
-    const float seamWidth = std::max(1.0F, r * 0.04F);
-    const Color seamColor = Fade(Palette::Void, 0.5F * alpha);
-    for (const auto& [a, b] : hull.seams)
-    {
-        DrawLineEx(at(a), at(b), seamWidth, seamColor);
-    }
-    const Color outlineColor = Fade(Palette::Void, 0.6F * alpha);
-    for (size_t i = 0; i < silhouette.size(); i++)
-    {
-        DrawLineEx(silhouette[i], silhouette[(i + 1) % silhouette.size()], seamWidth * 0.75F,
-                   outlineColor);
-    }
-
-    fillPolygon(place(hull.notch), Fade(Palette::Void, alpha));
+    // On a pale body a black cockpit reads as an eye, so it goes dusk blue.
+    fillPolygon(place(hull.notch), livery ? ColorLerp(body, Palette::ShipGlass, 0.85F) : Fade(Palette::Void, alpha), warp);
 }

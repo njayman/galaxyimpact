@@ -112,6 +112,10 @@ void damagePlayer(Game& game, int32_t amount)
     {
         return; // only a failed prompt hurts, and that ends the cutscene first
     }
+    if (game.run.shipBreakup.active)
+    {
+        return; // already dying; updateShipBreakup lands the last hit
+    }
 
     if (game.run.player.nerveCharging)
     {
@@ -186,7 +190,7 @@ void updateDeathParticles(GameplayState& run, float deltaTime)
 {
     for (auto& p : run.deathParticles)
     {
-        p.position = Vector2Add(p.position, p.velocity);
+        p.position = Vector2Add(p.position, Vector2Scale(p.velocity, deltaTime * frameScale));
         p.life -= deltaTime;
     }
 
@@ -282,6 +286,10 @@ void updatePlayerMovement(Game& game, float deltaTime)
     {
         return; // the QTE drives the ship (qte.cpp)
     }
+    if (game.run.shipBreakup.active)
+    {
+        return; // torn apart: nothing left to steer
+    }
 
     const Vector2 startPosition = game.run.player.position;
 
@@ -367,14 +375,8 @@ void updatePlayerMovement(Game& game, float deltaTime)
 
     if (inBlackHole)
     {
-        const Vector2 toHole =
-            Vector2Subtract(game.run.blackhole.position, game.run.player.position);
-        if (Vector2Length(toHole) > 0)
-        {
-            const Vector2 pull = Vector2Scale(Vector2Normalize(toHole), blackHolePull);
-            game.run.player.position =
-                Vector2Add(game.run.player.position, Vector2Scale(pull, deltaTime * frameScale));
-        }
+        blackHoleDrag(game.run.blackhole, game.run.player.position, blackHolePull,
+                      game.run.player.dashing ? 0.0F : blackHoleSwirl, deltaTime);
     }
 
     bool exitedWormhole = false;
@@ -396,6 +398,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
 
     game.run.player.velocity = Vector2Subtract(game.run.player.position, startPosition);
 
+    const Vector2 beforeWrap = game.run.player.position;
     if (game.run.inBanishedRealm || game.run.punctumTrapActive)
     {
         if (game.run.player.position.x > punctumTrapHalfWidth)
@@ -413,6 +416,24 @@ void updatePlayerMovement(Game& game, float deltaTime)
         else if (game.run.player.position.y < -punctumTrapHalfHeight)
         {
             game.run.player.position.y = punctumTrapHalfHeight;
+        }
+        // The wrap must not show in the backdrop: shift each layer by its share of the jump.
+        if (const Vector2 jump = Vector2Subtract(game.run.player.position, beforeWrap); Vector2LengthSqr(jump) > 0)
+        {
+            const Vector2 tile{.x = static_cast<float>(game.resources.screenWidth), .y = static_cast<float>(game.resources.screenHeight)};
+            const auto shift = [&](Vector2& pos, float parallax)
+            {
+                pos.x = Wrap(pos.x + jump.x * parallax, 0, tile.x);
+                pos.y = Wrap(pos.y + jump.y * parallax, 0, tile.y);
+            };
+            for (auto& star : game.run.stars)
+            {
+                shift(star.position, starParallax(star.radius));
+            }
+            for (auto& mote : game.run.bgParticles)
+            {
+                shift(mote.position, dustParallax(mote.radius));
+            }
         }
     }
     else if (const float dist = Vector2Length(game.run.player.position);
@@ -1344,27 +1365,15 @@ void updatePlayerBuffs(Game& game, float deltaTime)
         player.overdriveTimer = std::max(0.0F, player.overdriveTimer - deltaTime);
     }
 
-    updateDashWedgesAndBlasts(game, deltaTime);
+    updateDashBlasts(game, deltaTime);
 }
 
-// While dashing: afterimages of the ship left behind (facing as it was), and blast markers
-// dropped along the path that detonate a beat later.
-void updateDashWedgesAndBlasts(Game& game, float deltaTime)
+// While dashing: blast markers dropped along the path that detonate a beat later.
+void updateDashBlasts(Game& game, float deltaTime)
 {
     auto& player = game.run.player;
     if (player.dashing && Vector2Length(player.dashVelocity) > 0.01F)
     {
-        player.dashWedgeTimer -= deltaTime;
-        if (player.dashWedgeTimer <= 0)
-        {
-            player.dashWedgeTimer = dashWedgeInterval;
-            game.run.dashWedges.push_back(Particle{.position = player.position,
-                                                   .velocity = aimAtMouse(game), // the ship's facing
-                                                   .radius = dashWedgeLength,
-                                                   .life = dashWedgeLife,
-                                                   .maxLife = dashWedgeLife,
-                                                   .color = Palette::Charge});
-        }
         player.dashBlastTimer -= deltaTime;
         if (player.dashBlastTimer <= 0 && player.dashBlastCount < dashBlastMax)
         {
@@ -1381,12 +1390,6 @@ void updateDashWedgesAndBlasts(Game& game, float deltaTime)
         player.dashBlastCount = 0;
         player.dashBlastTimer = dashBlastInterval * 0.5F; // the first marker lands just after the start
     }
-
-    for (auto& wedge : game.run.dashWedges)
-    {
-        wedge.life -= deltaTime;
-    }
-    std::erase_if(game.run.dashWedges, [](const Particle& p) { return p.life <= 0; });
 
     const auto dmg = static_cast<int32_t>(static_cast<float>(dashDamage) * dashBlastDamageMult *
                                           currentShip(game).damageMult);

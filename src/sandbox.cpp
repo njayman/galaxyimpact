@@ -795,6 +795,14 @@ void sandboxSpawnZoneMiniboss(Game& game)
     }
 }
 
+void sandboxDeadlyBlackHole(Game& game)
+{
+    spawnBlackHole(game);
+    game.run.blackhole.position = Vector2Add(game.run.player.position, Vector2{.x = 130, .y = -50});
+    game.run.blackhole.timer = 30;
+    game.sandboxDeathEnabled = true;
+}
+
 // ponytail: test hook, kills the Wreckworm head so its body can be checked
 void sandboxKillWreckwormHead(Game& game)
 {

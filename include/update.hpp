@@ -17,7 +17,7 @@ constexpr float chargeRegenTime = 3.0;
 constexpr int32_t maxCharges = 2;
 constexpr float slamDuration = 1.6F;
 constexpr float bossDeathShockwaveDuration = 3.0F;
-constexpr float shipShardLife = 0.9F;     // a ship piece lasts this long once it breaks loose in a black hole
+constexpr float shipBreakupDuration = 1.3F; // seconds from the hull tearing to the last piece swallowed
 constexpr float zoneCloudLife = 6.0F; // Zone wall gas cloud lifetime; it grows in over its first 0.6 s
 constexpr float shockFlashDuration = 0.4F;
 constexpr float waveEnemyScalePerWave = 0.035F;
@@ -34,6 +34,26 @@ constexpr float enemyChargeDashDuration = 0.4F;
 constexpr float enemyChargeDashSpeedMult = 14.0F;
 constexpr float enemyChargeOvershoot = 160.0F; // charges this far past where the player was
 constexpr float frameScale = 60.0F;
+// Whole 1/60 s steps owed this frame, so per-step integer effects run at the same rate at any FPS.
+constexpr auto fixedSteps(float& owed, float deltaTime) -> int32_t
+{
+    owed += deltaTime * frameScale;
+    const auto steps = static_cast<int32_t>(owed + 0.001F); // tolerance: a 60 FPS frame is one step
+    owed -= static_cast<float>(steps);
+    return steps;
+}
+constexpr auto fixedStepsPerSecond(int32_t fps) -> int32_t
+{
+    float owed = 0;
+    int32_t total = 0;
+    for (int32_t i = 0; i < fps; i++)
+    {
+        total += fixedSteps(owed, 1.0F / static_cast<float>(fps));
+    }
+    return total;
+}
+static_assert(fixedStepsPerSecond(20) == 60 && fixedStepsPerSecond(60) == 60 &&
+              fixedStepsPerSecond(120) == 60 && fixedStepsPerSecond(240) == 60);
 constexpr float hitFlashDuration = 0.12F;
 constexpr float nerveBurstWindup = 0.35F;
 constexpr float beltbreakerPlateHealthPerTier = 220.0F;
@@ -166,7 +186,7 @@ void fireNerveLaserStorm(Game& game);
 void fireNerveBladeTornado(Game& game);
 void fireNerveBall(Game& game);
 void sniperLineHit(Game& game, Vector2 start, Vector2 end, int32_t dmg);
-void updateDashWedgesAndBlasts(Game& game, float deltaTime);
+void updateDashBlasts(Game& game, float deltaTime);
 void updateSniperShots(GameplayState& run, float deltaTime);
 auto hackRayEnd(const Enemy& enemy) -> Vector2;
 void updateOrbitBladeContact(Game& game, float deltaTime);
@@ -385,6 +405,11 @@ inline auto rustbloomPodKey(float cellX, float cellY, float cellSize) -> int64_t
 void updatePodJiggle(GameplayState& run, float deltaTime);
 void updateNerveLaserStorm(Game& game, float deltaTime);
 
+// Backdrop depth, by size: how much of the ship's movement a star or a dust mote follows (0 fixed
+// to the screen, 1 moving with the world). Bigger ones are nearer.
+inline auto starParallax(float radius) -> float { return 0.06F + 0.24F * (radius - 1.0F); }     // radius 1 .. 2
+inline auto dustParallax(float radius) -> float { return 0.4F + 0.16F * (radius - 1.5F); }      // radius 1.5 .. 4
+
 inline auto hashNoise(float seed) -> float
 {
     const float v = std::sin(seed) * 43758.5453F;
@@ -420,6 +445,9 @@ void updateProjectiles(Game& game, float deltaTime);
 void filterDeadEntities(GameplayState& run);
 void updateBgParticles(Game& game);
 void updateBlackHole(Game& game, float deltaTime);
+// Draws a point in along the hole's spiral; `pull` in px per 1/60 s. True once it is inside the core.
+auto blackHoleDrag(const BlackHole& hole, Vector2& position, float pull, float swirl, float deltaTime) -> bool;
+void updateBlackHoleCatch(Game& game, float deltaTime); // drags in and swallows everything loose but the ship and rocks
 void updateBlackHoleCore(Game& game, float deltaTime); // build-up, pull and destruction in the gravity field
 void updateShipBreakup(Game& game, float deltaTime);   // the ship coming apart in the core
 auto spawnBlackHoleDustParticle(const Game& game) -> BlackHoleDustParticle;

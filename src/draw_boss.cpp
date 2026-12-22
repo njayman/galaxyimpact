@@ -18,8 +18,6 @@ void drawMeteorBossShape(Vector2 center, float radius, int32_t seed, Color baseC
     const float glowPulse = 0.85F + 0.15F * std::sin(t * 2.4F + seedF);
     DrawCircleV(center, radius * 1.5F * glowPulse, Fade(Palette::ElementBurn, 0.16F));
     DrawCircleV(center, radius * 1.25F * glowPulse, Fade(Palette::ElementBurn, 0.26F));
-    DrawCircleLines(static_cast<int32_t>(center.x), static_cast<int32_t>(center.y),
-                    radius * 1.08F * glowPulse, Fade(YELLOW, 0.55F));
 
     constexpr int32_t vertexCount = 16;
     std::array<Vector2, vertexCount> verts{};
@@ -57,8 +55,6 @@ void drawMeteorBossShape(Vector2 center, float radius, int32_t seed, Color baseC
                                        .y = std::sin(craterAngle) * craterDist});
 
         DrawCircleV(craterPos, craterRadius, ColorLerp(baseColor, Palette::Void, 0.55F));
-        DrawCircleLines(static_cast<int32_t>(craterPos.x), static_cast<int32_t>(craterPos.y),
-                        craterRadius, Fade(ColorLerp(baseColor, WHITE, 0.35F), 0.6F));
         DrawCircleV(craterPos, craterRadius * 0.42F,
                     Fade(ColorLerp(baseColor, Palette::Void, 0.75F), 0.85F));
     }
@@ -81,46 +77,38 @@ void drawMeteorBossShape(Vector2 center, float radius, int32_t seed, Color baseC
     }
 }
 
+// A flat plate of hull or rock: body, a lighter face raised toward the light (upper left) and two
+// darker pits. Parts are told apart by shade alone, no lines.
 void drawPanelShape(Vector2 center, float radius, int32_t sides, float rotationDeg, Color baseColor,
                     float seed)
 {
-    if (sides <= 2)
+    const auto plate = [&](Vector2 at, float size, float turn, Color color)
     {
-        DrawCircleV(center, radius, baseColor);
-        DrawCircleLines(static_cast<int32_t>(center.x), static_cast<int32_t>(center.y), radius,
-                        Fade(Palette::Void, 0.6F));
-    }
-    else
+        if (sides <= 2)
+        {
+            DrawCircleV(at, size, color);
+        }
+        else
+        {
+            DrawPoly(at, sides, size, turn, color);
+        }
+    };
+    const auto tone = [&](Color toward, float amount)
     {
-        DrawPoly(center, sides, radius, rotationDeg, baseColor);
-        DrawPolyLines(center, sides, radius, rotationDeg, Fade(Palette::Void, 0.6F));
-    }
-
-    constexpr int32_t seamCount = 5;
-    for (int32_t i = 0; i < seamCount; i++)
+        Color c = ColorLerp(baseColor, toward, amount);
+        c.a = baseColor.a;
+        return c;
+    };
+    plate(center, radius, rotationDeg, baseColor);
+    plate(Vector2Add(center, Vector2{.x = -radius * 0.08F, .y = -radius * 0.1F}), radius * 0.7F, rotationDeg,
+          tone(Palette::StructLight, 0.1F));
+    for (int32_t i = 0; i < 2; i++)
     {
-        const float seamSeed = seed * 11.0F + static_cast<float>(i) * 17.0F;
-        const float angle = hashNoise(seamSeed) * 2.0F * std::numbers::pi_v<float>;
-        const float len = radius * (0.5F + hashNoise(seamSeed + 3.0F) * 0.5F);
-        const float offsetDist = hashNoise(seamSeed + 6.0F) * radius * 0.6F;
-        const Vector2 base =
-            Vector2Add(center, Vector2{.x = std::cos(angle + 1.5708F) * offsetDist,
-                                       .y = std::sin(angle + 1.5708F) * offsetDist});
-        const Vector2 end =
-            Vector2Add(base, Vector2{.x = std::cos(angle) * len, .y = std::sin(angle) * len});
-        DrawLineEx(base, end, 2.0F, Fade(Palette::Void, 0.5F));
-    }
-
-    constexpr int32_t rivetCount = 3;
-    for (int32_t i = 0; i < rivetCount; i++)
-    {
-        const float rivetSeed = seed * 19.0F + static_cast<float>(i) * 29.0F;
-        const float angle = hashNoise(rivetSeed) * 2.0F * std::numbers::pi_v<float>;
-        const float dist = hashNoise(rivetSeed + 1.0F) * radius * 0.6F;
-        const Vector2 pos =
-            Vector2Add(center, Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
-        DrawRectangle(static_cast<int32_t>(pos.x - 2), static_cast<int32_t>(pos.y - 3), 4, 6,
-                      Fade(Palette::Void, 0.7F));
+        const float pit = seed * 19.0F + static_cast<float>(i) * 29.0F;
+        const float angle = (hashNoise(pit) + static_cast<float>(i)) * std::numbers::pi_v<float>;
+        const float dist = (0.2F + 0.2F * hashNoise(pit + 1.0F)) * radius;
+        const Vector2 at = Vector2Add(center, Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
+        DrawPoly(at, 5, radius * (0.1F + 0.1F * hashNoise(pit + 2.0F)), hashNoise(pit + 3.0F) * 360.0F, tone(Palette::Void, 0.3F));
     }
 }
 
@@ -185,8 +173,10 @@ void drawWreckwormGooBridge(Vector2 from, Vector2 to, float fromRadius, float to
     {
         return; // closed up (the plates cover it), or shed and torn apart
     }
-    DrawLineEx(from, to, fromRadius * 0.42F, wormSteelDark);
-    DrawLineEx(from, to, fromRadius * 0.13F, wormSlimeDark);
+    // Stops at the part's steel core: that part may be drawn already, and its core shows its health.
+    const Vector2 end = Vector2Lerp(to, from, toRadius * 0.45F / dist);
+    DrawLineEx(from, end, fromRadius * 0.42F, wormSteelDark);
+    DrawLineEx(from, end, fromRadius * 0.13F, wormSlimeDark);
 }
 
 // A gun pushed out of a body segment, aimed at the player. ext 0..1.
@@ -205,8 +195,10 @@ void drawWreckwormSegmentGun(Vector2 center, float radius, Vector2 aim, float ex
 }
 
 // Armoured: a hull chevron pointing up the spine. Bare: the steel core with the slime showing.
+// damage 0..1 is its health readout: armour splits open along the spine over a swelling slime core
+// and darkens; a bare core withers inside its steel.
 void drawWreckwormSegmentShape(Vector2 center, float radius, float seed, Color baseColor,
-                               bool armor, float spinDeg, Vector2 spineDir)
+                               bool armor, float spinDeg, Vector2 spineDir, float damage)
 {
     const Vector2 dir = Vector2Length(spineDir) > 0.01F ? spineDir : Vector2{.x = 0, .y = -1};
     const auto tint = [&](Color c) { return ColorLerp(c, baseColor, 0.3F); };
@@ -217,21 +209,28 @@ void drawWreckwormSegmentShape(Vector2 center, float radius, float seed, Color b
     if (armor)
     {
         const float r = radius * 1.15F;
-        const Color plate = tint(static_cast<int32_t>(seed) % 2 != 0 ? wormRust : wormRustLite);
-        const Vector2 tip{.x = r * 0.9F, .y = 0};
-        const Vector2 notch{.x = -r * 0.3F, .y = 0};
+        const Color plate = ColorLerp(tint(static_cast<int32_t>(seed) % 2 != 0 ? wormRust : wormRustLite), wormRustDark, damage * 0.55F);
+        const float gap = r * 0.5F * damage;
+        if (damage > 0)
+        {
+            DrawCircleV(Vector2{}, r * (0.2F + 0.4F * damage), wormSlimeDark);
+            DrawCircleV(Vector2{}, r * (0.1F + 0.36F * damage), Palette::RustbloomAccent);
+        }
         for (const float side : {1.0F, -1.0F})
         {
+            const Vector2 tip{.x = r * (0.9F - 0.3F * damage), .y = side * gap};
+            const Vector2 notch{.x = -r * 0.3F, .y = side * gap};
             const Vector2 shoulder{.x = r * 0.1F, .y = side * r};
             flatTriangle(tip, shoulder, notch, plate);
             flatTriangle(shoulder, Vector2{.x = -r * 0.7F, .y = side * r * 0.85F}, notch, plate);
+            const float raised = 1.0F - damage; // the raised middle wears away as the plate splits
+            flatTriangle(Vector2{.x = r * (0.5F * raised - 0.05F * damage), .y = side * gap}, Vector2{.x = -r * 0.05F, .y = side * (gap + r * 0.35F * raised)},
+                         Vector2{.x = -r * 0.05F, .y = side * gap}, tint(wormRustDark));
         }
-        flatTriangle(Vector2{.x = r * 0.5F, .y = 0}, Vector2{.x = -r * 0.05F, .y = r * 0.35F},
-                     Vector2{.x = -r * 0.05F, .y = -r * 0.35F}, tint(wormRustDark));
     }
     else
     {
-        drawWormParasite(radius * 0.34F, 0.25F, seed);
+        drawWormParasite(radius * (0.34F - 0.2F * damage), 0.25F, seed);
     }
     rlPopMatrix();
 }
@@ -264,6 +263,10 @@ void drawBoss(const Game& game, const Boss& boss)
     const Vector2 bossCenter{.x = boss.position.x + boss.size.x / 2,
                              .y = boss.position.y + boss.size.y / 2};
     Color ufoColor = boss.health <= 0 ? Palette::StructDark : boss.color;
+    // Beltbreaker plates and the Wreckworm's body show their health on themselves, no bars.
+    const float partDamage = boss.isBeltbreakerPlate || boss.isWreckwormSegment
+                                 ? 1.0F - std::clamp(static_cast<float>(boss.health) / static_cast<float>(std::max(1, boss.maxHealth)), 0.0F, 1.0F)
+                                 : 0.0F;
     if (boss.hitFlashTimer > 0)
     {
         ufoColor =
@@ -332,7 +335,7 @@ void drawBoss(const Game& game, const Boss& boss)
     }
     else if (boss.isWreckwormSegment && boss.krakenSnakeVariant)
     {
-        drawBossHull(BossShape::HexPlated, bossCenter, boss.size, ufoColor);
+        drawBossHull(BossShape::HexPlated, bossCenter, boss.size, ufoColor, partDamage);
     }
     else if (boss.isWreckwormSegment)
     {
@@ -377,7 +380,7 @@ void drawBoss(const Game& game, const Boss& boss)
                                   static_cast<float>(boss.segmentIndex + 1), ufoColor,
                                   boss.isArmorSegment,
                                   binding ? static_cast<float>(GetTime()) * 900.0F * spinDir : 0.0F,
-                                  spine);
+                                  spine, partDamage);
         if (!boss.isArmorSegment && boss.health > 0)
         {
             const float lead = std::clamp(1.0F - boss.segmentVolleyTimer / wreckwormGunPopLead, 0.0F, 1.0F);
@@ -420,7 +423,7 @@ void drawBoss(const Game& game, const Boss& boss)
     }
     else
     {
-        drawBossHull(boss.shape, bossCenter, boss.size, ufoColor);
+        drawBossHull(boss.shape, bossCenter, boss.size, ufoColor, partDamage);
     }
     drawElementalDebuffEffects(bossCenter, std::max(boss.size.x, boss.size.y) / 2, boss.burnDps > 0,
                                boss.debuffStatic, boss.debuffFreeze);
@@ -489,7 +492,9 @@ void drawBoss(const Game& game, const Boss& boss)
                 const Vector2 end =
                     Vector2Add(bossCenter, Vector2{.x = std::cos(angle) * radius * 0.95F,
                                                    .y = std::sin(angle) * radius * 0.95F});
-                DrawLineEx(start, end, 2.5F, Fade(Palette::Void, 0.75F));
+                // a split, widest at the middle of the hull and closing at its edge
+                const Vector2 across{.x = -std::sin(angle) * radius * 0.07F, .y = std::cos(angle) * radius * 0.07F};
+                flatTriangle(Vector2Add(start, across), Vector2Subtract(start, across), end, Fade(Palette::Void, 0.75F));
             }
         }
         else if (deathElapsed >= bossDeathBlinkDuration + bossDeathCrackDuration)
@@ -575,7 +580,7 @@ void drawBoss(const Game& game, const Boss& boss)
             }
             else
             {
-                drawBossHull(boss.shape, ghost, Vector2Scale(boss.size, 1.0F - f * 0.1F), Fade(boss.color, 0.22F - f * 0.04F));
+                drawBossHull(boss.shape, ghost, Vector2Scale(boss.size, 1.0F - f * 0.1F), Fade(boss.color, 0.22F - f * 0.04F), partDamage);
             }
         }
     }
@@ -631,22 +636,6 @@ void drawBoss(const Game& game, const Boss& boss)
                 DrawCircleLinesV(origin, 10.0F + 8.0F * progress, Fade(Palette::Shield, 0.4F + 0.5F * progress));
             }
         }
-    }
-
-    if ((boss.isBeltbreakerPlate || boss.isWreckwormSegment) && boss.health > 0)
-    {
-        const float healthPercentage =
-            static_cast<float>(boss.health) / static_cast<float>(boss.maxHealth);
-        const float healthBarWidth = boss.size.x * healthPercentage;
-        DrawRectangle(static_cast<int32_t>(boss.position.x),
-                      static_cast<int32_t>(boss.position.y) - 10, static_cast<int32_t>(boss.size.x),
-                      6, Fade(Palette::Haze, 0.25F));
-        DrawRectangle(static_cast<int32_t>(boss.position.x),
-                      static_cast<int32_t>(boss.position.y) - 10,
-                      static_cast<int32_t>(healthBarWidth), 6, Palette::Haze);
-        DrawRectangleLines(static_cast<int32_t>(boss.position.x),
-                           static_cast<int32_t>(boss.position.y) - 10,
-                           static_cast<int32_t>(boss.size.x), 6, Palette::StructDark);
     }
 
     if (boss.state == BossState::SHOOTING && boss.attack == BossAttack::Beam)
@@ -891,7 +880,6 @@ void drawSporeProjectile(const BossProjectile& projectile)
 
     DrawPoly(projectile.position, 6, r * 1.2F, rot, dark);
     DrawPoly(projectile.position, 6, r * 0.95F, rot + 30, accent);
-    DrawPolyLines(projectile.position, 6, r * 0.95F, rot + 30, Fade(pale, 0.7F));
     DrawPoly(projectile.position, 3, r * 0.45F, -rot, pale);
 }
 
@@ -1026,38 +1014,81 @@ void flatTriangle(Vector2 a, Vector2 b, Vector2 c, Color color)
     DrawTriangle(a, b, c, color);
 }
 
-// A tentacle as a chain of flat plates: diamonds strung along the polyline, shrinking from
-// rootWidth to tipWidth, alternating between two tones.
-void drawChain(std::span<const Vector2> pts, float rootWidth, float tipWidth, Color a, Color b)
+// A tentacle as one plated limb: a smooth curve through the points, narrowing from rootWidth to
+// tipWidth and ending in a point. Flat chevron plates point toward the tip (the mantle's motif), laid
+// edge to edge in two shades, no lines between them. `tip`, when given, colours the last plate.
+void drawChain(std::span<const Vector2> pts, float rootWidth, float tipWidth, Color light, Color dark, Color tip)
 {
-    float total = 0;
-    for (size_t i = 1; i < pts.size(); i++)
+    if (pts.size() < 2)
     {
-        total += Vector2Distance(pts[i - 1], pts[i]);
+        return;
     }
+    // The curve, resampled finely, with the distance walked at each sample.
+    constexpr size_t perSpan = 5;
+    static std::vector<Vector2> curve; // ponytail: scratch reused between calls, drawing is single-threaded
+    static std::vector<float> walked;
+    curve.assign(1, pts.front());
+    walked.assign(1, 0.0F);
+    for (size_t i = 0; i + 1 < pts.size(); i++)
+    {
+        const Vector2 before = pts[i > 0 ? i - 1 : 0];
+        const Vector2 after = pts[std::min(i + 2, pts.size() - 1)];
+        for (size_t k = 1; k <= perSpan; k++)
+        {
+            const Vector2 p = GetSplinePointCatmullRom(before, pts[i], pts[i + 1], after,
+                                                       static_cast<float>(k) / static_cast<float>(perSpan));
+            const float step = Vector2Distance(curve.back(), p);
+            if (step > 0.01F)
+            {
+                curve.push_back(p);
+                walked.push_back(walked.back() + step);
+            }
+        }
+    }
+    const float total = walked.back();
     if (total < 1.0F)
     {
         return;
     }
-    float walked = 0;   // arc length of the next plate
-    float segStart = 0; // arc length at the start of this segment
-    int32_t count = 0;
-    for (size_t i = 1; i < pts.size(); i++)
+    const float point = std::min(total, tipWidth * 1.6F); // the length that closes to a point
+    const auto width = [&](float s) { return std::max(2.0F, std::lerp(rootWidth, tipWidth, s / total)); };
+    const auto half = [&](float s) { return width(s) * 0.5F * std::min(1.0F, (total - s) / point); };
+    // The point `s` along the limb, `across` half-widths off its centre line.
+    const auto at = [&](float s, float across)
     {
-        const float segLen = Vector2Distance(pts[i - 1], pts[i]);
-        if (segLen < 0.001F)
+        s = std::clamp(s, 0.0F, total);
+        const auto next = std::upper_bound(walked.begin() + 1, walked.end() - 1, s);
+        const auto i = static_cast<size_t>(next - walked.begin());
+        const auto along = [&](size_t k)
+        { return Vector2Normalize(Vector2Subtract(curve[std::min(k + 1, curve.size() - 1)], curve[k > 0 ? k - 1 : 0])); };
+        const float f = (s - walked[i - 1]) / (walked[i] - walked[i - 1]);
+        const Vector2 dir = Vector2Normalize(Vector2Lerp(along(i - 1), along(i), f));
+        return Vector2Add(Vector2Lerp(curve[i - 1], curve[i], f), Vector2Scale(Vector2{.x = -dir.y, .y = dir.x}, across * half(s)));
+    };
+    const auto quad = [](Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color color)
+    {
+        flatTriangle(a, b, c, color);
+        flatTriangle(a, c, d, color);
+    };
+
+    // Two close shades: `dark` itself is too strong a stripe on a limb this wide.
+    const Color shade = ColorLerp(light, dark, 0.5F);
+    // Plates are laid edge to edge, never over each other, so a faded limb stays even.
+    float s = 0;
+    for (int32_t count = 0; s < total && count < 200; count++)
+    {
+        const float w = width(s);
+        const float length = std::max(9.0F, w * 0.95F); // no shorter, or a thin limb turns to beads
+        const bool last = s + length * 1.4F >= total;
+        const float end = last ? total : s + length;
+        const float lead = w * 0.4F; // how far the chevron runs ahead on the centre line
+        const Color color = last && tip.a > 0 ? tip : (count % 2) == 0 ? light : shade;
+        for (const float side : {-1.0F, 1.0F})
         {
-            continue;
+            const float from = count == 0 ? s : s + lead;
+            quad(at(from, 0), at(s, side), at(end, side), at(end + width(end) * 0.4F, 0), color);
         }
-        const float rot = std::atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x) * RAD2DEG;
-        while (walked <= segStart + segLen && count < 200)
-        {
-            const float w = std::max(1.5F, std::lerp(rootWidth, tipWidth, walked / total) * 0.62F);
-            DrawPoly(Vector2Lerp(pts[i - 1], pts[i], (walked - segStart) / segLen), 4, w, rot, (count % 2) == 0 ? a : b);
-            walked += w * 1.25F;
-            count++;
-        }
-        segStart += segLen;
+        s = end;
     }
 }
 
@@ -1090,7 +1121,7 @@ void drawTearPortal(Vector2 center, float radius, float open)
 }
 
 // The Kraken, facing the player: a mantle of four stacked hull chevrons trailing away, a ring
-// collar round a hole for a head, and eight arms (chains of flat plates) fanned out ahead. `life` under 1
+// collar round a hole for a head, and eight arms (plated limbs, see drawChain) fanned out ahead. `life` under 1
 // slows and shortens the arms and puts the eye out (the drained Kraken of the outro). `signal`
 // colours the eye and arm tips: the attack it is winding up.
 void drawKrakenShape(Vector2 center, float radius, float seed, Color color, Vector2 facing, float life, Color signal)
@@ -1132,11 +1163,7 @@ void drawKrakenShape(Vector2 center, float radius, float seed, Color color, Vect
             pts.at(static_cast<size_t>(k)) = Vector2Add(
                 head, Vector2Add(Vector2Scale(dir, radius * 0.5F + length * frac), Vector2Scale(perp, wave)));
         }
-        drawChain(pts, radius * 0.5F, radius * 0.12F, body, arm);
-        if (life > 0.5F)
-        {
-            DrawPoly(pts.back(), 4, radius * 0.07F, t * 90.0F, tone(signal));
-        }
+        drawChain(pts, radius * 0.5F, radius * 0.12F, body, arm, life > 0.5F ? tone(signal) : BLANK);
     }
 
     // Mantle: four hull chevrons stacked back from the head, each smaller, pointing away.
@@ -1198,8 +1225,7 @@ void drawBendyTentacle(Vector2 anchor, Vector2 tip, Vector2 bodyCenter, float bo
             std::sin(t * 5.0F + frac * 7.0F + seed) * waveScale * frac * (calm ? 0.35F : 1.0F);
         pts.at(static_cast<size_t>(i)) = Vector2Add(bezier(frac), Vector2Scale(perp, wave));
     }
-    drawChain(pts, 30.0F * thicknessScale, 9.0F * thicknessScale, color, ColorLerp(color, Palette::Void, 0.45F));
-    DrawPoly(pts.back(), 4, 9.0F * thicknessScale, t * 90.0F, tipColor);
+    drawChain(pts, 30.0F * thicknessScale, 9.0F * thicknessScale, color, ColorLerp(color, Palette::Void, 0.45F), tipColor);
 }
 
 void drawKrakenStaggeredTentacle(const Boss& boss, int32_t slot)
@@ -2335,30 +2361,29 @@ void drawLavaChunk(Vector2 center, float radius, float seed, Vector2 velocity)
                        Fade(ColorLerp(Palette::ElementBurn, YELLOW, 0.4F), 1.0F - life));
     }
 
-    // Crust facets, lit from the upper left.
+    // Crust: one flat body with a lighter face raised toward the light (upper left).
     const Color crust = ColorLerp(Palette::SolarForgeAccent, Palette::Void, 0.78F);
-    const Vector2 light = Vector2Normalize(Vector2{.x = -1, .y = -1});
     for (int32_t i = 0; i < sides; i++)
     {
-        const Vector2 v0 = verts.at(static_cast<size_t>(i));
-        const Vector2 v1 = verts.at(static_cast<size_t>((i + 1) % sides));
-        const Vector2 mid = Vector2Normalize(Vector2Subtract(Vector2Lerp(v0, v1, 0.5F), center));
-        const float lit = 0.5F + 0.5F * Vector2DotProduct(mid, light);
-        const Color facet = ColorLerp(crust, Palette::StructLight, 0.25F * lit);
-        DrawTriangle(center, v1, v0, facet);
-        DrawTriangle(center, v0, v1, facet);
+        flatTriangle(center, verts.at(static_cast<size_t>(i)), verts.at(static_cast<size_t>((i + 1) % sides)), crust);
+    }
+    const Vector2 face = Vector2Add(center, Vector2{.x = -radius * 0.07F, .y = -radius * 0.09F});
+    for (int32_t i = 0; i < sides; i++)
+    {
+        const auto inner = [&](int32_t k)
+        { return Vector2Add(face, Vector2Scale(Vector2Subtract(verts.at(static_cast<size_t>(k % sides)), center), 0.72F)); };
+        flatTriangle(face, inner(i), inner(i + 1), ColorLerp(crust, Palette::StructLight, 0.12F));
     }
 
-    // Lava seams from the core out to three vertices, pulsing, with a molten core.
+    // Lava breaking out of the core toward three corners, each a wedge closing to a point.
     const Color lava = ColorLerp(Palette::ElementBurn, YELLOW, 0.25F * pulse);
     const Vector2 core = Vector2Add(center, Vector2Scale(Vector2Subtract(verts.at(0), center), 0.15F));
     for (const int32_t i : {0, 2, 5})
     {
-        const Vector2 end = Vector2Lerp(core, verts.at(static_cast<size_t>(i)), 0.85F);
-        const Vector2 bend = Vector2Add(Vector2Lerp(core, end, 0.5F),
-                                        Vector2Scale(side, (hashNoise(seed + static_cast<float>(i)) - 0.5F) * radius * 0.3F));
-        DrawLineEx(core, bend, radius * 0.11F, Fade(lava, 0.85F));
-        DrawLineEx(bend, end, radius * 0.07F, Fade(lava, 0.7F));
+        const Vector2 end = Vector2Lerp(core, verts.at(static_cast<size_t>(i)), 0.8F);
+        const Vector2 out = Vector2Scale(Vector2Normalize(Vector2Subtract(end, core)), radius * 0.13F);
+        const Vector2 across{.x = -out.y, .y = out.x};
+        flatTriangle(Vector2Add(core, across), Vector2Subtract(core, across), end, ColorLerp(crust, lava, 0.75F));
     }
     DrawCircleV(core, radius * (0.16F + 0.04F * pulse), ColorLerp(lava, YELLOW, 0.4F));
 }
@@ -2561,7 +2586,7 @@ void drawLavaMole(const GameplayState& run, const Boss& boss, Vector2 center, fl
         DrawCircleV(paw, R * 0.34F, paint(hide, 1.0F));
     }
     DrawCircleV(Vector2{.x = -R * 0.05F, .y = 0}, R * 0.95F, paint(hide, 1.0F)); // body
-    { // shovel rump, wide hot edge at the rear
+    { // shovel rump, hot at the rear
         const Vector2 a{.x = 0, .y = -R * 0.8F};
         const Vector2 b{.x = 0, .y = R * 0.8F};
         const Vector2 c{.x = -R * 0.9F, .y = R * 1.3F};
@@ -2569,9 +2594,7 @@ void drawLavaMole(const GameplayState& run, const Boss& boss, Vector2 center, fl
         const Vector2 n{.x = -R * 1.17F, .y = 0};
         flatTriangle(a, b, c, paint(hideLite, 1.0F));
         flatTriangle(a, c, d, paint(hideLite, 1.0F));
-        flatTriangle(d, c, n, paint(hideLite, 1.0F));
-        DrawLineEx(d, n, R * (0.09F + 0.07F * open), hot);
-        DrawLineEx(c, n, R * (0.09F + 0.07F * open), hot);
+        flatTriangle(d, c, n, ColorLerp(paint(hide, 1.0F), hot, 0.45F + 0.55F * open)); // the hot end, a flat part of its own
         flatTriangle(Vector2{.x = -R * 0.15F, .y = -R * 0.45F}, Vector2{.x = -R * 0.15F, .y = R * 0.45F},
                      Vector2{.x = -R * 0.75F, .y = 0}, paint(hide, 1.0F));
     }
@@ -2593,9 +2616,9 @@ void drawLavaMole(const GameplayState& run, const Boss& boss, Vector2 center, fl
             const Vector2 l = Vector2Add(mid, Vector2Scale(n, R * 0.3F));
             const Vector2 r = Vector2Subtract(mid, Vector2Scale(n, R * 0.3F));
             const Color c = paint(ColorLerp(std::abs(deg) == 75.0F ? hide : hideLite, petalHot, open * 0.75F), 1.0F);
-            flatTriangle(root, l, r, c);
-            flatTriangle(l, r, tip, c);
-            DrawLineEx(root, Vector2Lerp(root, tip, 0.8F), R * 0.05F, paint(ColorLerp(basalt, gold, open), 1.0F));
+            // each petal in two shades, folded along its middle
+            flatTriangle(root, l, tip, c);
+            flatTriangle(root, r, tip, ColorLerp(c, paint(basalt, 1.0F), 0.3F * (1.0F - 0.5F * open)));
         }
     }
     rlPopMatrix();

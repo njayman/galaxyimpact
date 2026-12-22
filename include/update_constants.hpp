@@ -13,8 +13,13 @@ constexpr float shieldDashBossShakeCooldown = 1.0F;
 
 constexpr int32_t instakillDamage = 999999;
 constexpr float blackHolePull = 2;
+constexpr float blackHoleSwirl = 1.8F; // at the core, distance turned about the hole per distance fallen
 constexpr float blackHoleSlow = 2.5F;
 constexpr float blackHoleAsteroidPull = 1.5F;
+constexpr float blackHoleEnemyPull = 1.6F;  // slow enemies are caught, fast ones tear free
+constexpr float blackHoleBossPull = 0.5F;   // bosses lean in but are never swallowed
+constexpr float blackHoleLoosePull = 1.8F;  // pickups, mines, bombs, clouds, debris
+constexpr float blackHoleBend = 0.16F;      // how hard a shot's path curves, px per (1/60 s) squared at the core
 constexpr float blackHoleChaseSpeed = 0.3F;
 // Grinder (Shattered Belt black hole): caught rock orbits between these fractions of the hole's
 // radius and influence radius, and is flung off tangentially when the hole closes.
@@ -30,10 +35,6 @@ constexpr float pickupMagnetSpeed = 7;
 constexpr float dashSpeed = 22;
 constexpr float dashDuration = 0.18F;
 constexpr int32_t dashDamage = 15;
-// Dash afterimages: fading copies of the ship's hull dropped along the dash.
-constexpr float dashWedgeInterval = 0.025F;
-constexpr float dashWedgeLife = 0.3F;
-constexpr float dashWedgeLength = 54.0F;
 // Delayed blasts: markers dropped along the dash path detonate a beat later.
 constexpr float dashBlastInterval = 0.09F;
 constexpr int32_t dashBlastMax = 6; // per dash
