@@ -711,8 +711,9 @@ constexpr float bossChargeCurveRate = 0.9F;   // a charge dash bends toward the 
 constexpr float dasherSpawnCooldown = 6.0F; // at least this long between dasher spawns
 // Ricochet Strafers: spawned one at a time round the player; a bullet relays between them.
 constexpr float ricochetStraferSpawnInterval = 6.0F;
-constexpr float ricochetStraferSpawnDistMin = 300.0F;
-constexpr float ricochetStraferSpawnDistMax = 520.0F;
+constexpr float ricochetStraferRingDist = 800.0F; // base distance round the ship
+constexpr float ricochetStraferWobble = 110.0F;  // distance swings +/- this as they drift round
+constexpr float ricochetStraferSpin = 0.35F;     // rad/s they drift round the ship (alternating ways)
 constexpr float ricochetRelaySpeed = 9.0F;   // px per frame
 constexpr float ricochetRelayRestart = 1.0F; // a lost relay bullet relaunches after this
 constexpr float ricochetRelayHopBeat = 0.5F; // pause after a bullet lands before the next one

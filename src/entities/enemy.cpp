@@ -668,8 +668,7 @@ void updateRicochetRelay(Game& game, float deltaTime)
         {
             run.ricochetSpawnTimer = ricochetStraferSpawnInterval;
             const float angle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
-            const auto dist = static_cast<float>(GetRandomValue(static_cast<int32_t>(ricochetStraferSpawnDistMin),
-                                                                static_cast<int32_t>(ricochetStraferSpawnDistMax)));
+            const float dist = ricochetStraferRingDist;
             spawnEnemyAt(game, enemyKindRicochetStrafer,
                          Vector2Add(run.player.position,
                                     Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist}));
@@ -677,21 +676,24 @@ void updateRicochetRelay(Game& game, float deltaTime)
         }
     }
 
-    // Every strafer holds its ring spot round the ship (orbitAngle, orbitDist) and follows the
+    // Every strafer holds its ring spot round the ship (ringAngle, ringDist) and follows the
     // ship as it moves. A new one takes the ring spot it spawned at.
     const float step = ricochetCatcherGlideSpeed * deltaTime;
     for (const size_t i : strafers)
     {
         Enemy& enemy = run.enemies.at(i);
         const Vector2 fromShip = Vector2Subtract(enemy.position, run.player.position);
-        if (enemy.orbitDist <= 0)
+        if (enemy.ringDist <= 0)
         {
-            enemy.orbitDist = Vector2Length(fromShip);
-            enemy.orbitAngle = std::atan2(fromShip.y, fromShip.x);
+            enemy.ringAngle = std::atan2(fromShip.y, fromShip.x);
         }
+        // Drift round the ship and breathe in and out. Distance depends only on the angle, so a
+        // catcher at the opposite angle sits at the same distance.
+        enemy.ringAngle += (enemy.id % 2 == 0 ? ricochetStraferSpin : -ricochetStraferSpin) * deltaTime;
+        enemy.ringDist = ricochetStraferRingDist + ricochetStraferWobble * std::sin(2.0F * enemy.ringAngle);
         const Vector2 spot = Vector2Add(run.player.position,
-                                        Vector2{.x = std::cos(enemy.orbitAngle) * enemy.orbitDist,
-                                                .y = std::sin(enemy.orbitAngle) * enemy.orbitDist});
+                                        Vector2{.x = std::cos(enemy.ringAngle) * enemy.ringDist,
+                                                .y = std::sin(enemy.ringAngle) * enemy.ringDist});
         ricochetGlide(enemy, spot, step);
     }
 
@@ -770,14 +772,13 @@ void updateRicochetRelay(Game& game, float deltaTime)
         run.ricochetCatcherId = catcher->id;
     }
     // The catcher takes the spot opposite the shooter: the line between them crosses the ship.
-    catcher->orbitAngle = shooter->orbitAngle + std::numbers::pi_v<float>;
-    catcher->orbitDist = shooter->orbitDist;
+    catcher->ringAngle = shooter->ringAngle + std::numbers::pi_v<float>;
 
     // Both strafers in place (they keep gliding to their spots as the ship moves): fire.
     const auto spotOf = [&](const Enemy& enemy)
     {
-        return Vector2Add(run.player.position, Vector2{.x = std::cos(enemy.orbitAngle) * enemy.orbitDist,
-                                                       .y = std::sin(enemy.orbitAngle) * enemy.orbitDist});
+        return Vector2Add(run.player.position, Vector2{.x = std::cos(enemy.ringAngle) * enemy.ringDist,
+                                                       .y = std::sin(enemy.ringAngle) * enemy.ringDist});
     };
     if (Vector2Distance(catcher->position, spotOf(*catcher)) > ricochetCatcherFireTolerance ||
         Vector2Distance(shooter->position, spotOf(*shooter)) > ricochetCatcherFireTolerance)

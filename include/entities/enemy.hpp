@@ -88,6 +88,8 @@ class Enemy
     bool phased{};
     float orbitAngle{};
     float orbitDist{};
+    float ringAngle{};  // Ricochet Strafer: its spot round the ship
+    float ringDist{};   // Ricochet Strafer: how far out (0: not placed yet)
 
     Vector2 orbitCenterCurrent{};
     bool isElite{};

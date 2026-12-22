@@ -92,7 +92,7 @@ constexpr int32_t tossVolleys = 3;
 constexpr float tossVolleyGap = 1.1F;
 constexpr float tossTell = 0.3F;        // boss flashes this long before each volley
 constexpr float tossFanDeg = 22;
-constexpr float bladeSpeed = 900;       // u/s outward
+constexpr float bladeReachPad = 60;      // blades turn back this far past the ship's spot
 constexpr float bladeOutTime = 0.75F;   // seconds until a blade turns back
 constexpr float bladeCurve = 3.7F;      // sideways pull, so the return arc misses the outbound line
 constexpr float bladeRadius = 14;
@@ -217,7 +217,11 @@ void throwBladeVolley(Game& game, const Boss& boss, Vector2 bossCenter)
     const int32_t count = 2 + boss.phase;
     const Vector2 aim = Vector2Normalize(Vector2Subtract(game.run.player.position, bossCenter));
     const float base = std::atan2(aim.y, aim.x);
-    const float v0 = bladeSpeed / frameScale; // projectile velocity is per frame
+    // Reach the ship's spot (plus a pad) whatever the range, then turn back: the speed is set so
+    // the outward leg decelerates to a stop there over bladeOutTime.
+    const float reach = Vector2Distance(game.run.player.position, bossCenter) + bladeReachPad;
+    const float speed = 2.0F * reach / bladeOutTime; // px/s
+    const float v0 = speed / frameScale;             // projectile velocity is per frame
     for (int32_t i = 0; i < count; i++)
     {
         const float off = (static_cast<float>(i) - static_cast<float>(count - 1) / 2) * tossFanDeg * DEG2RAD;
