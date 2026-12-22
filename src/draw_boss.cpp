@@ -6,9 +6,6 @@
 namespace DrawDetail
 {
 void drawWavyLine(Vector2 from, Vector2 to, float amp, float phase, float thickness, Color color);
-void drawRoundedLane(Vector2 origin, Vector2 end, float half, float amp, float phase, Color fill, Color edge,
-                     float edgeWidth);
-
 
 void drawMeteorBossShape(Vector2 center, float radius, int32_t seed, Color baseColor)
 {
@@ -120,9 +117,9 @@ void drawPanelHex(Vector2 center, float radius, float rotationDeg, Color baseCol
 
 // Wreckworm: flat rust hull plates over a steel spine, with the slime that infected the wreck
 // and drives it showing wherever the hull is open.
-constexpr Color wormRust{.r = 122, .g = 88, .b = 62, .a = 255};
-constexpr Color wormRustDark{.r = 74, .g = 56, .b = 44, .a = 255};
-constexpr Color wormRustLite{.r = 158, .g = 124, .b = 88, .a = 255};
+constexpr Color wormRust{.r = 164, .g = 98, .b = 64, .a = 255};
+constexpr Color wormRustDark{.r = 92, .g = 54, .b = 44, .a = 255};
+constexpr Color wormRustLite{.r = 200, .g = 138, .b = 92, .a = 255};
 constexpr Color wormSteelDark{.r = 44, .g = 46, .b = 50, .a = 255};
 constexpr Color wormSlime{.r = 104, .g = 128, .b = 58, .a = 255};
 constexpr Color wormSlimeDark{.r = 62, .g = 78, .b = 40, .a = 255};
@@ -258,6 +255,26 @@ void drawBossDirectorTells(const Boss& boss, Vector2 center)
     }
 }
 
+// Storm Serpent head: stacked hull chevrons pointing where it swims, a ring turning round a dark eye.
+void drawStormSerpentHead(Vector2 center, float radius, Color color, Vector2 heading)
+{
+    const Vector2 f = Vector2Length(heading) > 0.01F ? Vector2Normalize(heading) : Vector2{.x = 0, .y = 1};
+    const auto at = [&](float along, float across)
+    { return Vector2Add(center, Vector2{.x = (f.x * along - f.y * across) * radius, .y = (f.y * along + f.x * across) * radius}); };
+    for (int32_t i = 2; i >= 0; i--)
+    {
+        const auto fi = static_cast<float>(i);
+        const float nose = 1.05F - fi * 0.5F;
+        const float w = 0.95F - 0.12F * fi;
+        const Color plate = ColorLerp(color, Palette::Void, 0.12F + 0.22F * fi);
+        flatTriangle(at(nose, 0), at(nose - 1.1F, w), at(nose - 0.75F, 0), plate);
+        flatTriangle(at(nose, 0), at(nose - 1.1F, -w), at(nose - 0.75F, 0), ColorLerp(plate, Palette::Void, 0.18F));
+    }
+    DrawCircleV(center, radius * 0.4F, ColorLerp(color, Palette::Void, 0.7F));
+    plateRing(center, radius * 0.26F, radius * 0.4F, 3, static_cast<float>(GetTime()) * 90.0F, 30.0F, ColorLerp(color, WHITE, 0.35F));
+    DrawCircleV(center, radius * 0.16F, Palette::Void);
+}
+
 void drawBoss(const Game& game, const Boss& boss)
 {
     const Vector2 bossCenter{.x = boss.position.x + boss.size.x / 2,
@@ -314,7 +331,8 @@ void drawBoss(const Game& game, const Boss& boss)
     }
     else if (boss.isWreckwormHead && boss.krakenSnakeVariant)
     {
-        drawMeteorBossShape(bossCenter, boss.size.x / 2, boss.instanceId, ufoColor);
+        const bool green = ColorIsEqual(boss.color, Palette::RustbloomAccent); // the Wreckworm's signal, not this one's
+        drawStormSerpentHead(bossCenter, boss.size.x / 2, green ? Palette::ElementFreeze : ufoColor, boss.wreckwormVelocity);
     }
     else if (boss.isWreckwormHead)
     {
@@ -431,11 +449,12 @@ void drawBoss(const Game& game, const Boss& boss)
     if (boss.pattern == BossPattern::StrafeRun && boss.patternStep == 2)
     {
         // Telegraph the run lines (the start can sit near the screen edge).
-        DrawLineEx(boss.runStart, boss.runEnd, 6, Fade(Palette::Crit, 0.35F));
+        const float progress = 1.0F - boss.attackTimer / std::max(0.01F, boss.runTell);
+        drawDangerLane(boss.runStart, boss.runEnd, boss.size.x / 2, progress, false, Palette::Accent);
         if (boss.phase >= 1)
         {
-            DrawLineEx(Vector2Add(boss.runStart, boss.runMirrorShift),
-                       Vector2Add(boss.runEnd, boss.runMirrorShift), 6, Fade(Palette::Crit, 0.35F));
+            drawDangerLane(Vector2Add(boss.runStart, boss.runMirrorShift), Vector2Add(boss.runEnd, boss.runMirrorShift),
+                           boss.size.x / 2, progress, false, Palette::Accent);
         }
     }
     if (boss.decoyActive)
@@ -522,7 +541,7 @@ void drawBoss(const Game& game, const Boss& boss)
 
     if (boss.isBeltbreakerPlate && boss.plateAttached)
     {
-        DrawCircleLinesV(bossCenter, boss.size.x * 0.75F, ColorAlpha(Palette::Shield, 0.6F));
+        DrawCircleV(bossCenter, boss.size.x * 0.75F, Fade(Palette::Shield, 0.12F));
     }
 
     if (boss.isBeltbreaker && !boss.beltbreakerShielded)
@@ -556,7 +575,6 @@ void drawBoss(const Game& game, const Boss& boss)
         const float alpha =
             0.35F + 0.25F * (std::sin(static_cast<float>(GetTime()) * 3.0F) + 1.0F) * 0.5F;
         const float ringRadius = boss.size.x * 0.65F;
-        DrawCircleLinesV(bossCenter, ringRadius, ColorAlpha(Palette::Shield, alpha * 0.4F));
         DrawRing(bossCenter, ringRadius - 3, ringRadius + 3, -90.0F, -90.0F + 360.0F * frac, 48,
                  ColorAlpha(Palette::Shield, alpha + 0.3F));
     }
@@ -601,8 +619,13 @@ void drawBoss(const Game& game, const Boss& boss)
                      ColorLerp(Palette::RustbloomAccent, WHITE, 0.2F + 0.3F * pulse));
         }
 
+        if (boss.attack == BossAttack::ShockwaveStomp)
+        {
+            drawDangerCircle(bossCenter, UpdateConstants::shockwaveStompRadius, progress, Palette::Accent);
+        }
+
         // Beam and dash tells: a lane along the coming shot. It follows the aim, then freezes for the
-        // last aimLockTime, where it turns solid: step out of the lane to dodge.
+        // last aimLockTime, where it pulses: step out of the lane to dodge.
         const bool beam = boss.attack == BossAttack::Beam || boss.attack == BossAttack::WormholeBeam;
         const bool dash = boss.attack == BossAttack::ChargeDash || boss.attack == BossAttack::DashRush;
         if (beam || dash)
@@ -616,16 +639,7 @@ void drawBoss(const Game& game, const Boss& boss)
                                             (boss.isBeltbreakerPlate ? beltbreakerPlateAttackScale : 1.0F);
             const float half = beam ? 10.0F + game.run.player.radius : boss.size.x / 2;
             const Vector2 end = Vector2Add(origin, Vector2Scale(dir, length));
-            const float blink = 0.5F + 0.5F * std::sin(static_cast<float>(GetTime()) * 18.0F);
-            const Color edge = locked ? Fade(Palette::Crit, 0.55F + 0.35F * blink) : Fade(Palette::Crit, 0.12F + 0.3F * progress);
-            const Color fill = Fade(Palette::Accent, locked ? 0.16F : 0.05F + 0.06F * progress);
-            const float lanePhase = static_cast<float>(GetTime()) * 6.0F;
-            const float amp = locked ? 0.5F : 1.0F + 1.5F * progress;
-            drawRoundedLane(origin, end, half, amp, lanePhase, fill, edge, locked ? 2.0F : 1.0F);
-            if (!locked) // centre line while still aiming
-            {
-                drawWavyLine(origin, end, 1.0F + 1.0F * progress, lanePhase, 1.0F, Fade(Palette::Crit, 0.1F + 0.25F * progress));
-            }
+            drawDangerLane(origin, end, half, progress, locked, Palette::Accent);
             if (beam) // energy gathering where the beam will leave
             {
                 drawBeamCharge(origin, 22.0F, progress, locked ? 1.0F : 0.0F,
@@ -633,7 +647,7 @@ void drawBoss(const Game& game, const Boss& boss)
             }
             if (boss.attack == BossAttack::WormholeBeam) // the portal opening
             {
-                DrawCircleLinesV(origin, 10.0F + 8.0F * progress, Fade(Palette::Shield, 0.4F + 0.5F * progress));
+                DrawCircleV(origin, 10.0F + 8.0F * progress, Fade(Palette::Shield, 0.2F + 0.4F * progress));
             }
         }
     }
@@ -676,9 +690,7 @@ void drawBoss(const Game& game, const Boss& boss)
     {
         const float progress =
             std::clamp(1 - boss.stateTimer / UpdateConstants::slamDuration, 0.0F, 1.0F);
-        DrawCircleLines(static_cast<int32_t>(bossCenter.x), static_cast<int32_t>(bossCenter.y),
-                        bossConstants::maxSlamRadius * progress,
-                        Fade(Palette::Accent, 1 - progress * 0.5F));
+        drawDangerWave(bossCenter, bossConstants::maxSlamRadius * progress, 1.0F - progress * 0.5F, Palette::Accent);
     }
 
     if (boss.state == BossState::SHOOTING && boss.attack == BossAttack::WormholeBeam)
@@ -700,18 +712,14 @@ void drawBoss(const Game& game, const Boss& boss)
 
         DrawCircleV(bossCenter, 14, Fade(Palette::Shield, 0.6F));
         DrawCircleV(boss.wormholeBeamOrigin, 18, Fade(Palette::Shield, 0.5F));
-        DrawCircleLinesV(boss.wormholeBeamOrigin, 18, Palette::Haze);
     }
 
     if (boss.state == BossState::SHOOTING && boss.attack == BossAttack::ShockwaveStomp)
     {
         const float progress =
             std::clamp(1 - boss.stateTimer / UpdateConstants::shockwaveStompDuration, 0.0F, 1.0F);
-        const float radius = UpdateConstants::shockwaveStompRadius * progress;
-        DrawCircleLines(static_cast<int32_t>(bossCenter.x), static_cast<int32_t>(bossCenter.y),
-                        radius, Fade(Palette::Haze, 1 - progress));
-        DrawCircleLines(static_cast<int32_t>(bossCenter.x), static_cast<int32_t>(bossCenter.y),
-                        radius * 0.8F, Fade(Palette::Accent, (1 - progress) * 0.7F));
+        // It hit the moment it left; this is only the blast dying away.
+        DrawCircleV(bossCenter, UpdateConstants::shockwaveStompRadius, Fade(Palette::Accent, 0.45F * (1.0F - progress)));
     }
 
     if (boss.isBeltbreaker && boss.state == BossState::SHOOTING && boss.attack == BossAttack::GravityWell)
@@ -734,8 +742,12 @@ void drawBoss(const Game& game, const Boss& boss)
 
     if (!boss.isBeltbreaker && boss.state == BossState::SHOOTING && boss.attack == BossAttack::GravityWell)
     {
-        DrawCircleLinesV(bossCenter, 60, Fade(Palette::StructMid, 0.5F));
-        DrawLineEx(game.run.player.position, bossCenter, 2, Fade(Palette::StructLight, 0.4F));
+        DrawCircleV(bossCenter, 80, Fade(Palette::StructLight, 0.1F));
+        for (int32_t i = 0; i < 7; i++) // chips drawn off the ship toward the boss: it is being pulled
+        {
+            const float u = std::fmod(static_cast<float>(GetTime()) * 0.9F + static_cast<float>(i) / 7.0F, 1.0F);
+            DrawCircleV(Vector2Lerp(game.run.player.position, bossCenter, u * u), 3.0F, Fade(Palette::StructLight, 0.7F * u));
+        }
 
         for (int i = 0; i < 6; i++)
         {
@@ -765,6 +777,7 @@ void drawBoss(const Game& game, const Boss& boss)
 
 void drawComet(const BossProjectile& projectile)
 {
+    const Color tint = projectile.fromPlayer ? Palette::Shield : Palette::BossHoming;
     const float speed = Vector2Length(projectile.velocity);
     Vector2 tailDir{.x = 0, .y = -1};
     if (speed > 0)
@@ -780,11 +793,11 @@ void drawComet(const BossProjectile& projectile)
             Vector2Add(projectile.position,
                        Vector2Scale(tailDir, projectile.radius * 2 * static_cast<float>(i)));
         DrawCircleV(segPos, projectile.radius * (1 - frac * 0.6F),
-                    Fade(Palette::BossHoming, 0.5F * (1 - frac)));
+                    Fade(tint, 0.5F * (1 - frac)));
     }
 
     DrawCircleV(projectile.position, projectile.radius, Fade(Palette::Haze, 0.9F));
-    DrawCircleV(projectile.position, projectile.radius * 0.6F, Palette::BossHoming);
+    DrawCircleV(projectile.position, projectile.radius * 0.6F, tint);
 }
 
 void drawMeteorProjectile(const BossProjectile& projectile)
@@ -1137,7 +1150,9 @@ void drawKrakenShape(Vector2 center, float radius, float seed, Color color, Vect
     const Color body = tone(ColorLerp(base, Palette::Void, 0.22F));
     const Color deep = tone(ColorLerp(base, Palette::Void, 0.58F));
     const Color part = tone(ColorLerp(base, WHITE, 0.25F));
-    const Color arm = tone(ColorLerp(base, Palette::Void, 0.42F));
+    // The resting arms never hurt: dim, so the bright striking arms read against them.
+    const Color arm = tone(ColorLerp(base, Palette::Void, 0.55F));
+    const Color armDark = tone(ColorLerp(base, Palette::Void, 0.68F));
 
     const Vector2 f = Vector2Length(facing) > 0.001F ? Vector2Normalize(facing) : Vector2{.x = 0, .y = 1};
     const Vector2 side{.x = -f.y, .y = f.x};
@@ -1163,7 +1178,7 @@ void drawKrakenShape(Vector2 center, float radius, float seed, Color color, Vect
             pts.at(static_cast<size_t>(k)) = Vector2Add(
                 head, Vector2Add(Vector2Scale(dir, radius * 0.5F + length * frac), Vector2Scale(perp, wave)));
         }
-        drawChain(pts, radius * 0.5F, radius * 0.12F, body, arm, life > 0.5F ? tone(signal) : BLANK);
+        drawChain(pts, radius * 0.5F, radius * 0.12F, arm, armDark, life > 0.5F ? tone(signal) : BLANK);
     }
 
     // Mantle: four hull chevrons stacked back from the head, each smaller, pointing away.
@@ -1252,8 +1267,8 @@ void drawKrakenPortal(Vector2 portal, float t, float open)
 // A rope arm: a chain of plates, thick at the root, small at the tip.
 void drawKrakenRope(const std::array<Vector2, Boss::krakenRopePoints>& pts, float rootWidth, float tipWidth, float alpha)
 {
-    drawChain(pts, (rootWidth + 2.0F) * 1.6F, tipWidth * 1.6F, Fade(ColorLerp(Palette::PunctumHaze, Palette::Void, 0.3F), alpha),
-              Fade(ColorLerp(Palette::PunctumHaze, Palette::Void, 0.62F), alpha));
+    drawChain(pts, (rootWidth + 2.0F) * 1.6F, tipWidth * 1.6F, Fade(ColorLerp(Palette::PunctumHaze, WHITE, 0.3F), alpha),
+              Fade(ColorLerp(Palette::PunctumHaze, Palette::Void, 0.25F), alpha));
 }
 
 // Feeding Strike (the tell, the shot and the reel-in) and the grip of Dragged Under.
@@ -1293,11 +1308,10 @@ void drawKrakenSnatch(const Boss& boss)
     }
     if (boss.snatchPhase == 1)
     {
-        // The tell: a thin line to where the clubs will land and the catch ring, both tightening.
+        // The tell: the path to where the clubs will land and the catch area, both filling.
         const float progress = 1.0F - std::clamp(boss.snatchStateTimer / krakenFeedTell, 0.0F, 1.0F);
-        DrawLineEx(boss.krakenMouth, boss.feedAim, 1.0F, Fade(Palette::ElementFreeze, 0.25F + 0.4F * progress));
-        const float ring = krakenFeedCatchRadius * (2.0F - progress);
-        DrawRing(boss.feedAim, ring - 1.5F, ring, 0, 360, 32, Fade(Palette::ElementFreeze, 0.3F + 0.5F * progress));
+        drawDangerLane(boss.krakenMouth, boss.feedAim, 6.0F, progress, false, Palette::Accent);
+        drawDangerCircle(boss.feedAim, krakenFeedCatchRadius, progress, Palette::Accent);
     }
     for (int32_t k = 0; k < 2; k++)
     {
@@ -1319,7 +1333,7 @@ void drawKrakenTentacle(const Boss& boss, int32_t slot)
 
     if (kind == 2)
     {
-        // Spear Rake: dashed tell lines fan out from the face, then the spears snap out in turn.
+        // Spear Rake: lanes fan out from the face, then the spears snap out in turn.
         const int32_t count = boss.rakeCount.at(s);
         const Vector2 mouth = boss.krakenMouth;
         if (phase == 1)
@@ -1328,12 +1342,8 @@ void drawKrakenTentacle(const Boss& boss, int32_t slot)
             for (int32_t spear = 0; spear < count; spear++)
             {
                 const Vector2 dir = krakenRakeDir(boss, slot, spear);
-                for (int32_t di = 0; 30.0F + static_cast<float>(di) * 36.0F < krakenTentacleReach; di++)
-                {
-                    const float d = 30.0F + static_cast<float>(di) * 36.0F;
-                    DrawLineEx(Vector2Add(mouth, Vector2Scale(dir, d)), Vector2Add(mouth, Vector2Scale(dir, d + 18.0F)), 1.5F,
-                               Fade(Palette::ElementFreeze, 0.15F + 0.5F * progress));
-                }
+                drawDangerLane(mouth, Vector2Add(mouth, Vector2Scale(dir, krakenTentacleReach)), krakenTentacleLineHalfWidth,
+                               progress, false, Palette::Accent);
             }
             return;
         }
@@ -1383,17 +1393,12 @@ void drawKrakenTentacle(const Boss& boss, int32_t slot)
     const auto& rope = boss.ropePos.at(s);
     if (phase == 1)
     {
-        // The tell: a faint arc where the whip will sweep, and a cyan pulse running down the arm.
+        // The tell: the area the whip will sweep, filling the way it will go, and a cyan pulse running down the arm.
         const float progress = 1.0F - std::clamp(timer / krakenArmTell, 0.0F, 1.0F);
-        constexpr int32_t arcSteps = 16;
-        for (int32_t i = 0; i < arcSteps; i += 2)
-        {
-            const float a0 = krakenLashAngle(boss, slot, static_cast<float>(i) / arcSteps);
-            const float a1 = krakenLashAngle(boss, slot, static_cast<float>(i + 1) / arcSteps);
-            DrawLineEx(Vector2Add(root, Vector2Scale(Vector2{.x = std::cos(a0), .y = std::sin(a0)}, krakenTentacleReach)),
-                       Vector2Add(root, Vector2Scale(Vector2{.x = std::cos(a1), .y = std::sin(a1)}, krakenTentacleReach)),
-                       1.5F, Fade(Palette::ElementFreeze, 0.12F + 0.35F * progress));
-        }
+        const float from = krakenLashAngle(boss, slot, 0.0F) * RAD2DEG;
+        const float to = krakenLashAngle(boss, slot, 1.0F) * RAD2DEG;
+        DrawCircleSector(root, krakenTentacleReach, from, to, 40, Fade(Palette::Accent, 0.1F));
+        DrawCircleSector(root, krakenTentacleReach, from, Lerp(from, to, progress), 40, Fade(Palette::Accent, 0.16F));
         drawKrakenRope(rope, 8.0F, 3.0F, 1.0F);
         const auto at = static_cast<size_t>(progress * static_cast<float>(rope.size() - 1));
         DrawCircleV(rope.at(at), 5.0F, Fade(Palette::ElementFreeze, 0.9F));
@@ -1807,7 +1812,7 @@ static void drawBanishedAttack(const Boss& boss, int32_t slot, const BanishedArm
             drawBanishedThrowable(hand, boss.banishedHeldKind.at(idx), out * wake, aim * RAD2DEG, Vector2{});
             if (lock > 0)
             {
-                DrawLineEx(anchor, Vector2Add(anchor, Vector2Scale(aimDir, 420.0F)), 2.0F, Fade(Palette::Crit, 0.15F + 0.4F * lock));
+                drawDangerLane(anchor, Vector2Add(anchor, Vector2Scale(aimDir, 420.0F)), 14.0F, lock, true, Palette::Accent);
             }
             return;
         }
@@ -1830,8 +1835,7 @@ static void drawBanishedAttack(const Boss& boss, int32_t slot, const BanishedArm
         if (!grab && lock > 0)
         {
             // the line it will take
-            DrawLineEx(point, Vector2Add(anchor, Vector2Scale(aimDir, boss.banishedAimReach.at(idx))), 2.0F,
-                       Fade(Palette::Crit, 0.2F + 0.5F * lock));
+            drawDangerLane(point, Vector2Add(anchor, Vector2Scale(aimDir, boss.banishedAimReach.at(idx))), 8.0F, lock, true, Palette::Accent);
         }
         if (big)
         {
@@ -2146,42 +2150,36 @@ void drawWavyLine(Vector2 from, Vector2 to, float amp, float phase, float thickn
     }
 }
 
-// A rounded lane of half-width `half` from `origin` to `end`: a wavy-edged fill with round caps
-// at both ends and a soft outer glow.
-void drawRoundedLane(Vector2 origin, Vector2 end, float half, float amp, float phase, Color fill, Color edge,
-                     float edgeWidth)
+// A flat bar with round ends, one even shade.
+void flatCapsule(Vector2 from, Vector2 to, float half, Color color)
 {
-    const Vector2 span = Vector2Subtract(end, origin);
-    const float len = Vector2Length(span);
-    if (len < 1.0F)
-    {
-        return;
-    }
-    const Vector2 dir = Vector2Scale(span, 1.0F / len);
-    const Vector2 side{.x = -dir.y, .y = dir.x};
-    constexpr int32_t segments = 24;
-    Vector2 prevL = Vector2Add(origin, Vector2Scale(side, half));
-    Vector2 prevR = Vector2Subtract(origin, Vector2Scale(side, half));
-    for (int32_t i = 1; i <= segments; i++)
-    {
-        const float f = static_cast<float>(i) / static_cast<float>(segments);
-        const float bend = std::sin(f * 8.0F * std::numbers::pi_v<float> / 2.0F + phase) * amp *
-                           std::sin(f * std::numbers::pi_v<float>);
-        const Vector2 mid = Vector2Add(origin, Vector2Scale(span, f));
-        const Vector2 l = Vector2Add(mid, Vector2Scale(side, half + bend));
-        const Vector2 r = Vector2Subtract(mid, Vector2Scale(side, half - bend));
-        DrawTriangle(prevL, l, prevR, fill);
-        DrawTriangle(prevR, l, r, fill);
-        DrawTriangle(prevL, prevR, l, fill);
-        DrawLineEx(prevL, l, edgeWidth, edge);
-        DrawLineEx(prevR, r, edgeWidth, edge);
-        prevL = l;
-        prevR = r;
-    }
-    DrawCircleV(origin, half, fill); // round caps
-    DrawCircleV(end, half, fill);
-    DrawCircleLinesV(origin, half, edge);
-    DrawCircleLinesV(end, half, edge);
+    const Vector2 span = Vector2Subtract(to, from);
+    const float heading = std::atan2(span.y, span.x) * RAD2DEG;
+    DrawLineEx(from, to, half * 2.0F, color);
+    DrawCircleSector(from, half, heading + 90.0F, heading + 270.0F, 20, color);
+    DrawCircleSector(to, half, heading - 90.0F, heading + 90.0F, 20, color);
+}
+
+// Attack warnings, all in one language: the area that will be hit as a flat dim shape, filled by a
+// stronger shade as the hit nears. Full means now. No outlines. `locked` (the aim is frozen) pulses.
+void drawDangerLane(Vector2 from, Vector2 to, float half, float progress, bool locked, Color color)
+{
+    const float pulse = locked ? 0.08F * (0.5F + 0.5F * std::sin(static_cast<float>(GetTime()) * 18.0F)) : 0.0F;
+    flatCapsule(from, to, half, Fade(color, 0.17F + pulse));
+    flatCapsule(from, Vector2Lerp(from, to, std::clamp(progress, 0.0F, 1.0F)), half, Fade(color, 0.28F));
+}
+
+void drawDangerCircle(Vector2 center, float radius, float progress, Color color)
+{
+    DrawCircleV(center, radius, Fade(color, 0.14F));
+    DrawCircleV(center, radius * std::clamp(progress, 0.0F, 1.0F), Fade(color, 0.26F));
+}
+
+// A wave racing outward: a flat band, strongest shade at its edge, where it hits.
+void drawDangerWave(Vector2 center, float radius, float fade, Color color)
+{
+    DrawRing(center, std::max(0.0F, radius - 46.0F), std::max(0.0F, radius - 16.0F), 0, 360, 72, Fade(color, 0.22F * fade));
+    DrawRing(center, std::max(0.0F, radius - 16.0F), radius, 0, 360, 72, Fade(color, 0.75F * fade));
 }
 
 // A beam from `from` to `to`: three flat bands, plates racing down it, ragged teeth flicking off
@@ -2244,10 +2242,9 @@ void drawBanishedEye(const Boss& boss, Vector2 lookAt)
         const Vector2 dir = Vector2Normalize(boss.chargeVelocity);
         const float left = move == 1 ? banishedDashTravel : std::max(0.0F, boss.banishedEyeTimer) * banishedDashSpeed;
         const Vector2 to = Vector2Add(pos, Vector2Scale(dir, left));
-        const float tell = move == 1 ? 0.25F + 0.5F * (1.0F - boss.banishedEyeTimer / banishedDashTell) : 0.35F;
+        const float tell = move == 1 ? 1.0F - boss.banishedEyeTimer / banishedDashTell : 1.0F;
         const Color lane = boss.banishedFinaleEyeDash ? Palette::Crit : banishedBone;
-        DrawLineEx(pos, to, banishedDiscRadius * 2.0F, Fade(lane, 0.05F));
-        DrawLineEx(pos, to, 2.0F, Fade(lane, tell));
+        drawDangerLane(pos, to, banishedDiscRadius, tell, false, lane);
     }
     if (!banishedEyeOpen(boss))
     {
@@ -2264,22 +2261,7 @@ void drawBanishedEye(const Boss& boss, Vector2 lookAt)
     DrawCircleV(pupil, radius * 0.4F * opened, BLACK);
     if (gaze.charging)
     {
-        // The line it will take: dashes running out while it tracks, solid once it freezes.
-        const Vector2 far = Vector2Add(pos, Vector2Scale(pupilDir, 2400.0F));
-        if (gaze.lock > 0)
-        {
-            DrawLineEx(pos, far, 2.0F + 3.0F * gaze.lock, Fade(Palette::Crit, 0.5F + 0.4F * gaze.lock));
-        }
-        else
-        {
-            const float gazeStart = std::fmod(t * 600.0F, 60.0F);
-            for (int32_t di = 0; gazeStart + static_cast<float>(di) * 60.0F < 2400.0F; di++)
-            {
-                const float d = gazeStart + static_cast<float>(di) * 60.0F;
-                DrawLineEx(Vector2Add(pos, Vector2Scale(pupilDir, d)), Vector2Add(pos, Vector2Scale(pupilDir, d + 26.0F)), 2.0F,
-                           Fade(Palette::Crit, 0.15F + 0.35F * gaze.track));
-            }
-        }
+        drawDangerLane(pos, Vector2Add(pos, Vector2Scale(pupilDir, 2400.0F)), 9.0F, gaze.track, gaze.lock > 0, Palette::Accent);
         drawBeamCharge(pupil, radius * 1.1F, gaze.track, gaze.lock, Palette::Crit); // the rings close in from outside the eye
     }
     else if (gaze.firing)

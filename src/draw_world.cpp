@@ -27,8 +27,8 @@ void drawLaserBolt(const Bullet& b)
     }
 }
 
-// A player bullet: laser bolts as streaks, round shots as dots; an evolved round shot is a
-// gleaming lance along its flight instead.
+// A player bullet: laser bolts as streaks, Ranger's shots as darts, the rest as dots; an evolved
+// shot is a gleaming lance along its flight instead.
 void drawPlayerBullet(const Bullet& b)
 {
     if (b.streak > 0)
@@ -42,8 +42,17 @@ void drawPlayerBullet(const Bullet& b)
     }
     if (!b.evolved)
     {
-        // Ranger's base Forward shots are drawn at half size (the hitbox is unchanged).
-        DrawCircleV(b.position, b.source == DamageSource::Forward ? b.radius * 0.5F : b.radius, b.color);
+        if (b.source != DamageSource::Forward)
+        {
+            DrawCircleV(b.position, b.radius, b.color);
+            return;
+        }
+        // Ranger's base shot: a slim dart along its flight, one half a shade darker. Inside its hitbox's width.
+        const Vector2 fwd = Vector2Length(b.velocity) > 0.01F ? Vector2Normalize(b.velocity) : Vector2{.x = 0, .y = -1};
+        const auto at = [&](float along, float across)
+        { return Vector2Add(b.position, Vector2{.x = (fwd.x * along - fwd.y * across) * b.radius, .y = (fwd.y * along + fwd.x * across) * b.radius}); };
+        flatTriangle(at(1.5F, 0), at(0.2F, 0.5F), at(-2.0F, 0), b.color);
+        flatTriangle(at(1.5F, 0), at(0.2F, -0.5F), at(-2.0F, 0), ColorLerp(b.color, Palette::ShipShade, 0.35F));
         return;
     }
     const float speed = Vector2Length(b.velocity);
@@ -104,8 +113,8 @@ void drawNerveBall(Vector2 pos, float radius, bool evolved)
 {
     if (!evolved)
     {
-        DrawCircleV(pos, radius, Fade(weaponColor(WeaponType::Forward), 0.55F));
-        DrawCircleLines(static_cast<int32_t>(pos.x), static_cast<int32_t>(pos.y), radius, Fade(WHITE, 0.8F));
+        DrawCircleV(pos, radius, Fade(weaponColor(WeaponType::Forward), 0.4F));
+        DrawCircleV(pos, radius * 0.6F, Fade(weaponColor(WeaponType::Forward), 0.6F));
         return;
     }
     // Evolved: a gold orb with a hot core, three arcs turning round its rim, and sparks circling
@@ -150,9 +159,12 @@ static void drawBreathPuff(const GasHazard& cloud)
     const float fade = std::min(1.0F, cloud.life / 1.5F);
     const float popIn = std::min(1.0F, (wreckwormCloudLifespan - cloud.life) / 0.25F);
     const float r = cloud.radius * popIn;
-    const Color outer = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomVoid, 0.35F);
-    const Color mid = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomHaze, 0.4F);
-    const Color core = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomHaze, 0.85F);
+    // Green spores from the Wreckworm; the Kraken's Storm Serpent breathes a cold storm cloud.
+    const Color tint = cloud.isFire ? Palette::ElementFreeze : Palette::RustbloomAccent;
+    const Color pale = cloud.isFire ? Palette::PunctumHaze : Palette::RustbloomHaze;
+    const Color outer = ColorLerp(tint, Palette::RustbloomVoid, 0.35F);
+    const Color mid = ColorLerp(tint, pale, 0.4F);
+    const Color core = ColorLerp(tint, pale, 0.85F);
 
     DrawCircleV(cloud.position, r, Fade(outer, 0.35F * fade));
     for (int32_t k = 0; k < 3; k++)
@@ -485,10 +497,8 @@ void drawGameplayWorld(const Game& game)
     for (const auto& turret : game.run.turrets)
     {
         DrawRectangle(static_cast<int32_t>(turret.position.x - 8),
-                      static_cast<int32_t>(turret.position.y - 8), 16, 16, Palette::Accent);
-        DrawRectangleLines(static_cast<int32_t>(turret.position.x - 8),
-                           static_cast<int32_t>(turret.position.y - 8), 16, 16,
-                           Fade(Palette::StructLight, 0.6F));
+                      static_cast<int32_t>(turret.position.y - 8), 16, 16, Palette::ShieldDeep);
+        DrawCircleV(turret.position, 4, Palette::ShieldLight);
     }
 
     for (const auto& drone : game.run.followerDrones)
@@ -507,12 +517,10 @@ void drawGameplayWorld(const Game& game)
                 Vector2Add(c, Vector2Add(Vector2Scale(dir, 3.0F), Vector2Scale(perp, 2.2F)));
             const Vector2 baseB =
                 Vector2Add(c, Vector2Subtract(Vector2Scale(dir, 3.0F), Vector2Scale(perp, 2.2F)));
-            DrawTriangle(tip, baseA, baseB, Palette::Accent);
+            DrawTriangle(tip, baseA, baseB, Palette::Shield);
         }
         DrawCircleV(c, 5.0F, Palette::StructMid);
         DrawCircleV(c, 3.0F, Palette::StructLight);
-        DrawCircleLines(static_cast<int32_t>(c.x), static_cast<int32_t>(c.y), 5.0F,
-                        Fade(Palette::Accent, 0.7F));
     }
 
     for (const auto& drone : game.run.laserDrones)
@@ -643,12 +651,7 @@ void drawGameplayWorld(const Game& game)
         const float progress =
             std::clamp(1 - wave.timer / UpdateConstants::bossDeathShockwaveDuration, 0.0F, 1.0F);
         const float radius = bossConstants::maxSlamRadius * progress;
-        DrawCircleLines(static_cast<int32_t>(wave.position.x),
-                        static_cast<int32_t>(wave.position.y), radius,
-                        Fade(Palette::Crit, 0.6F * (1 - progress)));
-        DrawCircleLines(static_cast<int32_t>(wave.position.x),
-                        static_cast<int32_t>(wave.position.y), radius * 0.85F,
-                        Fade(Palette::Accent, 0.4F * (1 - progress)));
+        drawDangerWave(wave.position, radius, 0.7F * (1 - progress), Palette::Accent);
     }
 
     for (const auto& p : game.run.bossProjectiles)
@@ -676,12 +679,12 @@ void drawGameplayWorld(const Game& game)
         }
         else if (p.relayTargetId != 0)
         {
-            // Ricochet relay: an amber slug with a streak behind it.
+            // Ricochet relay: a red slug with a streak behind it.
             const Vector2 back = Vector2Scale(Vector2Normalize(p.velocity), -1.0F);
             DrawLineEx(p.position, Vector2Add(p.position, Vector2Scale(back, p.radius * 6.0F)), p.radius * 1.2F,
-                       Fade(Palette::ShatteredBeltAccent, 0.3F));
-            DrawCircleV(p.position, p.radius * 1.5F, Fade(Palette::ShatteredBeltAccent, 0.35F));
-            DrawCircleV(p.position, p.radius, Palette::ShatteredBeltAccent);
+                       Fade(Palette::Accent, 0.3F));
+            DrawCircleV(p.position, p.radius * 1.5F, Fade(Palette::Accent, 0.35F));
+            DrawCircleV(p.position, p.radius, Palette::Accent);
             DrawCircleV(p.position, p.radius * 0.45F, WHITE);
         }
         else if (p.isShard)
@@ -900,13 +903,11 @@ void drawGameplayWorld(const Game& game)
         DrawCircleV(p.position, p.radius, Fade(p.color, p.life / p.maxLife));
     }
 
-    // Bomber bombs: a red ring closing in on a hot dot until it blows.
+    // Bomber bombs: the blast area fills up from a hot dot until it blows.
     for (const auto& b : game.run.enemyBombs)
     {
         const float progress = 1.0F - b.life / b.maxLife;
-        const float radius = bomberBombRadius * (1.0F - 0.7F * progress);
-        DrawCircleV(b.position, bomberBombRadius, Fade(Palette::Accent, 0.06F + 0.1F * progress));
-        DrawRing(b.position, radius - 2.0F, radius, 0, 360, 36, Fade(Palette::Accent, 0.5F + 0.5F * progress));
+        drawDangerCircle(b.position, bomberBombRadius, progress, Palette::Accent);
         DrawCircleV(b.position, 4.0F + 3.0F * progress, Palette::Accent);
     }
 
@@ -915,7 +916,7 @@ void drawGameplayWorld(const Game& game)
     {
         const float progress = 1.0F - b.life / b.maxLife;
         const float radius = dashBlastRadius * (1.0F - 0.75F * progress);
-        DrawRing(b.position, radius - 2.0F, radius, 0, 360, 36, Fade(Palette::Accent, 0.4F + 0.5F * progress));
+        DrawRing(b.position, radius - 2.0F, radius, 0, 360, 36, Fade(Palette::Charge, 0.4F + 0.5F * progress));
         DrawCircleV(b.position, 3.0F + 3.0F * progress, Fade(Palette::Crit, 0.6F + 0.4F * progress));
     }
 
@@ -1590,16 +1591,13 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
     }
     if (kind.pattern == EnemyPattern::Charge && enemy.telegraphing)
     {
-        // Sniper-style aim: a line through the player that thickens and blinks faster to the lock.
+        // The path it will charge down, through the player, filling to the lock.
         const float lock = 1.0F - std::clamp(enemy.stateTimer / chargeTelegraphDuration, 0.0F, 1.0F);
         const Vector2 toPlayer = Vector2Subtract(game.run.player.position, enemy.position);
         const Vector2 lineEnd = Vector2Add(
             enemy.position, Vector2Scale(Vector2Normalize(toPlayer),
                                          Vector2Length(toPlayer) + UpdateConstants::enemyChargeOvershoot));
-        const float blink = 0.5F + 0.5F * std::sin(t * (10.0F + 30.0F * lock));
-        DrawLineEx(enemy.position, lineEnd, 1.0F + 4.0F * lock, Fade(Palette::Accent, 0.25F + 0.5F * blink));
-        DrawCircleLines(static_cast<int32_t>(lineEnd.x), static_cast<int32_t>(lineEnd.y),
-                        6.0F + 10.0F * (1.0F - lock), Fade(Palette::Accent, 0.6F));
+        drawDangerLane(enemy.position, lineEnd, kind.radius, lock, false, Palette::Accent);
     }
     if (kind.pattern == EnemyPattern::Charge && enemy.charging)
     {
@@ -1617,14 +1615,13 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
     }
     if (enemy.kind == enemyKindBomber && (enemy.telegraphing || enemy.charging))
     {
-        // Dive: a tell line through the player, then a streak behind the dive.
+        // Dive: its path through the player, then a streak behind the dive.
         if (enemy.telegraphing)
         {
             const float lock = 1.0F - std::clamp(enemy.stateTimer / bomberDiveTell, 0.0F, 1.0F);
             const Vector2 dir = Vector2Normalize(Vector2Subtract(game.run.player.position, enemy.position));
-            DrawLineEx(enemy.position,
-                       Vector2Add(game.run.player.position, Vector2Scale(dir, bomberDiveOvershoot)), 1.0F + 3.0F * lock,
-                       Fade(Palette::Accent, 0.3F + 0.5F * lock));
+            drawDangerLane(enemy.position, Vector2Add(game.run.player.position, Vector2Scale(dir, bomberDiveOvershoot)),
+                           kind.radius, lock, false, Palette::Accent);
         }
         else
         {
@@ -1650,9 +1647,7 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
     {
         // Lit fuse: the blast radius fills in while a countdown arc runs out round the body.
         const float p = 1.0F - std::clamp(enemy.stateTimer / kind.fuseTime, 0.0F, 1.0F);
-        DrawCircleV(enemy.position, kind.explodeRadius * p, Fade(Palette::Accent, 0.12F));
-        DrawCircleLines(static_cast<int32_t>(enemy.position.x), static_cast<int32_t>(enemy.position.y),
-                        kind.explodeRadius, Fade(Palette::Accent, 0.3F + 0.5F * p));
+        drawDangerCircle(enemy.position, kind.explodeRadius, p, Palette::Accent);
         DrawRing(enemy.position, kind.radius + 4.0F, kind.radius + 7.0F, -90.0F,
                  -90.0F + 360.0F * (1.0F - p), 32, Palette::Crit);
         const float blink = std::sin(t * (8.0F + 40.0F * p)) > 0 ? 1.0F : 0.0F;
@@ -1663,25 +1658,19 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
     const float rollGlow = rollTell ? 1.0F - enemy.stateTimer / rockhideRollTell : 0.0F;
     if (rollTell)
     {
-        // The roll line shows where to sidestep; the cracks glow on top of the body below.
+        // The lane shows where to sidestep; the cracks glow on top of the body below.
         const Vector2 toPlayer = Vector2Subtract(game.run.player.position, enemy.position);
         const Vector2 lineEnd = Vector2Add(
             enemy.position, Vector2Scale(Vector2Normalize(toPlayer),
                                          Vector2Length(toPlayer) + UpdateConstants::enemyChargeOvershoot));
-        DrawLineEx(enemy.position, lineEnd, 3, Fade(Palette::ShatteredBeltAccent, 0.6F * rollGlow));
+        drawDangerLane(enemy.position, lineEnd, kind.radius, rollGlow, false, Palette::Accent);
     }
 
-    if (kind.pulseInsteadOfSpawn)
+    if (kind.pulseInsteadOfSpawn) // its reach, always; it fills just before the pulse
     {
-        DrawCircleLines(static_cast<int32_t>(enemy.position.x), static_cast<int32_t>(enemy.position.y),
-                        kind.pulseRadius, Fade(Palette::PunctumAccent, 0.12F)); // its reach, always
-    }
-    if (kind.pulseInsteadOfSpawn && enemy.stateTimer < 0.6F)
-    {
-        const float warn = 1.0F - enemy.stateTimer / 0.6F;
-        DrawCircleLines(static_cast<int32_t>(enemy.position.x),
-                        static_cast<int32_t>(enemy.position.y), kind.pulseRadius,
-                        Fade(Palette::PunctumAccent, warn * 0.6F));
+        DrawCircleV(enemy.position, kind.pulseRadius, Fade(Palette::PunctumAccent, 0.05F));
+        DrawCircleV(enemy.position, kind.pulseRadius * std::clamp(1.0F - enemy.stateTimer / 0.6F, 0.0F, 1.0F),
+                    Fade(Palette::PunctumAccent, 0.12F));
     }
 
     if (kind.pattern == EnemyPattern::Turret && enemy.kind != enemyKindHacker && // its ray is its tell

@@ -554,7 +554,7 @@ void drawRunNumbers(const Game& game, int32_t right, int32_t y)
 // A boss's fixed HUD colour: its bestiary colour, dark hulls lifted so it reads on the void.
 auto bossLineColor(const Boss& boss) -> Color
 {
-    const Color color = bossBestiaryColor(bossBestiaryIndex(boss));
+    const Color color = boss.krakenSnakeVariant ? boss.baseColor : bossBestiaryColor(bossBestiaryIndex(boss));
     return color.r + color.g + color.b < 330 ? ColorBrightness(color, 0.45F) : color;
 }
 
@@ -658,7 +658,7 @@ void drawBossLines(const Game& game, int32_t width, int32_t height)
                                  Palette::StructLight);
             }
         }
-        std::string name(bossBestiaryName(index));
+        std::string name(boss.krakenSnakeVariant ? "Storm Serpent" : bossBestiaryName(index));
         std::ranges::transform(name, name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         const bool shielded = boss.isBeltbreaker && boss.beltbreakerShielded;
         label(name, shielded ? "SHIELDED" : "", Palette::Haze);

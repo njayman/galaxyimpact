@@ -612,6 +612,8 @@ constexpr float punctumTrapConsumeRadius = 40.0F;
 
 constexpr float krakenSize = 175.0F; // a small body; the tentacles carry the silhouette
 constexpr float krakenTentacleCheckInterval = 2.0F;
+constexpr int32_t krakenArmsAtOnce = 2;  // of the four slots at wave 100, so the fight stays readable
+constexpr int32_t krakenLimbsAtOnce = 2; // limbs hurling enemies; leaves slots free for arms to be shielded
 constexpr float krakenTentacleTriggerChance = 0.85F;
 // Arm attacks: a short tell, a fast strike, a recover. Arm Lash and Portal Lash whip a rope
 // arm through an arc across the player; Spear Rake snaps 3-5 straight arms out in a fan.
@@ -712,8 +714,8 @@ constexpr float bossChargeCurveRate = 0.9F;   // a charge dash bends toward the 
 constexpr float dasherSpawnCooldown = 6.0F; // at least this long between dasher spawns
 // Ricochet Strafers: spawned one at a time round the player; a bullet relays between them.
 constexpr float ricochetStraferSpawnInterval = 6.0F;
-constexpr float ricochetStraferRingDist = 800.0F; // base distance round the ship
-constexpr float ricochetStraferWobble = 110.0F;  // distance swings +/- this as they drift round
+constexpr float ricochetStraferMargin = 90.0F;    // their oval round the ship stays this far inside the screen edge
+constexpr float ricochetStraferWobble = 0.08F;   // share of the oval it draws in and out by as they drift round
 constexpr float ricochetStraferSpin = 0.35F;     // rad/s they drift round the ship (alternating ways)
 constexpr float ricochetRelaySpeed = 9.0F;   // px per frame
 constexpr float ricochetRelayRestart = 1.0F; // a lost relay bullet relaunches after this

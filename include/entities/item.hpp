@@ -260,14 +260,14 @@ constexpr std::array<std::string_view, static_cast<size_t>(WeaponType::Count)> e
     "Heavy Lance"};
 
 // A weapon's own colour, a darker tone (its shots and HUD icon), and once evolved a lighter tone,
-// used for its shots, its HUD icon and its ship's Nerve burst: Ranger red to pink, Interceptor amber
+// used for its shots, its HUD icon and its ship's Nerve burst: Ranger pale gold to pink, Interceptor amber
 // to light yellow, Bastion deep teal to light teal, the other weapons deep to pale blue.
 constexpr auto weaponColor(WeaponType type) -> Color
 {
     switch (type)
     {
     case WeaponType::Forward:
-        return Palette::RangerRed;
+        return Palette::RangerGold;
     case WeaponType::LaserShots:
         return Palette::Amber;
     case WeaponType::Orbit:

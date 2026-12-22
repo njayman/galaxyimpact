@@ -549,7 +549,7 @@ void drawRustbloomDerelict(Vector2 center, float angle, float length, float seed
     const Vector2 light = Vector2Normalize(Vector2{.x = -0.6F, .y = -0.8F});
     const float topLit =
         Vector2DotProduct(across, light) < 0 ? 1.0F : 0.0F; // which flank faces the light
-    const Color hull = ColorLerp(Palette::StructMid, Palette::RustbloomHaze, 0.55F);
+    const Color hull = Palette::StructMid; // cold, like the void: the backdrop stays behind the warm worm
 
     const auto furEdge = [&](Vector2 a, Vector2 b, Vector2 inside, float density, float key)
     {
@@ -776,7 +776,7 @@ void drawRustbloomBackground(const Game& game)
         const float fragStartY =
             std::floor((fragArea.y - halfH) / fragmentCellSize) * fragmentCellSize;
         const Color fragColor =
-            ColorLerp(voidColor, ColorLerp(Palette::StructMid, Palette::RustbloomHaze, 0.3F),
+            ColorLerp(voidColor, Palette::StructMid,
                       fragmentStrength);
         for (int32_t iy = 0; fragStartY + static_cast<float>(iy) * fragmentCellSize < fragArea.y + halfH; iy++)
         {
@@ -845,6 +845,7 @@ void drawRustbloomBackground(const Game& game)
     const float startY = std::floor((center.y - halfH) / cellSize) * cellSize;
 
     constexpr float podChance = rustbloomPodChance;
+    constexpr Color podGreen{.r = 58, .g = 112, .b = 92, .a = 255}; // a cold green, apart from the slime's yellow-green
     auto podPresence = [](float px, float py) -> float
     { return hashNoise(px * 0.021F + py * 0.037F); };
     auto podPulse = [&](float px, float py) -> float
@@ -877,7 +878,7 @@ void drawRustbloomBackground(const Game& game)
             const auto tendril = [&](float nx, float ny, Vector2 neighbor)
             {
                 const float flow = (pulse + podPulse(nx, ny)) / 2;
-                const Color color = Fade(Palette::RustbloomHaze, 0.12F + 0.1F * flow);
+                const Color color = ColorLerp(voidColor, podGreen, 0.24F + 0.1F * flow);
                 const float wave = std::max(energy, podEnergy(nx, ny)) * 12.0F;
                 const auto pulled = game.run.tendrilPull.find(rustbloomPodKey(x, y, cellSize) * 2 + (ny == y ? 0 : 1));
                 const bool isPulled = pulled != game.run.tendrilPull.end();
@@ -933,7 +934,7 @@ void drawRustbloomBackground(const Game& game)
                                                                   0.12F * std::sin(5.0F * a - t * 11.0F)));
                     return Vector2Add(podCenter, Vector2{.x = std::cos(a) * r, .y = std::sin(a) * r});
                 };
-                const Color body = Fade(Palette::RustbloomAccent, 0.22F);
+                const Color body = ColorLerp(voidColor, podGreen, 0.38F);
                 for (int32_t i = 0; i < rim; i++)
                 {
                     DrawTriangle(podCenter, rimPoint(i), rimPoint(i + 1), body); // both windings: raylib culls one
@@ -942,12 +943,12 @@ void drawRustbloomBackground(const Game& game)
             }
             else
             {
-                DrawCircleV(podCenter, podRadius, Fade(Palette::RustbloomAccent, 0.22F));
+                DrawCircleV(podCenter, podRadius, ColorLerp(voidColor, podGreen, 0.38F));
             }
             DrawCircleV(
-                Vector2Add(Vector2Add(podCenter, Vector2{.x = podRadius * 0.5F, .y = podRadius * 0.3F}), Vector2Scale(slosh, 0.6F)),
-                podRadius * 0.6F, Fade(Palette::RustbloomHaze, 0.2F));
-            DrawCircleV(Vector2Add(podCenter, slosh), podRadius * 0.3F, Fade(Palette::Heal, 0.2F + 0.3F * pulse));
+                Vector2Add(Vector2Add(podCenter, Vector2{.x = -podRadius * 0.1F, .y = -podRadius * 0.12F}), Vector2Scale(slosh, 0.6F)),
+                podRadius * 0.68F, ColorLerp(voidColor, podGreen, 0.52F));
+            DrawCircleV(Vector2Add(podCenter, slosh), podRadius * 0.3F, ColorLerp(voidColor, podGreen, 0.75F + 0.25F * pulse));
         }
     }
 }

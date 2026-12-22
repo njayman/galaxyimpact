@@ -217,7 +217,9 @@ A dead fleet's graveyard, eaten by a rust-feeding fungal bloom: hulls rot into s
 | Base       | `#967850` | rust haze (`Palette::RustbloomHaze`)   |
 | Accent     | `#8CA546` | sickly green (`Palette::RustbloomAccent`) |
 | Danger     | `#C43A3A` | shared danger red                      |
-| Background | `#100E0A` | (`Palette::RustbloomVoid`)             |
+| Background | `#070E10` | cold blue-black (`Palette::RustbloomVoid`), was olive `#100E0A` |
+
+Cold behind, warm in front (2026-12-22): void, wrecks and debris are cold greys and the bloom pods a cold green, so the Wreckworm's warm rust and slime green are the only warm things on screen.
 
 ### Native Enemies
 
@@ -513,7 +515,9 @@ Arm attacks (2026-10-22, replacing the portal spin): each active tentacle slot r
 
 **Snatch rules:** never during core exposure, the outro, or a Storm Serpent Coil Clamp hold; a fully staggered Kraken cannot Snatch. Inside the 20 s QTE gap a catch is a plain grab: a short hold, then the fail outcome, no cutscene.
 
-**Storm Serpent** (wave 100 summon, was the off-palette red snake): lavender segments with cyan crackle; behaviour unchanged. Its Coil Clamp is a plain grab and never starts a Boss QTE (those belong to Biome Bosses only).
+**Storm Serpent** (wave 100 summon, was the off-palette red snake): cyan steel plates and a chevron head (2026-12-22; was a red meteor labelled "Wreckworm"), so it never blends into the lavender arms; its breath wall is a cold cyan. It swims in from off screen and does not start an attack during the Kraken's beam. Its Coil Clamp is a plain grab and never starts a Boss QTE (those belong to Biome Bosses only).
+
+**Readable fight** (2026-12-22): the eight resting arms, which never hurt, are dim; striking arms are bright. At most 2 arms strike and 2 limbs hurl at once, and no new arm starts during the beam or its warning.
 
 **Thunder Strike** stays on during the fight, unchanged, and still hits summons. Paused in the Boss QTE; suppressed during the outro.
 

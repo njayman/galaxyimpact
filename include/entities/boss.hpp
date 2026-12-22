@@ -410,6 +410,7 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     Vector2 runSide{};
     Vector2 runEnd{};
     Vector2 runMirrorShift{}; // decoy line = run line + this
+    float runTell = 0; // length of the wait before the run, for its warning lane
     float runTravel = 0;
     int32_t runsLeft = 0;
     bool decoyActive = false;

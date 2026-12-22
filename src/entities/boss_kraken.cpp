@@ -61,6 +61,10 @@ void spawnKraken(Game& game, int32_t wave)
     playSFX(game, game.resources.sounds.bossWindUp);
 }
 
+// Storm Serpent: cyan steel, so it never blends into the Kraken's lavender arms.
+constexpr Color stormSerpentHead{.r = 122, .g = 176, .b = 190, .a = 255};
+constexpr Color stormSerpentPlate{.r = 66, .g = 104, .b = 122, .a = 255};
+
 void spawnKrakenSnake(Game& game, Vector2 nearPos)
 {
     game.run.bossSpawnCount++;
@@ -77,8 +81,8 @@ void spawnKrakenSnake(Game& game, Vector2 nearPos)
 
     Boss head{.position = nearPos,
               .size = Vector2{.x = headSize, .y = headSize},
-              .color = Palette::SolarForgeAccent,
-              .baseColor = Palette::SolarForgeAccent,
+              .color = stormSerpentHead,
+              .baseColor = stormSerpentHead,
               .health = health,
               .maxHealth = health,
               .state = BossState::IDLE,
@@ -119,8 +123,8 @@ void spawnKrakenSnake(Game& game, Vector2 nearPos)
 
         Boss segment{.position = segPos,
                      .size = Vector2{.x = 70, .y = 70},
-                     .color = Palette::StructMid,
-                     .baseColor = Palette::StructMid,
+                     .color = stormSerpentPlate,
+                     .baseColor = stormSerpentPlate,
                      .health = segHealth,
                      .maxHealth = segHealth,
                      .state = BossState::IDLE,
@@ -161,7 +165,7 @@ void updateKrakenSummon(Game& game, Boss& boss, float deltaTime)
         {
             boss.krakenSnakeSummoned = true;
             const float angle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
-            const auto dist = static_cast<float>(GetRandomValue(300, 420));
+            const auto dist = static_cast<float>(GetRandomValue(1100, 1300)); // swims in from off screen, not onto the ship
             const Vector2 pos = Vector2Add(
                 game.run.player.position,
                 Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
@@ -616,11 +620,21 @@ void updateKrakenTentacle(Game& game, Boss& boss, float deltaTime)
     }
     boss.tentacleCheckTimer = krakenTentacleCheckInterval;
 
-    // Every idle, off-cooldown slot gets its own roll for an attack.
+    // No new arms while the core fires or lines up a beam: one thing to read at a time.
+    if (boss.sandboxKrakenKind < 0 && boss.state != BossState::IDLE && boss.attack == BossAttack::Beam)
+    {
+        return;
+    }
+    // Idle, off-cooldown slots roll for an attack, but only so many arms strike at once.
+    auto striking = static_cast<int32_t>(std::count_if(boss.tentaclePhase.begin(), boss.tentaclePhase.end(), [](int32_t phase) { return phase != 0; }));
     for (int32_t s = 0; s < activeCount; s++)
     {
         const auto slot = static_cast<size_t>(s);
         const bool forced = boss.sandboxKrakenKind >= 0 && boss.sandboxKrakenKind <= krakenKindRake;
+        if (striking >= krakenArmsAtOnce && !forced)
+        {
+            break;
+        }
         if (!krakenTentacleSlotIdle(boss, s) || (boss.tentacleCooldownTimer.at(slot) > 0 && !forced))
         {
             continue;
@@ -639,6 +653,7 @@ void updateKrakenTentacle(Game& game, Boss& boss, float deltaTime)
         }();
         boss.sandboxKrakenKind = -1;
         startKrakenArmAttack(game, boss, s, kind);
+        striking++;
     }
 }
 
@@ -972,7 +987,8 @@ void updateKrakenLimbs(GameplayState& run, Boss& boss, float deltaTime)
 
         if (boss.limbPhase.at(i) == 0)
         {
-            if (boss.limbCooldown.at(i) > 0 || !krakenTentacleSlotIdle(boss, i))
+            const auto hurling = std::count_if(boss.limbPhase.begin(), boss.limbPhase.end(), [](int32_t phase) { return phase != 0; });
+            if (boss.limbCooldown.at(i) > 0 || hurling >= krakenLimbsAtOnce || !krakenTentacleSlotIdle(boss, i))
             {
                 continue;
             }

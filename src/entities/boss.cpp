@@ -1717,6 +1717,14 @@ void updateBoss(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter)
         rateMult = std::min(rateMult, Lerp(beltbreakerNoPlatesSpeedMult, 1.0F, plateFrac));
     }
 
+    // The Storm Serpent waits out the Kraken's beam, so two big warnings never cross.
+    if (boss.krakenSnakeVariant && boss.isWreckwormHead && boss.state == BossState::IDLE &&
+        std::ranges::any_of(game.run.bosses, [](const Boss& b)
+                            { return b.isKraken && b.state != BossState::IDLE && b.attack == BossAttack::Beam; }))
+    {
+        boss.attackTimer = std::max(boss.attackTimer, 0.3F);
+    }
+
     switch (boss.state)
     {
     case BossState::IDLE:

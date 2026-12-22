@@ -744,7 +744,7 @@ void updateWeapons(Game& game, float deltaTime)
                     .velocity =
                         Vector2Scale(rotated, projectileSpeed * currentShip(game).bulletSpeedMult),
                     .radius = projectileSize,
-                    .color = Palette::Accent,
+                    .color = weaponColor(w.type),
                     .active = true,
                     .damage = dmg,
                     .pierceRemaining = pierces ? 1 : 0,
@@ -2351,7 +2351,7 @@ void updateTurrets(Game& game, float deltaTime)
             game.run.bullets.push_back(Bullet{.position = turret.position,
                                               .velocity = Vector2Scale(dir, projectileSpeed),
                                               .radius = projectileSize,
-                                              .color = Palette::Accent,
+                                              .color = weaponColor(WeaponType::TurretDeploy),
                                               .active = true,
                                               .damage = dmg,
                                               .ricochetRemaining = ricochetLevel(game),

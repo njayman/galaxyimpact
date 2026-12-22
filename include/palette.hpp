@@ -40,7 +40,8 @@ constexpr Color ElementBurn{.r = 230, .g = 120, .b = 40, .a = 255};
 constexpr Color Heal{.r = 110, .g = 200, .b = 120, .a = 255};
 
 // Weapon identities: each ship's fire has a darker base tone and a lighter evolved tone.
-constexpr Color RangerRed{.r = 176, .g = 44, .b = 52, .a = 255};
+// Never red: red is danger (docs/design/biomes.md).
+constexpr Color RangerGold{.r = 246, .g = 218, .b = 156, .a = 255};
 constexpr Color Pink{.r = 238, .g = 172, .b = 192, .a = 255}; // evolved Ranger
 constexpr Color Amber{.r = 204, .g = 158, .b = 48, .a = 255};       // Interceptor
 constexpr Color YellowLight{.r = 255, .g = 236, .b = 140, .a = 255}; // evolved Interceptor
@@ -51,7 +52,7 @@ constexpr Color ShieldLight{.r = 208, .g = 221, .b = 230, .a = 255};
 
 constexpr Color ShatteredBeltAccent{.r = 217, .g = 165, .b = 91, .a = 255}; // amber dust
 
-constexpr Color RustbloomVoid{.r = 16, .g = 14, .b = 10, .a = 255};
+constexpr Color RustbloomVoid{.r = 7, .g = 14, .b = 16, .a = 255}; // cold, so the warm rust and green in front stand out
 constexpr Color RustbloomHaze{.r = 150, .g = 120, .b = 80, .a = 255};
 constexpr Color RustbloomAccent{.r = 140, .g = 165, .b = 70, .a = 255};
 

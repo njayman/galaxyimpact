@@ -104,6 +104,9 @@ void drawChain(std::span<const Vector2> pts, float rootWidth, float tipWidth, Co
 void plateRing(Vector2 center, float inner, float outer, int32_t plates, float rotDeg, float gapDeg, Color color);
 void drawTearPortal(Vector2 center, float radius, float open);
 void flatTriangle(Vector2 a, Vector2 b, Vector2 c, Color color);
+void drawDangerLane(Vector2 from, Vector2 to, float half, float progress, bool locked, Color color);
+void drawDangerCircle(Vector2 center, float radius, float progress, Color color);
+void drawDangerWave(Vector2 center, float radius, float fade, Color color);
 void drawBendyTentacle(Vector2 anchor, Vector2 tip, Vector2 bodyCenter, float bodyRadius,
                        float seed, float thicknessScale, float waveScale, bool calm, Color color,
                        Color tipColor);

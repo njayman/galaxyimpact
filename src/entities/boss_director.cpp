@@ -64,6 +64,7 @@ constexpr float pressureDistance = 170;
 constexpr float pressureSpeedMult = 1.3F;
 constexpr float ambushExitSpeedMult = 1.8F;
 constexpr float gapDriftSpeedMult = 0.5F;
+constexpr float catchUpSpeedMult = 2.4F; // out of view: straight back in, whatever the pattern
 
 // Damage taken.
 constexpr float dazedDamageMult = 1.5F;
@@ -302,6 +303,7 @@ void runStrafe(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
             boss.position = Vector2Subtract(boss.runStart, Vector2Scale(boss.size, 0.5F));
             boss.patternStep = 2;
             boss.attackTimer = strafeWindup * timeMult(boss);
+            boss.runTell = boss.attackTimer; // the lane fills over it
             boss.color = Palette::Crit;
             playSFX(game, game.resources.sounds.bossWindUp);
         }
@@ -796,6 +798,12 @@ auto bossDirectorMove(const Game& game, const Boss& boss, Vector2 bossCenter) ->
     }
     const Vector2 dir = Vector2Scale(toPlayer, 1.0F / dist);
     const Vector2 perp{.x = -dir.y, .y = dir.x};
+
+    // It holds fire while off screen, so a ship flying away used to leave the fight empty.
+    if (boss.pattern != BossPattern::Ambush && boss.pattern != BossPattern::StrafeRun && !bossOnScreen(game, bossCenter))
+    {
+        return Vector2Scale(dir, catchUpSpeedMult);
+    }
 
     float keepDist = hoverDistance;
     float speedMult = 1.0F;
