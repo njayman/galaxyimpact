@@ -201,6 +201,15 @@ void updateBullets(Game& game, float deltaTime)
         }
 
         bullet.bouncePop = std::max(0.0F, bullet.bouncePop - deltaTime);
+        // A phasing shot hits on a fixed clock, not once a frame, so its damage is the same at any FPS.
+        int32_t phaseHits = 1;
+        if (bullet.phasing)
+        {
+            bullet.phaseClock += deltaTime;
+            // The nudge keeps a steady 60 or 120 FPS from slipping a hit to rounding.
+            phaseHits = static_cast<int32_t>(bullet.phaseClock / phasingHitInterval + 0.01F);
+            bullet.phaseClock -= static_cast<float>(phaseHits) * phasingHitInterval;
+        }
         steerBounce(game.run, bullet);
         bullet.position =
             Vector2Add(bullet.position, Vector2Scale(bullet.velocity, deltaTime * frameScale));
@@ -284,7 +293,7 @@ void updateBullets(Game& game, float deltaTime)
         for (size_t j = 0; j < game.run.enemies.size(); j++)
         {
             auto& enemy = game.run.enemies.at(j);
-            if (!bullet.active || !enemy.active || enemy.phased ||
+            if (!bullet.active || !enemy.active || enemy.phased || phaseHits == 0 ||
                 (bullet.ricochetLastHit != 0 && enemy.id == bullet.ricochetLastHit) ||
                 (enemy.id != bullet.ricochetTarget && alreadyHit(bullet, enemy.id)))
             {
@@ -292,8 +301,9 @@ void updateBullets(Game& game, float deltaTime)
             }
             if (bulletTouchesCircle(bullet, enemy.position, enemyCollisionRadius(enemy)))
             {
-                damageEnemy(game, j, bullet.damage);
-                recordDamage(game.run, bullet.source, bullet.damage);
+                const int32_t damage = bullet.damage * (bullet.phasing ? phaseHits : 1);
+                damageEnemy(game, j, damage);
+                recordDamage(game.run, bullet.source, damage);
                 // damageEnemy can spawn enemies (Hive Node), invalidating `enemy`.
                 const Enemy& hit = game.run.enemies.at(j);
                 if (!hit.active)

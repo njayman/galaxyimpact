@@ -31,6 +31,7 @@
 - Red means danger (2026-12-22): nothing of the player's is red. Ranger's shots are slim pale-gold darts, its evolved lances stay pink, homing missiles, turrets, flak and drones are blue. The Ricochet Strafer's slug is red.
 - Ricochet Strafers (2026-12-22) hold an oval 90 inside the screen edge, so shooter and catcher are always in view, and glide in from off screen. Fixed 2026-12-23: at 60 FPS or less the pair never counted as in place, so they never fired. The pair now holds still while it passes the bullet, the catcher goes round the oval instead of across the ship, and the shooter's core fills red before it fires.
 - Ricochet weapon (2026-12-23): throws its own disc at the cursor (every 1.1 s, 0.8x damage, level + 2 bounces), so it works on every ship; before, it only added bounces to Forward, homing, flak and turret shots, which it still does. A bounced shot steers after its target, picks one within 450 and prefers enemies it hasn't hit; shots also bounce off bosses and rocks. Homing missiles keep their own bounce. Its kills now count for its achievement, and it no longer raises enemy health as if it fired eight shots a second.
+- Photon Cannon (2026-12-23): evolved Forward shots hit an enemy 60 times a second while passing through it, whatever the frame rate. It used to be once per frame, so 120 FPS did double damage.
 - Wave Bosses (2026-12-22) fly straight back at 2.4x speed when they leave the view (not Ambush or strafe runs). They hold fire off screen, so a ship flying away used to empty the fight.
 
 ### Wave Boss hull signatures (M12)

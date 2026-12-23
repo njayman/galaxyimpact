@@ -553,6 +553,7 @@ constexpr float chainLightningJumpRange = 400.0F; // between targets
 constexpr float chainLightningBoltLife = 0.3F;
 
 constexpr float forwardDamageMult = 0.5F;
+constexpr float phasingHitInterval = 1.0F / 60.0F; // evolved Forward: a hit this often while inside an enemy
 // Ricochet: its own disc, bouncing level + this many times.
 constexpr int32_t ricochetDiscExtraBounces = 2;
 constexpr float ricochetDiscDamageMult = 0.8F;

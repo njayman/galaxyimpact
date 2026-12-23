@@ -93,6 +93,7 @@ class Bullet
     DamageSource source = DamageSource::Forward;
     bool ricochetThenPhase = false;
     bool phasing = false;
+    float phaseClock = 0; // time banked toward the next phasing hit
     // > 0: a laser bolt, a streak this long trailing behind position.
     float streak = 0;
     float halfWidth = 0;
