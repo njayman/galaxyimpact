@@ -401,25 +401,16 @@ void updatePlayerMovement(Game& game, float deltaTime)
     const Vector2 beforeWrap = game.run.player.position;
     if (game.run.inBanishedRealm || game.run.punctumTrapActive)
     {
-        if (game.run.player.position.x > punctumTrapHalfWidth)
-        {
-            game.run.player.position.x = -punctumTrapHalfWidth;
-        }
-        else if (game.run.player.position.x < -punctumTrapHalfWidth)
-        {
-            game.run.player.position.x = punctumTrapHalfWidth;
-        }
-        if (game.run.player.position.y > punctumTrapHalfHeight)
-        {
-            game.run.player.position.y = -punctumTrapHalfHeight;
-        }
-        else if (game.run.player.position.y < -punctumTrapHalfHeight)
-        {
-            game.run.player.position.y = punctumTrapHalfHeight;
-        }
+        // Whole laps only: a throw can end several arenas away.
+        game.run.player.position.x = Wrap(game.run.player.position.x, -punctumTrapHalfWidth, punctumTrapHalfWidth);
+        game.run.player.position.y = Wrap(game.run.player.position.y, -punctumTrapHalfHeight, punctumTrapHalfHeight);
         // The wrap must not show in the backdrop: shift each layer by its share of the jump.
-        if (const Vector2 jump = Vector2Subtract(game.run.player.position, beforeWrap); Vector2LengthSqr(jump) > 0)
+        if (const Vector2 jump = Vector2Subtract(game.run.player.position, beforeWrap); Vector2LengthSqr(jump) > 1.0F)
         {
+            if (game.run.inBanishedRealm)
+            {
+                shiftBanishedRealm(game.run, jump);
+            }
             const Vector2 tile{.x = static_cast<float>(game.resources.screenWidth), .y = static_cast<float>(game.resources.screenHeight)};
             const auto shift = [&](Vector2& pos, float parallax)
             {
@@ -472,7 +463,12 @@ void updatePlayerMovement(Game& game, float deltaTime)
             continue;
         }
 
-        touchingAnyBoss = true;
+        if (boss.isBanished && !banishedBodyTouches(boss, game.run.player.position, game.run.player.radius))
+        {
+            continue;
+        }
+
+        touchingAnyBoss = touchingAnyBoss || !boss.isBanished; // it hurts with its attacks, not by being there
 
         if ((boss.isBeltbreakerPlate || boss.isBeltbreaker || boss.usesDirector || boss.isSlagmaw) &&
             boss.state == BossState::SHOOTING &&
@@ -504,6 +500,10 @@ void updatePlayerMovement(Game& game, float deltaTime)
                             Vector2{.x = static_cast<float>(game.resources.windowWidth) * 0.75F,
                                     .y = static_cast<float>(game.resources.windowHeight) * 0.6F};
                     }
+                }
+                else if (boss.banishedStage == 1 && boss.banishedFinaleEyeDash && boss.banishedFinaleMove == 2 && game.run.player.shieldActive)
+                {
+                    ramBanishedEye(game, boss);
                 }
                 else if (boss.banishedStage == 1 && !boss.banishedEyeChargeBurstUsed)
                 {

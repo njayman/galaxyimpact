@@ -31,7 +31,53 @@ void spawnBanished(GameplayState& run)
               .instanceId = run.bossSpawnCount,
               .isBanished = true};
 
+    boss.banishedAttackGate = banishedOpeningGrace;
     run.bosses.push_back(std::move(boss));
+}
+
+auto banishedBodyTouches(const Boss& boss, Vector2 at, float radius) -> bool
+{
+    return boss.banishedInBody &&
+           Vector2Distance(Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F)), at) < banishedDiscRadius + radius;
+}
+
+// Its hits follow the game's rule: none lands while the ship is still immune from the last one.
+static void hitByBanished(Game& game, int32_t base)
+{
+    if (game.run.player.immunityTimer <= 0)
+    {
+        damagePlayer(game, enemyDamage(game, base));
+    }
+}
+
+// The realm wraps: the ship just jumped from one edge to the other. Everything in play jumps with
+// it, so the crossing does not shake off an attack or show at all.
+void shiftBanishedRealm(GameplayState& run, Vector2 jump)
+{
+    const auto move = [&](Vector2& at) { at = Vector2Add(at, jump); };
+    for (auto& boss : run.bosses)
+    {
+        move(boss.position);
+        move(boss.targetPosition);
+        move(boss.banishedBigShipPrev);
+        for (size_t i = 0; i < boss.banishedAnchor.size(); i++)
+        {
+            move(boss.banishedAnchor.at(i));
+            move(boss.banishedTip.at(i));
+        }
+    }
+    for (auto& projectile : run.bossProjectiles)
+    {
+        move(projectile.position);
+    }
+    for (auto& bullet : run.bullets)
+    {
+        move(bullet.position);
+    }
+    for (auto& particle : run.deathParticles)
+    {
+        move(particle.position);
+    }
 }
 
 // Where background seal `index` shows in the world. The background repeats, so there are many
@@ -128,7 +174,7 @@ void resolveBanishedCoil(Game& game, Boss& boss, int32_t idx)
     Player& player = game.run.player;
     player.grabbed = false;
     player.grabbingTentacle = -1;
-    damagePlayer(game, enemyDamage(game, banishedThrashDamage));
+    hitByBanished(game, banishedThrashDamage);
     boss.banishedGrabbing.at(static_cast<size_t>(idx)) = false;
     boss.banishedPhase.at(static_cast<size_t>(idx)) = 3;
     boss.banishedTimer.at(static_cast<size_t>(idx)) = banishedTentacleRetreat;
@@ -193,11 +239,10 @@ void beginBanishedJuggled(Game& game, Boss& boss, int32_t slot)
 
 void endBanishedJuggled(Game& game, Boss& boss, bool clean)
 {
-    (void)clean;
     bossQteEnd(game.run);
     game.run.player.grabbed = false;
     boss.banishedTossPhase = 0;
-    boss.banishedBigTimer = randomBigGap();
+    boss.banishedBigTimer = clean ? randomBigGap() : banishedBigRetryGap;
 }
 
 static void updateBanishedFinaleQte(Game& game, Boss& boss);
@@ -250,6 +295,7 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
         }
         // The last throw is not caught: three tentacles twist into a bat ahead of the ship.
         int32_t found = 0;
+        boss.banishedBatSlots.fill(0); // fewer than three may be left: slot 0 is then paralysed or picked already
         for (int32_t t = 0; t < Boss::banishedTentacleCount && found < 3; t++)
         {
             if (!boss.banishedStaggered.at(static_cast<size_t>(t)))
@@ -315,11 +361,11 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
     if (boss.banishedTossPhase == 4 && boss.banishedTossTimer <= 0)
     {
         // The bat connects.
-        damagePlayer(game, enemyDamage(game, banishedBatDamage));
         run.player.position = Vector2Add(run.player.position, Vector2Scale(run.qteThreatDir, 320.0F));
         playSFX(game, game.resources.sounds.slamBoom);
         triggerShake(game, 14, 0.4F);
-        endBanishedJuggled(game, boss, false);
+        endBanishedJuggled(game, boss, false); // first: nothing hurts during a cutscene
+        hitByBanished(game, banishedBatDamage);
         return;
     }
     if (boss.banishedTossPhase == 5 && boss.banishedTossTimer <= 0)
@@ -334,7 +380,8 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
 // each a dash from a random side (a lane shows first) or a Doom Gaze beam (the eye tracks, the
 // line freezes, it fires). Every third dash carries a dodge prompt. The last move is a dash
 // with the eye open and a shield+dash prompt: answered, the ship rams the eye. Then the
-// tentacles wake and the fight goes round again.
+// tentacles wake and the fight goes round again. Missed, it makes a few more moves and comes
+// with its eye open again.
 // --------------------------------------------------------------------------------
 
 static void wakeBanished(Boss& boss)
@@ -345,6 +392,18 @@ static void wakeBanished(Boss& boss)
     boss.banishedEyeChargeBurstUsed = false;
     boss.banishedBigTimer = 14.0F;
     restBanishedTentacles(boss);
+}
+
+// The ship went into the open eye (the prompt's ram, or a shield dash by hand).
+void ramBanishedEye(Game& game, Boss& boss)
+{
+    damageBanishedEyeBurst(game, boss, banishedFinaleEyeDivisor);
+    spawnKillExplosion(game.run, Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F)), Palette::Crit, 40, 2.0F);
+    boss.banishedFinaleHit = true;
+    boss.banishedFinaleEyeDash = false;
+    boss.banishedFinaleLeft = 0;
+    boss.banishedFinaleMove = 0;
+    boss.banishedEyeTimer = 0.8F;
 }
 
 // The prompts of the finale's QTE dashes.
@@ -362,12 +421,11 @@ static void updateBanishedFinaleQte(Game& game, Boss& boss)
             playSFX(game, game.resources.sounds.critical);
             if (ram)
             {
-                // Into the open eye.
-                damageBanishedEyeBurst(game, boss, banishedFinaleEyeDivisor);
-                spawnKillExplosion(game.run, Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F)), Palette::Crit, 40, 2.0F);
-                boss.banishedFinaleLeft = 0;
-                boss.banishedFinaleMove = 0;
-                boss.banishedEyeTimer = 0.8F;
+                // All the way across to it, into the open eye.
+                const Vector2 center = Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F));
+                boss.banishedFinaleMove = 5;
+                run.qteActionTimer = banishedEyeRamTime;
+                run.qteActionVelocity = Vector2Scale(Vector2Subtract(center, run.player.position), 1.0F / banishedEyeRamTime);
             }
         }
         else if (run.qteTimer <= 0)
@@ -378,26 +436,24 @@ static void updateBanishedFinaleQte(Game& game, Boss& boss)
     }
     if (run.qteActionTimer <= 0)
     {
+        if (boss.banishedFinaleMove == 5)
+        {
+            ramBanishedEye(game, boss);
+        }
         bossQteEnd(game.run); // prompt answered or missed: time runs again and the dash plays out
     }
 }
 
 // Doom Gaze burning along its frozen line (centre to boss.targetPosition); the shield stops it.
-static void burnBanishedGaze(Game& game, Boss& boss, Vector2 center, float deltaTime)
+static void burnBanishedGaze(Game& game, const Boss& boss, Vector2 center)
 {
     auto& run = game.run;
-    if (run.player.shieldActive ||
+    if (run.player.shieldActive || run.player.dashing ||
         !CheckCollisionCircleLine(run.player.position, run.player.radius + 7.0F, center, boss.targetPosition))
     {
         return;
     }
-    boss.beamDamageAccum += banishedGazeDps * deltaTime;
-    if (boss.beamDamageAccum >= 1.0F)
-    {
-        const auto tick = static_cast<int32_t>(boss.beamDamageAccum);
-        damagePlayer(game, tick);
-        boss.beamDamageAccum -= static_cast<float>(tick);
-    }
+    hitByBanished(game, banishedGazeDamage);
 }
 
 // Tentacle stage: every so often the eye opens, focuses on the ship (tracking, then the line
@@ -433,7 +489,7 @@ static void updateBanishedGaze(Game& game, Boss& boss, Vector2 center, float del
         }
         return;
     }
-    burnBanishedGaze(game, boss, center, deltaTime);
+    burnBanishedGaze(game, boss, center);
     if (boss.banishedGazeTimer <= 0)
     {
         boss.banishedGazePhase = 0;
@@ -450,6 +506,10 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
     boss.banishedEyeTimer -= deltaTime;
     boss.banishedReveal = std::min(1.0F, boss.banishedReveal + deltaTime / 0.8F); // the body assembling
 
+    if (boss.banishedFinaleMove == 5)
+    {
+        return; // the ship is on its way into the eye (updateBanishedFinaleQte)
+    }
     if (boss.banishedFinaleMove == 0)
     {
         if (boss.banishedEyeTimer > 0)
@@ -518,9 +578,9 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
             {
                 triggerBossShieldDashShake(game);
             }
-            else
+            else if (!run.player.dashing)
             {
-                damagePlayer(game, enemyDamage(game, banishedDashDamage));
+                hitByBanished(game, banishedDashDamage);
                 triggerShake(game, 12, 0.3F);
             }
         }
@@ -528,6 +588,10 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
         {
             boss.banishedFinaleMove = 0;
             boss.banishedEyeTimer = banishedFinaleGap;
+            if (boss.banishedFinaleEyeDash)
+            {
+                boss.banishedFinaleLeft = banishedFinaleRetryMoves; // the open eye went by: it will come again
+            }
         }
         return;
     }
@@ -549,7 +613,7 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
         return;
     }
     // Doom Gaze firing down its frozen line.
-    burnBanishedGaze(game, boss, center, deltaTime);
+    burnBanishedGaze(game, boss, center);
     if (boss.banishedEyeTimer <= 0)
     {
         boss.banishedFinaleMove = 0;
@@ -574,6 +638,11 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
         const Vector2 dir = dist > 1.0F ? Vector2Scale(away, 1.0F / dist) : Vector2{.x = 0, .y = -1};
         const float fleeSpeed = std::min(banishedFleeSpeed, game.run.player.speed * 0.85F);
         boss.position = Vector2Add(boss.position, Vector2Scale(dir, fleeSpeed * deltaTime * frameScale));
+        if (game.run.achievementToastTimer <= 0)
+        {
+            game.run.achievementToast = "It is fleeing. Shield and dash into it!";
+            game.run.achievementToastTimer = 3.0F;
+        }
         return;
     }
 
@@ -797,7 +866,7 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
                                        .homing = false,
                                        .active = true,
                                        .fromPlayer = false,
-                                       .damage = krakenLimbHurlDamage,
+                                       .damage = banishedHurlDamage,
                                        .health = 0,
                                        .isMeteor = false,
                                        .visualEnemyKind = boss.banishedHeldKind.at(idx),
@@ -850,13 +919,14 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
 
             boss.banishedTimer.at(idx) -= tentacleDeltaTime;
 
-            // The tip moves far in a frame, so test the stretch it just covered.
-            if (CheckCollisionCircleLine(game.run.player.position, banishedTentacleHitRadius + game.run.player.radius,
+            // The tip moves far in a frame, so test the stretch it just covered. A dash slips past all but the big grab.
+            if ((big || !game.run.player.dashing || game.run.player.shieldActive) &&
+                CheckCollisionCircleLine(game.run.player.position, banishedTentacleHitRadius + game.run.player.radius,
                                          prevTip, boss.banishedTip.at(idx)))
             {
                 if (game.run.player.shieldActive)
                 {
-                    // Blocked: it recoils. (Only the bat's QTE paralyses a tentacle now.)
+                    // Blocked: it recoils. Blocking the big grab paralyses that one tentacle (the bat, three).
                     boss.banishedPhase.at(idx) = 3;
                     boss.banishedTimer.at(idx) = banishedTentacleRetreat;
                     boss.banishedTentacleHitFlash.at(idx) = UpdateConstants::hitFlashDuration;
@@ -864,6 +934,10 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
                     if (big)
                     {
                         boss.banishedBigTimer = banishedBigRetryGap;
+                        boss.banishedStaggered.at(idx) = true;
+                        boss.banishedPhase.at(idx) = 0;
+                        spawnKillExplosion(game.run, boss.banishedTip.at(idx), Palette::Crit, 20, 1.2F);
+                        playSFX(game, game.resources.sounds.critical);
                     }
                 }
                 else if (big)
@@ -876,7 +950,7 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
                 }
                 else
                 {
-                    damagePlayer(game, enemyDamage(game, banishedTentacleDamage));
+                    hitByBanished(game, banishedTentacleDamage);
                     boss.banishedPhase.at(idx) = 3;
                     boss.banishedTimer.at(idx) = banishedTentacleRetreat;
                 }

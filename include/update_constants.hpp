@@ -777,9 +777,9 @@ constexpr float banishedPortalClearance = 170.0F; // a portal never opens nearer
 constexpr float banishedHurlRelease = 190.0F;     // a hurled enemy leaves the tentacle this far out
 
 // Big attack
-constexpr float banishedBigGapMin = 25.0F; // seconds of ordinary attacks between big grabs
-constexpr float banishedBigGapMax = 35.0F;
-constexpr float banishedBigRetryGap = 12.0F; // after a blocked big grab
+constexpr float banishedBigGapMin = 15.0F; // seconds of ordinary attacks between big grabs
+constexpr float banishedBigGapMax = 22.0F;
+constexpr float banishedBigRetryGap = 12.0F; // after a blocked big grab, or a missed bat
 constexpr float banishedBigPortalDist = 450.0F;
 constexpr float banishedBigAimMax = 4.0F;    // it aims this long at most
 constexpr float banishedBigTell = 0.45F;     // the flash before it lunges: the moment to block
@@ -800,23 +800,25 @@ constexpr float banishedBatThrough = 220.0F; // the ship comes out this far beyo
 constexpr float banishedBatWindup = 1.3F;
 constexpr float banishedBatPrompt = 0.7F;    // the shield+dash prompt shows for the end of the wind-up
 constexpr float banishedBatSwing = 0.25F;
-constexpr int32_t banishedBatDamage = 14;
+constexpr int32_t banishedBatDamage = 3; // like every hit in the game it is scaled by the wave: x5 or more here
 // Finale
 constexpr int32_t banishedFinaleMovesMin = 10;
 constexpr int32_t banishedFinaleMovesMax = 12;
 constexpr float banishedFinaleGap = 0.35F;
+constexpr int32_t banishedFinaleRetryMoves = 3; // the open eye was missed: moves until it comes again
+constexpr float banishedEyeRamTime = 0.3F;
 constexpr int32_t banishedFinaleDashChance = 60; // percent of moves; the rest are beams
 constexpr int32_t banishedFinaleQteEvery = 3;    // every third dash carries a dodge prompt
 constexpr float banishedDashStart = 900.0F;      // it comes from this far off, from any side
 constexpr float banishedDashTell = 0.8F;
 constexpr float banishedDashSpeed = 1700.0F;
 constexpr float banishedDashTravel = 1900.0F;
-constexpr int32_t banishedDashDamage = 8;
+constexpr int32_t banishedDashDamage = 2;
 constexpr float banishedGazeDist = 420.0F;       // it stands this far off to fire
 constexpr float banishedGazeCharge = 0.9F;       // the eye tracks the ship
 constexpr float banishedGazeLock = 0.35F;        // then the line freezes
 constexpr float banishedGazeFire = 0.5F;
-constexpr float banishedGazeDps = 24.0F;
+constexpr int32_t banishedGazeDamage = 1;
 constexpr float banishedGazeGapMin = 7.0F; // tentacle stage: seconds between the eye opening to fire
 constexpr float banishedGazeGapMax = 11.0F;
 constexpr int32_t banishedFinaleEyeDivisor = 2;  // the shield-dash into the open eye takes this share of its health
@@ -824,9 +826,11 @@ constexpr float banishedTentacleRetreat = 0.4F;
 constexpr float banishedTentacleCooldownMin = 2.0F;
 constexpr float banishedTentacleCooldownMax = 4.5F;
 constexpr float banishedTentacleHitRadius = 24.0F;
-constexpr int32_t banishedTentacleDamage = 4;
+constexpr int32_t banishedTentacleDamage = 1;
+constexpr int32_t banishedHurlDamage = 2;
+constexpr float banishedOpeningGrace = 2.5F; // before its first attack
 
-constexpr int32_t banishedThrashDamage = 7;
+constexpr int32_t banishedThrashDamage = 2;
 
 
 // Three dash-in or Nerve bursts win; a Doom Gaze shield-dash burst is worth half of one.

@@ -2243,7 +2243,7 @@ void drawBanishedEye(const Boss& boss, Vector2 lookAt)
         const float left = move == 1 ? banishedDashTravel : std::max(0.0F, boss.banishedEyeTimer) * banishedDashSpeed;
         const Vector2 to = Vector2Add(pos, Vector2Scale(dir, left));
         const float tell = move == 1 ? 1.0F - boss.banishedEyeTimer / banishedDashTell : 1.0F;
-        const Color lane = boss.banishedFinaleEyeDash ? Palette::Crit : banishedBone;
+        const Color lane = boss.banishedFinaleEyeDash ? Palette::Crit : Palette::Accent; // gold: the one to ram
         drawDangerLane(pos, to, banishedDiscRadius, tell, false, lane);
     }
     if (!banishedEyeOpen(boss))

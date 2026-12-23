@@ -123,6 +123,8 @@ No new enemy: every role is covered and this Biome teaches the basics.
 | `Ricochet Strafer` | keep | turret | brown/amber (already fits) | shots bounce off asteroids | watch rebound angles, use asteroids as cover with care | unchanged |
 | `Beltcrawler` | keep (recolour) | orbiter | shield-blue to amber | orbits the nearest asteroid | catch it on the open side of the orbit | unchanged |
 
+**Looks redrawn (2026-12-23):** `Rockhide` is a stone tortoise: six shell plates round a middle boss, head and feet out; its shell heats amber from inside during the roll tell (no crack lines). `Rock Debris` is three loose chips turning round each other. `Rubble Splitter` is three wedges held round an amber core, straining apart. All in warm stone (`BeltStone`, `BeltStoneDim`), lighter than the void. Global: `Brute` is a hard core behind a wide front shield and two back plates; `Charger` is three stacked blades; `Leech` is a ring that is all mouth, snapping.
+
 ### Global Enemy tint
 
 Light amber dust tint, about 15%.
@@ -132,6 +134,7 @@ Light amber dust tint, about 15%.
 Three layers, far to near:
 
 - **Far**: broken planets. The arena is cut into an equal 3x3 grid of zones. Each run, every zone has a 45% chance of a planet, rolled fresh, so some stretches are open space. A planet sits at screen centre when you are at its zone's centre, drifts against your movement so it slides just off screen as you reach the zone edge, and only fades in the last few percent. Each is a big, faint, low-poly faceted sphere, about 90% of screen height across and drawn at about 25% strength as a solid, matte body after the stars, so it hides them. Orientation, light direction and rock colour (ash, rust, bone, slate, dusk, ochre) are random per run. A fracture zone around a break point lifts the facets apart onto the core. About half the planets have a live core (orange, red, cyan or violet) glowing through the seams with a slow pulse; the rest have a dark core. The facets nearest the break fly off as shards, and a tilted debris ring runs along the dust-lane angle. Each run also starts at a random point in the inner 70% of the arena.
+- **Planets redrawn (2026-12-23), replacing the faceted sphere above:** a smooth ball in three flat shades with curved edges between them and three darker patches. One jagged bite out of the lit side shows a dark inside and the core (live cores glow and pulse slowly). Seven uneven rocks drift off the bite; the debris ring is uneven rocks too. Size, dimness, colours and movement unchanged.
 - **Mid**: none. The amber dust lanes were removed (2026-11-05); squalls no longer follow a fixed lane.
 - No near layer: the real asteroids already fill that role. Kept minimal after playtest feedback (too much on screen, evenly spaced parallel lines).
 
@@ -232,6 +235,8 @@ No new enemy: fodder, turret, spawner, charger and slow are all covered. All org
 | `Hive Node` | keep | spawner | green pod cluster | spawns 2 Spore Swarmlings every 3 s | kill early | unchanged |
 | `Boarder` | keep | charger | rust haze | charges; the step up from Rockhide's roll | sidestep | unchanged |
 | `Carrion Drone` | keep (recolour) | slow | amber to rust haze with green spots | on contact slows the player 2 s and dies | shoot before contact; dash through | unchanged |
+
+**Looks redrawn (2026-12-23):** dead-hull rust with green life in it, like the Wreckworm. `Spore Swarmling`: a seed in a turning ring of buds. `Husk Sentinel`: a wrecked plate ring round a gun, bloom filling the two missing plates. `Hive Node`: a honeycomb whose cells swell in turn. `Boarder`: a rust ram split down the middle, green in the seam. `Carrion Drone`: two beating wing blades round a green eye. They still grow into each other (`isBloomShape`).
 
 The Carrion Drone's slow overlaps the Blight Gate's on purpose: attrition is Rustbloom's flavour.
 
@@ -351,6 +356,8 @@ No new enemy. The Vent Crawler rework ends its overlap with Forgeborn and ties i
 | `Forgeborn` | keep (look) | heavy chaser | molten golem, basalt with gold seams | chases | kite, dash damage | unchanged |
 | `Solar Turret` | keep (recolour) | turret | basalt with gold lens | fires every 3.5 s | cover, close in | unchanged |
 | `Vent Crawler` | rework | cave flusher | basalt with glowing vents (was danger red) | creeps along cave edges; after a 0.6 s gold glow tell vents a flame jet into the cave | leave the jet line or kill it before it vents | jet 160 units, 2 damage, every ~4 s; other numbers unchanged |
+
+**Looks redrawn (2026-12-23):** `Forgeborn` is thick crust plates turning round molten rock; `Meteor Chunk` is a pitted rock with its fire streaming behind.
 
 ### Global Enemy tint
 
@@ -620,6 +627,18 @@ As built (2026-11-13): a lumpy bruise-violet mass under ash-bone seals. The oute
 - **Bat:** the last throw is not caught and the ship does not stop: it is still carried forward by the throw, slowing, all through what follows. Three tentacles twist into one fat one (300 long) from a portal 700 ahead, curl back for 1.3 s and swing as the ship drifts to within 110 of it. For the last 0.7 s of the curl a shield+dash prompt shows. Answered: the ship shield-dashes clean through the bat and out 220 beyond its portal in 0.35 s, the braid bursting apart into its three strands, and those three tentacles are paralysed. Missed: the bat connects for 14 damage and knocks the ship 320 away; nothing is paralysed.
 - **Finale** (all twelve paralysed; replaces Eye Chase): the body itself comes for the ship in 10 to 12 moves, about 25 s. Each move is a **dash** (60%): it appears 900 off on a random side, a lane shows for 0.8 s, and it crosses at 1700 units a second for 8 contact damage (shield blocks); or a **Doom Gaze** (40%): it stands 420 off with the eye open, tracks the ship for 0.9 s, the line freezes for 0.35 s, and it fires down that line for 0.5 s (24 damage a second, shield blocks). Every third dash carries a dodge prompt in slowed time. The last move is always a dash with the eye open, a gold lane and a shield+dash prompt: answered, the ship rams the eye for half its health. Then the tentacles wake and the fight goes round again, the first big grab 14 s later. Weapon fire still does nothing to it.
 - Sandbox: "Banished: Big Grab" and "Banished: Finale" in the TAB menu.
+
+**Fixes and tuning, 2026-12-23 (this block wins where it disagrees with the ones above):**
+
+- Its body is a disc (`banishedDiscRadius`) and only exists while it is out of the background. Its old 640-wide box killed the ship outright after about 3 s inside it (the "standing inside a boss" rule), swallowed bullets round the eye, and took dash hits in empty space. Being near it no longer hurts; its attacks do.
+- Hits follow the game's rule: none lands during the 1 s of immunity after a hit, and a dash slips past everything but the big grab. The Doom Gaze is one hit, not 24 damage a second.
+- Base damage (scaled by wave, about x5 or more here): pierce 1, gaze 1, hurl 2, grab 2, dash 2, bat 3. It was 4, 24 a second, 3, 7, 8 and 14: one or two hits killed any ship.
+- A missed bat really hurts now (the hit used to be thrown away because the cutscene still counted as running) and the next big grab comes 12 s later.
+- Blocking the big grab paralyses that one tentacle. Being caught and answering the bat still paralyses three.
+- Big grabs come every 15 to 22 s (was 25 to 35). A clean fight takes about four and a half minutes.
+- Finale: the prompted ram flies the ship all the way into the eye; a shield dash into the open eye by hand counts too. Missed, it makes three more moves and comes with its eye open again, instead of waking all twelve tentacles. Dash lanes are red; the one to ram is gold.
+- It waits 2.5 s before its first attack. Fleeing, it shows "It is fleeing. Shield and dash into it!".
+- Crossing the realm's edge carries everything in play across with the ship, so a wrap no longer shakes off attacks.
 
 2. **Eye open:** once all 12 are staggered, the eye chases the player for 5 s (Eye Chase); dashing into it or hitting it with Nerve lands an eye burst. Then Doom Gaze fires for 1 s; shield-dashing through it lands a smaller burst. Tentacles then reset. One burst per opening.
 3. **Escalation by cycle:** three eye bursts win (a dash-in or Nerve burst takes 1/3 of its health, a Doom Gaze shield-dash 1/6). Cycle 1 as described; cycle 2 adds more far-portal strikes and Chain Lashes; cycle 3 Doom Gaze sweeps after the player for its 1 s and Bind is more frequent. The background seal rings crack further after each burst.

@@ -1848,7 +1848,7 @@ void updateBullets(Game& game, float deltaTime)
                                      .y = boss.position.y,
                                      .width = boss.size.x,
                                      .height = boss.size.y};
-            if (bullet.active && bulletTouchesRect(bullet, bossRect))
+            if (bullet.active && (boss.isBanished ? banishedBodyTouches(boss, bullet.position, bullet.radius) : bulletTouchesRect(bullet, bossRect)))
             {
                 bullet.active = false;
                 if (bullet.source == DamageSource::Nerve && boss.isBanished &&
