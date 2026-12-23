@@ -161,69 +161,26 @@ void drawSolarForgeCaveBackground(const Game& game)
 // Three parallax layers: an element at layer coordinate L with parallax p is drawn at
 // L + player * (1 - p), so it trails the camera by p.
 // Shattered Belt broken planets. The arena is cut into an equal grid of zones, one planet each.
-// A planet is a jittered low-poly sphere lit per facet; a fracture zone around a break point
-// pushes facets outward and apart (glowing seams on ember planets), the facets nearest the
-// break fly off as shards, and a tilted debris ring along the dust-lane angle wraps it.
+// A planet is a smooth ball in three flat shades with a few darker patches, and one jagged bite out
+// of its side that shows the core. Rocks from the bite drift off it, and a tilted debris ring along
+// the dust-lane angle wraps it.
 // Everything is drawn opaque and blended toward the void colour, so it reads as distant and
 // faint while still hiding the stars behind it.
 namespace
 {
-struct BeltPlanetFace
-{
-    std::array<Vector3, 4> v;
-    Vector3 normal;
-    float fracture; // 0 intact .. 1 at the break
-    bool shard;
-};
-
 struct BeltPlanet
 {
-    std::vector<BeltPlanetFace> faces;
-    Vector3 breakDir{};
-    Vector3 light{};
+    float seed{};
+    float light{}; // screen angle the light comes from
+    float bite{};  // screen angle of the bite
     Color rock{};
-    bool live{};     // molten core: glows through the seams and slowly pulses
+    bool live{};     // molten core: glows inside the bite and slowly pulses
     Color coreHot{}; // live cores only
-    float pulsePhase{};
 };
 
 auto buildBeltPlanet(float seed) -> BeltPlanet
 {
-    constexpr int32_t latBands = 9;
-    constexpr int32_t lonSegments = 16;
     const auto h = [seed](float k) { return hashNoise(seed * 31.7F + k); };
-
-    // Random orientation so each planet's facet grid sits differently.
-    const Matrix spin = MatrixMultiply(
-        MatrixMultiply(MatrixRotateX((h(1) - 0.5F) * 70.0F * DEG2RAD), MatrixRotateY(h(2) * 360.0F * DEG2RAD)),
-        MatrixRotateZ((h(3) - 0.5F) * 50.0F * DEG2RAD));
-
-    std::array<std::array<Vector3, lonSegments>, latBands + 1> grid{};
-    for (int32_t i = 0; i <= latBands; i++)
-    {
-        const bool pole = i == 0 || i == latBands;
-        for (int32_t j = 0; j < lonSegments; j++)
-        {
-            const auto k = static_cast<float>(i * lonSegments + j);
-            const float lat = (-90.0F + 180.0F * (static_cast<float>(i) + (pole ? 0.0F : (h(10 + k) - 0.5F) * 0.5F)) /
-                                            latBands) *
-                              DEG2RAD;
-            const float lon = 360.0F *
-                              (static_cast<float>(j) + 0.5F * static_cast<float>(i % 2) +
-                               (h(500 + k) - 0.5F) * 0.45F) /
-                              lonSegments * DEG2RAD;
-            const float r = 1.0F + (h(900 + k) - 0.5F) * 0.07F;
-            const Vector3 p{.x = std::cos(lat) * std::cos(lon) * r, .y = std::sin(lat) * r,
-                            .z = std::cos(lat) * std::sin(lon) * r};
-            grid.at(i).at(j) = Vector3Transform(p, spin);
-        }
-    }
-
-    // Break point on the visible hemisphere (+z faces the viewer).
-    const float breakAngle = h(4) * 2.0F * std::numbers::pi_v<float>;
-    const float breakZ = 0.35F + h(5) * 0.4F;
-    const float breakXY = std::sqrt(1.0F - breakZ * breakZ);
-    const Vector3 breakDir{.x = std::cos(breakAngle) * breakXY, .y = std::sin(breakAngle) * breakXY, .z = breakZ};
 
     // Rock and live-core colours: varied, but all muted enough to sit in the Belt's palette.
     constexpr std::array<Color, 6> rocks{Color{.r = 150, .g = 165, .b = 185, .a = 255}, Color{.r = 150, .g = 110, .b = 80, .a = 255},
@@ -231,69 +188,13 @@ auto buildBeltPlanet(float seed) -> BeltPlanet
                                          Color{.r = 120, .g = 100, .b = 130, .a = 255}, Color{.r = 170, .g = 140, .b = 90, .a = 255}};
     constexpr std::array<Color, 4> cores{Color{.r = 255, .g = 150, .b = 60, .a = 255}, Color{.r = 235, .g = 70, .b = 45, .a = 255},
                                          Color{.r = 90, .g = 200, .b = 230, .a = 255}, Color{.r = 190, .g = 110, .b = 255, .a = 255}};
-    const float lightAngle = h(7) * 2.0F * std::numbers::pi_v<float>;
-    BeltPlanet planet{.breakDir = breakDir,
-                      .light = Vector3Normalize(Vector3{.x = std::cos(lightAngle), .y = std::sin(lightAngle), .z = 0.7F}),
+    const float light = h(7) * 2.0F * std::numbers::pi_v<float>;
+    return BeltPlanet{.seed = seed,
+                      .light = light,
+                      .bite = light + (h(4) - 0.5F) * 2.4F, // on the lit side, where the notch reads
                       .rock = rocks.at(static_cast<size_t>(h(8) * rocks.size()) % rocks.size()),
                       .live = h(6) > 0.5F,
-                      .coreHot = cores.at(static_cast<size_t>(h(9) * cores.size()) % cores.size()),
-                      .pulsePhase = h(11) * 10.0F};
-    for (int32_t i = 0; i < latBands; i++)
-    {
-        for (int32_t j = 0; j < lonSegments; j++)
-        {
-            const int32_t jn = (j + 1) % lonSegments;
-            BeltPlanetFace face{.v = {grid.at(i).at(j), grid.at(i).at(jn), grid.at(i + 1).at(jn), grid.at(i + 1).at(j)}};
-            Vector3 c{};
-            for (const auto& v : face.v)
-            {
-                c = Vector3Add(c, v);
-            }
-            c = Vector3Scale(c, 0.25F);
-            face.normal = Vector3Normalize(c);
-            const float facing = Vector3DotProduct(face.normal, breakDir);
-            const auto k = static_cast<float>(i * lonSegments + j);
-            face.fracture = std::clamp((facing - 0.45F) / (0.95F - 0.45F), 0.0F, 1.0F);
-            face.shard = facing > 0.8F + h(1300 + k) * 0.14F;
-
-            if (face.shard)
-            {
-                // Flung clear of the body, outward and along the break, shrunk a little.
-                const float fling = 0.12F + h(1700 + k) * 0.55F;
-                const Vector3 pos = Vector3Add(Vector3Scale(face.normal, 1.08F + fling * 0.3F),
-                                               Vector3Scale(breakDir, fling));
-                // Lay the facet's true shape flat toward the viewer, at a random spin, so a shard
-                // never collapses into an edge-on sliver.
-                const Vector3 u = Vector3Normalize(Vector3CrossProduct(face.normal, Vector3{.x = 0, .y = 0, .z = 1}));
-                const Vector3 w = Vector3CrossProduct(face.normal, u);
-                const float scale = 0.55F + h(2100 + k) * 0.35F;
-                const float turn = h(2300 + k) * 2.0F * std::numbers::pi_v<float>;
-                for (auto& v : face.v)
-                {
-                    const Vector3 d = Vector3Subtract(v, c);
-                    const float a = Vector3DotProduct(d, u) * scale;
-                    const float b = Vector3DotProduct(d, w) * scale;
-                    v = Vector3Add(pos, Vector3{.x = a * std::cos(turn) - b * std::sin(turn),
-                                                .y = a * std::sin(turn) + b * std::cos(turn), .z = 0});
-                }
-            }
-            else if (face.fracture > 0)
-            {
-                // Lifted and shrunk toward its own centre, opening seams onto the core.
-                const float f = face.fracture * face.fracture;
-                const Vector3 lifted = Vector3Add(Vector3Scale(c, 1.0F + 0.12F * f), Vector3Scale(breakDir, 0.08F * f));
-                for (auto& v : face.v)
-                {
-                    v = Vector3Add(lifted, Vector3Scale(Vector3Subtract(v, c), 1.0F - 0.22F * f));
-                }
-            }
-            planet.faces.push_back(face);
-        }
-    }
-
-    std::ranges::sort(planet.faces, {},
-                      [](const BeltPlanetFace& f) { return f.v[0].z + f.v[1].z + f.v[2].z + f.v[3].z; });
-    return planet;
+                      .coreHot = cores.at(static_cast<size_t>(h(9) * cores.size()) % cores.size())};
 }
 
 void fillConvexQuad(const std::array<Vector2, 4>& p, Color color)
@@ -311,18 +212,48 @@ void fillConvexQuad(const std::array<Vector2, 4>& p, Color color)
         DrawTriangle(p[0], p[3], p[2], color);
     }
 }
+
+// A closed flat shape round `center`: reach(angle) is how far its edge is from there.
+void fillBlob(Vector2 center, int32_t corners, const std::function<float(float)>& reach, Color color)
+{
+    const auto at = [&](int32_t i)
+    {
+        const float a = static_cast<float>(i % corners) * 2.0F * std::numbers::pi_v<float> / static_cast<float>(corners);
+        return Vector2{.x = center.x + std::cos(a) * reach(a), .y = center.y + std::sin(a) * reach(a)};
+    };
+    for (int32_t i = 0; i < corners; i++)
+    {
+        DrawTriangle(center, at(i + 1), at(i), color);
+    }
+}
+
+// An uneven lump of rock, no two alike: a dark side and a lighter top.
+void driftingRock(Vector2 at, float size, float turn, float seed, Color side, Color top)
+{
+    const auto lump = [&](float scale)
+    {
+        return [=](float a) { return size * scale * (0.6F + 0.55F * hashNoise(seed + std::round(a * 3.0F))); };
+    };
+    // the corners sit at fixed angles; turning the seed's angle would reshape it, so turn the whole thing
+    rlPushMatrix();
+    rlTranslatef(at.x, at.y, 0);
+    rlRotatef(turn, 0, 0, 1);
+    fillBlob(Vector2{}, 7, lump(1.0F), side);
+    fillBlob(Vector2{.x = -size * 0.1F, .y = -size * 0.12F}, 7, lump(0.68F), top);
+    rlPopMatrix();
+}
+
 // A Belt planet with its debris ring, at any centre and size; tone maps a colour and strength to
 // the final colour. Punctum's falling wreckage uses it too.
 void drawBeltPlanetBody(const BeltPlanet& planet, Vector2 center, float radius,
                         const std::function<Color(Color, float)>& tone)
 {
-    const auto proj = [&](Vector3 v) { return Vector2{.x = center.x + v.x * radius, .y = center.y - v.y * radius}; };
-    const Vector3 light = planet.light;
-    const Color rock = planet.rock;
+    constexpr float tau = 2.0F * std::numbers::pi_v<float>;
+    const auto h = [&planet](float k) { return hashNoise(planet.seed * 31.7F + k); };
     const auto t = static_cast<float>(GetTime());
-    const float pulse = 0.75F + 0.25F * std::sin(t * 1.3F + planet.pulsePhase);
-    const Color emberHot = planet.coreHot;
-    const Color emberDeep = ColorBrightness(planet.coreHot, -0.55F);
+    const Color lit = tone(ColorBrightness(planet.rock, -0.12F), 1.0F);
+    const Color mid = tone(ColorBrightness(planet.rock, -0.34F), 1.0F);
+    const Color dark = tone(ColorBrightness(planet.rock, -0.58F), 1.0F);
 
     // Debris ring: a tilted ellipse along the dust-lane angle, slowly orbiting. The far half
     // goes behind the body and the near half in front.
@@ -331,58 +262,99 @@ void drawBeltPlanetBody(const BeltPlanet& planet, Vector2 center, float radius,
     const Vector2 ringMinor{.x = -ringMajor.y, .y = ringMajor.x};
     const auto drawRing = [&](bool front)
     {
-        constexpr int32_t debrisCount = 150;
+        constexpr int32_t debrisCount = 90;
         for (int32_t i = 0; i < debrisCount; i++)
         {
             const auto k = static_cast<float>(i);
             const float dist = radius * (1.35F + 0.4F * hashNoise(k * 1.3F + 3.0F));
-            const float theta = hashNoise(k * 2.7F + 9.0F) * 2.0F * std::numbers::pi_v<float> +
-                                t * 0.012F * (radius * 1.5F / dist);
+            const float theta = hashNoise(k * 2.7F + 9.0F) * tau + t * 0.012F * (radius * 1.5F / dist);
             if ((std::sin(theta) > 0) != front)
             {
                 continue;
             }
             const Vector2 pos = Vector2Add(center, Vector2Add(Vector2Scale(ringMajor, std::cos(theta) * dist),
                                                               Vector2Scale(ringMinor, std::sin(theta) * dist * 0.2F)));
-            const float size = radius * (0.006F + 0.03F * hashNoise(k * 4.1F + 1.0F) * hashNoise(k * 0.7F));
-            DrawPoly(pos, 3 + i % 3, size, hashNoise(k * 5.3F) * 360.0F + t * 4.0F,
-                     tone(rock, 0.55F + 0.45F * hashNoise(k * 6.1F)));
+            const float size = radius * (0.008F + 0.045F * std::pow(hashNoise(k * 4.1F + 1.0F), 3.0F));
+            driftingRock(pos, size, hashNoise(k * 5.3F) * 360.0F + t * 4.0F, k * 7.1F, dark, mid);
         }
+    };
+
+    // The bite: how far the surface reaches at `d` radians from the bite's middle.
+    constexpr float biteHalf = 0.62F;
+    constexpr int32_t biteTeeth = 7;
+    const auto surface = [&](float d) -> float
+    {
+        if (std::abs(d) >= biteHalf)
+        {
+            return 1.0F;
+        }
+        const float at = (d / biteHalf + 1.0F) / 2.0F * biteTeeth;
+        const float i = std::floor(at);
+        const auto tooth = [&](float k)
+        {
+            if (k <= 0 || k >= biteTeeth)
+            {
+                return 1.0F;
+            }
+            const float deep = 1.0F - std::abs(k / biteTeeth * 2.0F - 1.0F); // deepest in the middle
+            return std::clamp(1.0F - 0.75F * std::sqrt(deep) + (h(40.0F + k) - 0.5F) * 0.26F, 0.24F, 0.95F);
+        };
+        return Lerp(tooth(i), tooth(i + 1.0F), at - i);
     };
 
     drawRing(false);
 
-    // Core, seen through the seams: molten on ember planets, dark rock otherwise.
-    DrawCircleV(center, radius * 0.97F, tone(planet.live ? emberDeep : Palette::StructDark, 1.0F));
-    if (planet.live)
+    // The inside, seen only through the bite: a deep layer, then the core.
+    const float pulse = 0.5F + 0.5F * std::sin(t * 1.3F + h(11) * 10.0F);
+    const Color deep = planet.live ? ColorBrightness(planet.coreHot, -0.72F) : ColorBrightness(planet.rock, -0.78F);
+    const Color core = planet.live ? ColorBrightness(planet.coreHot, -0.3F + 0.2F * pulse) : ColorBrightness(planet.rock, -0.68F);
+    DrawCircleSector(center, radius * 0.86F, (planet.bite - biteHalf) * RAD2DEG, (planet.bite + biteHalf) * RAD2DEG, 40, tone(deep, 1.0F));
+    DrawCircleV(center, radius * 0.6F, tone(ColorLerp(deep, core, 0.45F), 1.0F));
+    DrawCircleV(center, radius * 0.42F, tone(core, 1.0F));
+
+    // The body, in thin slices from the centre. Each shade's edge is half an ellipse across the
+    // ball, as on a real one: `k` is how far it bulges toward the light (negative: past the middle).
+    constexpr int32_t slices = 240;
+    const auto edgeAt = [](float a, float k) { return 1.0F / std::hypot(std::cos(a) / k, std::sin(a)); };
+    const auto put = [&](float a, float dist)
+    { return Vector2{.x = center.x + std::cos(a) * dist * radius, .y = center.y + std::sin(a) * dist * radius}; };
+    for (int32_t i = 0; i < slices; i++)
     {
-        const Vector2 glow = proj(Vector3Scale(planet.breakDir, 0.55F));
-        const Color hot = tone(emberHot, 0.55F * pulse);
-        DrawCircleGradient(glow, radius * 0.55F, hot,
-                           Fade(hot, 0.0F));
+        const float a0 = static_cast<float>(i) * tau / slices;
+        const float a1 = static_cast<float>(i + 1) * tau / slices;
+        const float r0 = surface(std::remainder(planet.light + a0 - planet.bite, tau));
+        const float r1 = surface(std::remainder(planet.light + a1 - planet.bite, tau));
+        const bool sunny = std::cos((a0 + a1) / 2) > 0;
+        const float k = sunny ? 0.38F : -0.42F;
+        const float e0 = std::min(r0, edgeAt(a0, k));
+        const float e1 = std::min(r1, edgeAt(a1, k));
+        const float s0 = planet.light + a0;
+        const float s1 = planet.light + a1;
+        const Color outer = sunny ? lit : dark;
+        DrawTriangle(center, put(s1, r1), put(s0, r0), outer);
+        DrawTriangle(center, put(s1, e1), put(s0, e0), mid);
     }
 
-    for (const auto& face : planet.faces)
+    // Big soft patches, kept off the bite. One see-through darkening each, so they follow the shades.
+    for (int32_t i = 0; i < 3; i++)
     {
-        if (!face.shard && face.normal.z < -0.05F)
-        {
-            continue;
-        }
-        const std::array<Vector2, 4> pts{proj(face.v[0]), proj(face.v[1]), proj(face.v[2]), proj(face.v[3])};
-        const float lit = 0.15F + 0.85F * std::max(0.0F, Vector3DotProduct(face.normal, light));
-        // Darken toward the silhouette so the sphere reads round.
-        const float limb = 0.55F + 0.45F * std::clamp(face.normal.z, 0.0F, 1.0F);
-        const Color fill = tone(ColorBrightness(rock, -0.75F + 0.75F * lit * limb), 1.0F);
-        fillConvexQuad(pts, fill);
-        // Facets differ by shade only. Broken ones stand apart, so the molten core shows between
-        // them; the rest get a hairline in their own shade to close the joints.
-        if (!planet.live || face.fracture <= 0)
-        {
-            for (size_t i = 0; i < pts.size(); i++)
-            {
-                DrawLineEx(pts.at(i), pts.at((i + 1) % pts.size()), 1.0F, fill);
-            }
-        }
+        const auto n = static_cast<float>(i);
+        const float a = planet.bite + 1.75F + n * 1.35F + (h(20.0F + n) - 0.5F) * 0.5F;
+        const float size = radius * (0.17F + 0.11F * h(24.0F + n));
+        const float phase = h(28.0F + n) * tau;
+        fillBlob(put(a, 0.55F + 0.1F * h(32.0F + n)), 40, [&](float b)
+                 { return size * (1.0F + 0.16F * std::sin(b * 2.0F + phase) + 0.1F * std::sin(b * 3.0F - phase)); },
+                 Fade(tone(ColorBrightness(planet.rock, -0.8F), 1.0F), 0.32F));
+    }
+
+    // What came out of the bite, still drifting off it.
+    for (int32_t i = 0; i < 7; i++)
+    {
+        const auto n = static_cast<float>(i);
+        const float away = 0.72F + 0.09F * n + 0.02F * std::sin(t * 0.4F + n);
+        const float a = planet.bite + (h(60.0F + n) - 0.5F) * (0.5F + 0.1F * n);
+        const float size = radius * (0.1F - 0.009F * n) * (0.6F + 0.6F * h(70.0F + n));
+        driftingRock(put(a, away), size, h(80.0F + n) * 360.0F + t * (3.0F - n), n * 11.3F + planet.seed, dark, i % 2 == 0 ? lit : mid);
     }
 
     drawRing(true);

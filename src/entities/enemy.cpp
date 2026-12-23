@@ -289,7 +289,7 @@ auto organicVertexRadius(float baseRadius, int32_t vertexIndex, float seed) -> f
 auto enemyCollisionRadius(const Enemy& enemy) -> float
 {
     const auto& kind = enemyKinds.at(static_cast<size_t>(enemy.kind));
-    if (kind.shape != EnemyShape::Organic)
+    if (!isBloomShape(kind.shape))
     {
         return kind.radius;
     }
@@ -316,7 +316,7 @@ void updateOrganicMerges(Game& game, float deltaTime)
     {
         const auto& e = game.run.enemies.at(i);
         if (e.active && !e.phased &&
-            enemyKinds.at(static_cast<size_t>(e.kind)).shape == EnemyShape::Organic &&
+            isBloomShape(enemyKinds.at(static_cast<size_t>(e.kind)).shape) &&
             e.mergeCount < organicMergeMaxCount)
         {
             candidates.push_back(i);
@@ -429,7 +429,7 @@ void damageEnemy(Game& game, size_t index, int32_t amount)
     game.run.enemies.at(index).hitFlashTimer = UpdateConstants::hitFlashDuration;
     applyActiveElementalDebuffs(game, game.run.enemies.at(index));
 
-    if (kind.shape == EnemyShape::Organic)
+    if (isBloomShape(kind.shape))
     {
         spawnOrganicHitSplash(game.run, game.run.enemies.at(index).position, kind.color);
     }

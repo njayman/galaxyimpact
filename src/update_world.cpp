@@ -552,6 +552,19 @@ void updateFluidHazardContact(GameplayState& run)
     run.player.burnRefreshTimer = solarForgeFluidBurnRefreshDuration;
 }
 
+auto zoneCloudReach(const GasHazard& cloud) -> float
+{
+    if (!cloud.anchored || cloud.spores)
+    {
+        return cloud.radius;
+    }
+    if (cloud.life > UpdateConstants::zoneCloudLife - UpdateConstants::zoneCloudTell)
+    {
+        return 0;
+    }
+    return cloud.radius * std::clamp(cloud.life / UpdateConstants::zoneCloudClose, 0.0F, 1.0F);
+}
+
 void updateGasHazards(Game& game, float deltaTime)
 {
     const bool shieldDashing = game.run.player.shieldDashing;
@@ -576,8 +589,8 @@ void updateGasHazards(Game& game, float deltaTime)
             cloud.position = Vector2Add(cloud.position, Vector2Scale(toTarget, 1 - std::exp(-wreckwormBreathEase * deltaTime)));
         }
 
-        const float contactDist = cloud.radius + game.run.player.radius;
-        if (Vector2Distance(cloud.position, game.run.player.position) > contactDist)
+        const float reach = zoneCloudReach(cloud);
+        if (reach <= 0 || Vector2Distance(cloud.position, game.run.player.position) > reach + game.run.player.radius)
         {
             continue;
         }

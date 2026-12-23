@@ -1,4 +1,5 @@
 #include "boss_internal.hpp"
+#include <numbers>
 
 auto isGenericMovesetAttack(BossAttack attack) -> bool
 {

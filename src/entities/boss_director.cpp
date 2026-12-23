@@ -168,7 +168,7 @@ void fireNova(Game& game, Vector2 center, int32_t count)
     }
 }
 
-// A line of anchored gas clouds across the player's path.
+// A barrier across the player's path, bowed round them so circling on runs into it.
 void layZoneWall(Game& game, Vector2 bossCenter)
 {
     if (game.tutorial.active)
@@ -176,12 +176,10 @@ void layZoneWall(Game& game, Vector2 bossCenter)
         return; // the tutorial does not teach Zone walls
     }
     const Vector2 heading = playerHeading(game, bossCenter);
-    const Vector2 across{.x = -heading.y, .y = heading.x};
-    const Vector2 mid = Vector2Add(game.run.player.position, Vector2Scale(heading, zoneAhead));
     for (int32_t i = 0; i < zoneClouds; i++)
     {
-        const float off = (static_cast<float>(i) - static_cast<float>(zoneClouds - 1) / 2) * zoneSpacing;
-        game.run.gasHazards.push_back(GasHazard{.position = Vector2Add(mid, Vector2Scale(across, off)),
+        const float turn = (static_cast<float>(i) - static_cast<float>(zoneClouds - 1) / 2) * zoneSpacing / zoneAhead;
+        game.run.gasHazards.push_back(GasHazard{.position = Vector2Add(game.run.player.position, Vector2Scale(Vector2Rotate(heading, turn), zoneAhead)),
                                                 .radius = static_cast<float>(GetRandomValue(45, 55)),
                                                 .seed = static_cast<float>(GetRandomValue(0, 10000)),
                                                 .life = UpdateConstants::zoneCloudLife,

@@ -159,14 +159,16 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
         facets(face, hull, color);
         break;
     }
-    case EnemyShape::Slab: // Brute: armour plate over armour plate
+    case EnemyShape::Slab: // Brute: a hard core behind a thick shield, two plates at its back
     {
-        constexpr std::array<Vector2, 6> hull{Vector2{1.0F, 0.35F},  Vector2{0.45F, 0.95F},  Vector2{-0.9F, 0.8F},
-                                              Vector2{-0.9F, -0.8F}, Vector2{0.45F, -0.95F}, Vector2{1.0F, -0.35F}};
-        facets(face, hull, color);
-        regular(face, 6, 0.5F, shade(color, 0.6F));
-        DrawLineEx(face.at(Vector2{.x = 0.8F, .y = -0.28F}), face.at(Vector2{.x = 0.8F, .y = 0.28F}), 2.0F,
-                   Fade(Palette::Accent, alpha));
+        regular(face, 6, 0.6F, shade(color, -0.5F));
+        DrawRing(center, radius * 0.7F, radius * 1.08F, facingDeg - 58.0F, facingDeg + 58.0F, 14, shade(color, 0.5F));
+        for (const float side : {-1.0F, 1.0F})
+        {
+            const float mid = facingDeg + side * 118.0F;
+            DrawRing(center, radius * 0.7F, radius * 0.98F, mid - 46.0F, mid + 46.0F, 12, color);
+        }
+        dot(face, Vector2{.x = 0.12F, .y = 0}, 0.2F, Palette::Accent, alpha);
         break;
     }
     case EnemyShape::Chevron: // Zigzagger: a swept wing
@@ -176,13 +178,21 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
         facets(face, hull, color);
         break;
     }
-    case EnemyShape::Lance: // Charger: a long head, fins, an engine
+    case EnemyShape::Lance: // Charger: three blades in a row, bunching up and springing apart
     {
-        constexpr std::array<Vector2, 8> hull{Vector2{1.45F, 0},     Vector2{0.2F, 0.45F},  Vector2{-0.65F, 0.95F},
-                                              Vector2{-0.9F, 0.4F},  Vector2{-0.6F, 0},     Vector2{-0.9F, -0.4F},
-                                              Vector2{-0.65F, -0.95F}, Vector2{0.2F, -0.45F}};
-        facets(face, hull, color);
-        dot(face, Vector2{.x = -0.7F, .y = 0}, 0.16F, Palette::Charge, alpha * (0.5F + 0.5F * pulse));
+        const float spread = 0.5F + 0.12F * pulse;
+        for (int32_t i = 2; i >= 0; i--)
+        {
+            const auto fi = static_cast<float>(i);
+            const float nose = 1.4F - spread * fi;
+            const float width = 0.5F + 0.2F * fi;
+            const Color blade = shade(color, 0.7F - 0.65F * fi);
+            for (const float side : {-1.0F, 1.0F})
+            {
+                triangle(face.at(Vector2{.x = nose, .y = 0}), face.at(Vector2{.x = nose - 1.15F, .y = side * width}),
+                         face.at(Vector2{.x = nose - 0.75F, .y = 0}), blade);
+            }
+        }
         break;
     }
     case EnemyShape::Orbiter: // a ring with its own moon
@@ -234,13 +244,17 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
         DrawCircleV(center, radius * 0.3F, Fade(ColorLerp(Palette::Crit, WHITE, fuse), alpha));
         break;
     }
-    case EnemyShape::Pincer: // Leech, mandibles first
+    case EnemyShape::Pincer: // Leech: a ring that is all mouth, snapping
     {
-        constexpr std::array<Vector2, 10> hull{Vector2{1.2F, 0.55F},   Vector2{0.45F, 0.2F},   Vector2{0.45F, -0.2F},
-                                               Vector2{1.2F, -0.55F},  Vector2{0.5F, -0.95F},  Vector2{-0.5F, -0.85F},
-                                               Vector2{-1.0F, -0.3F},  Vector2{-1.0F, 0.3F},   Vector2{-0.5F, 0.85F},
-                                               Vector2{0.5F, 0.95F}};
-        facets(face, hull, color);
+        const float open = 24.0F + 24.0F * pulse;
+        DrawRing(center, radius * 0.56F, radius, facingDeg + open, facingDeg + 360.0F - open, 30, color);
+        for (const float side : {-1.0F, 1.0F})
+        {
+            const Frame jaw = frameAt(center, radius, (facingDeg + side * open) * DEG2RAD);
+            triangle(jaw.at(Vector2{.x = 0.56F, .y = 0}), jaw.at(Vector2{.x = 1.0F, .y = side * 0.1F}),
+                     jaw.at(Vector2{.x = 1.2F, .y = side * -0.55F}), shade(color, 0.7F));
+        }
+        DrawCircleV(center, radius * 0.3F, shade(color, -0.5F));
         break;
     }
     case EnemyShape::Hive: // Swarm Mother: a body carrying its brood
@@ -277,22 +291,76 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
         facetRing(center, radius * 0.4F, radius * 0.5F, 5, t * 90.0F, shade(color, 0.9F), 2);
         break;
     }
-    case EnemyShape::Rock:
-        rock(still, seed, color);
-        break;
-    case EnemyShape::CrackedRock: // Rubble Splitter: the break is already showing
+    case EnemyShape::Rockhide: // a stone tortoise: heavy shell plates round a boss of rock, head and feet out
     {
-        rock(still, seed, color);
-        // two splits running in from the sides, each a dark wedge
-        const Color split = shade(color, -0.55F);
-        flatTriangle(still.at(Vector2{.x = -0.78F, .y = -0.38F}), still.at(Vector2{.x = -0.78F, .y = 0.0F}), still.at(Vector2{.x = 0.05F, .y = 0.12F}), split);
-        flatTriangle(still.at(Vector2{.x = 0.78F, .y = 0.0F}), still.at(Vector2{.x = 0.74F, .y = 0.36F}), still.at(Vector2{.x = -0.05F, .y = -0.12F}), split);
+        const Color under = shade(color, -0.95F);
+        const Color skin = shade(color, -0.6F);
+        DrawCircleV(face.at(Vector2{.x = 1.02F, .y = 0}), radius * 0.26F, skin);
+        for (const float side : {-1.0F, 1.0F})
+        {
+            DrawCircleV(face.at(Vector2{.x = 0.62F, .y = side * 0.78F}), radius * 0.2F, skin);
+            DrawCircleV(face.at(Vector2{.x = -0.62F, .y = side * 0.78F}), radius * 0.2F, skin);
+        }
+        DrawCircleV(center, radius * 0.94F, under);
+        for (int32_t i = 0; i < 6; i++)
+        {
+            const float mid = facingDeg + static_cast<float>(i) * 60.0F;
+            DrawRing(center, radius * 0.5F, radius * 0.96F, mid - 26.0F, mid + 26.0F, 2, shade(color, i % 2 == 0 ? 0.1F : -0.25F));
+        }
+        regular(face, 6, 0.42F, shade(color, 0.5F), tau / 12.0F);
         break;
     }
-    case EnemyShape::MoltenRock: // Forgeborn, Meteor Chunk: rock round a live core
+    case EnemyShape::Shards: // Rock Debris: three broken pieces turning round each other
     {
-        rock(still, seed, color);
-        dot(still, Vector2{}, 0.28F, Palette::ElementBurn, alpha * (0.6F + 0.4F * pulse));
+        for (int32_t i = 0; i < 3; i++)
+        {
+            const auto fi = static_cast<float>(i);
+            const float a = seed + t * 0.35F + fi * tau / 3.0F;
+            const float size = radius * (0.56F - 0.09F * fi);
+            const Vector2 at{.x = center.x + std::cos(a) * radius * 0.56F, .y = center.y + std::sin(a) * radius * 0.56F};
+            const float turn = a * 1.7F + fi;
+            regular(frameAt(at, size, turn), 5 - i % 2, 1.0F, shade(color, -0.6F));
+            regular(frameAt(Vector2{.x = at.x - size * 0.12F, .y = at.y - size * 0.14F}, size, turn), 5 - i % 2, 0.72F, color);
+        }
+        break;
+    }
+    case EnemyShape::CrackedRock: // Rubble Splitter: three pieces held round a hot core, straining apart
+    {
+        dot(still, Vector2{}, 0.36F, Palette::ShatteredBeltAccent, alpha * (0.6F + 0.4F * pulse));
+        const float gap = 0.08F + 0.08F * pulse;
+        for (int32_t i = 0; i < 3; i++)
+        {
+            const auto fi = static_cast<float>(i);
+            const Frame piece = frameAt(center, radius, seed + fi * tau / 3.0F);
+            const std::array<Vector2, 5> wedge{Vector2{.x = 0.16F + gap, .y = 0}, Vector2{.x = 0.4F + gap, .y = -0.76F},
+                                               Vector2{.x = 0.82F + gap, .y = -0.38F}, Vector2{.x = 0.86F + gap, .y = 0.3F},
+                                               Vector2{.x = 0.44F + gap, .y = 0.76F}};
+            facets(piece, wedge, shade(color, -0.4F + 0.35F * fi), Vector2{.x = 0.55F + gap, .y = 0});
+        }
+        break;
+    }
+    case EnemyShape::Golem: // Forgeborn: thick crust plates turning round molten rock
+    {
+        DrawCircleV(center, radius * 0.84F, Fade(ColorLerp(Palette::SolarForgeHaze, Palette::ElementBurn, 0.35F + 0.65F * pulse), alpha));
+        for (int32_t i = 0; i < 5; i++)
+        {
+            const float mid = seed * RAD2DEG + t * 14.0F + static_cast<float>(i) * 72.0F;
+            DrawRing(center, radius * 0.56F, radius * (i % 2 == 0 ? 1.06F : 0.96F), mid - 29.0F, mid + 29.0F, 8, shade(color, i % 2 == 0 ? 0.0F : -0.35F));
+        }
+        regular(frameAt(center, radius, t * -0.4F), 6, 0.38F, shade(color, -0.6F));
+        break;
+    }
+    case EnemyShape::Comet: // Meteor Chunk: a rock with its fire streaming behind
+    {
+        const float lick = 0.12F * std::sin(t * 17.0F + seed);
+        triangle(face.at(Vector2{.x = 0.1F, .y = 0.82F}), face.at(Vector2{.x = 0.1F, .y = -0.82F}), face.at(Vector2{.x = -1.75F + lick, .y = 0}),
+                 Fade(Palette::SolarForgeHaze, alpha));
+        triangle(face.at(Vector2{.x = 0.1F, .y = 0.58F}), face.at(Vector2{.x = 0.1F, .y = -0.58F}), face.at(Vector2{.x = -1.3F - lick, .y = 0}),
+                 Fade(Palette::ElementBurn, alpha));
+        rock(frameAt(center, radius * 0.92F, facingDeg * DEG2RAD), seed, shade(color, -0.55F));
+        rock(frameAt(face.at(Vector2{.x = 0.12F, .y = 0}), radius * 0.68F, facingDeg * DEG2RAD), seed, color);
+        dot(face, Vector2{.x = 0.32F, .y = 0.18F}, 0.17F, shade(color, -0.7F), 1.0F * alpha);
+        dot(face, Vector2{.x = -0.08F, .y = -0.24F}, 0.11F, shade(color, -0.7F), 1.0F * alpha);
         break;
     }
     case EnemyShape::Strafer: // Ricochet Strafer: a ring with fins
@@ -355,9 +423,75 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
         }
         break;
     }
-    case EnemyShape::Organic:
+    case EnemyShape::Spore: // Spore Swarmling: a seed in a turning ring of buds
+    {
+        for (int32_t i = 0; i < 6; i++)
+        {
+            const float a = t * 1.6F + seed + static_cast<float>(i) * tau / 6.0F;
+            DrawCircleV(Vector2{.x = center.x + std::cos(a) * radius, .y = center.y + std::sin(a) * radius}, radius * 0.2F, shade(color, -0.45F));
+        }
+        DrawCircleV(center, radius * 0.7F, color);
+        DrawCircleV(face.at(Vector2{.x = 0.18F, .y = 0}), radius * 0.3F, shade(color, -0.75F));
+        break;
+    }
+    case EnemyShape::Husk: // Husk Sentinel: a wrecked turret, the bloom filling in its missing plates
+    {
+        const float turn = seed * 40.0F;
+        barrel(face, 1.55F, 0.19F, color);
+        regular(still, 6, 0.6F, shade(color, -0.55F));
+        facetRing(center, radius * 0.68F, radius, 6, turn, color, 3);
+        for (const float a : {turn + 30.0F, turn + 210.0F})
+        {
+            const Vector2 at{.x = center.x + std::cos(a * DEG2RAD) * radius * 0.8F, .y = center.y + std::sin(a * DEG2RAD) * radius * 0.8F};
+            DrawCircleV(at, radius * (0.27F + 0.04F * pulse), Fade(Palette::RustbloomAccent, alpha));
+        }
+        dot(still, Vector2{}, 0.28F, Palette::RustbloomAccent, alpha);
+        break;
+    }
+    case EnemyShape::HiveNode: // a honeycomb whose cells swell in turn
+    {
+        for (int32_t i = 0; i < 6; i++)
+        {
+            const float a = seed + static_cast<float>(i) * tau / 6.0F;
+            const float swell = 0.5F + 0.5F * std::sin(t * 2.4F - static_cast<float>(i) * tau / 6.0F);
+            const Vector2 at{.x = center.x + std::cos(a) * radius * 0.68F, .y = center.y + std::sin(a) * radius * 0.68F};
+            regular(frameAt(at, radius, seed), 6, 0.29F + 0.07F * swell, shade(color, -0.6F + 0.7F * swell), tau / 12.0F);
+        }
+        regular(still, 6, 0.32F, shade(color, -0.75F), tau / 12.0F);
+        dot(still, Vector2{}, 0.16F, Palette::Heal, alpha);
+        break;
+    }
+    case EnemyShape::Boarder: // a rust ram split down the middle, green life in the seam
+    {
+        DrawLineEx(face.at(Vector2{.x = -0.72F, .y = 0}), face.at(Vector2{.x = 0.85F, .y = 0}), radius * 0.34F,
+                   Fade(ColorLerp(Palette::RustbloomAccent, WHITE, 0.25F * pulse), alpha));
+        const float gap = 0.06F + 0.07F * pulse;
+        for (const float side : {-1.0F, 1.0F})
+        {
+            const std::array<Vector2, 4> half{Vector2{.x = 1.3F, .y = side * gap}, Vector2{.x = -0.35F, .y = side * (0.86F + gap)},
+                                              Vector2{.x = -1.0F, .y = side * (0.62F + gap)}, Vector2{.x = -0.6F, .y = side * gap}};
+            facets(face, half, color, Vector2{.x = -0.2F, .y = side * (0.4F + gap)});
+            triangle(face.at(half.at(1)), face.at(half.at(2)), face.at(half.at(3)), shade(color, -0.55F));
+        }
+        break;
+    }
+    case EnemyShape::Carrion: // Carrion Drone: two blades of wing beating round a green eye
+    {
+        const float beat = 0.5F + 0.5F * std::sin(t * 9.0F + seed);
+        for (const float side : {-1.0F, 1.0F})
+        {
+            const Vector2 shoulder = face.at(Vector2{.x = 0.55F, .y = side * 0.1F});
+            const Vector2 elbow = face.at(Vector2{.x = 0.35F, .y = side * 0.85F});
+            const Vector2 inner = face.at(Vector2{.x = -0.25F, .y = side * 0.4F});
+            triangle(shoulder, elbow, inner, color);
+            triangle(elbow, face.at(Vector2{.x = -0.95F, .y = side * (1.25F - 0.45F * beat)}), inner, shade(color, -0.45F));
+        }
+        DrawCircleV(center, radius * 0.4F, shade(color, -0.75F));
+        dot(face, Vector2{.x = 0.06F, .y = 0}, 0.22F, Palette::RustbloomAccent, alpha);
+        break;
+    }
     case EnemyShape::Cluster:
-        break; // drawn by drawOrganicEnemyShape / drawClusterEnemyShape
+        break; // drawn by drawClusterEnemyShape
     }
 }
 

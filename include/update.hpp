@@ -18,7 +18,9 @@ constexpr int32_t maxCharges = 2;
 constexpr float slamDuration = 1.6F;
 constexpr float bossDeathShockwaveDuration = 3.0F;
 constexpr float shipBreakupDuration = 1.3F; // seconds from the hull tearing to the last piece swallowed
-constexpr float zoneCloudLife = 6.0F; // Zone wall gas cloud lifetime; it grows in over its first 0.6 s
+constexpr float zoneCloudLife = 6.0F;  // one piece of a Zone wall, warning included
+constexpr float zoneCloudTell = 0.6F;  // the warning: it cannot hurt yet
+constexpr float zoneCloudClose = 0.4F; // it shrinks away at the end
 constexpr float shockFlashDuration = 0.4F;
 constexpr float waveEnemyScalePerWave = 0.035F;
 
@@ -367,6 +369,10 @@ void spawnKraken(Game& game, int32_t wave);
 void spawnBanished(GameplayState& run);
 void updateBanished(Game& game, Boss& boss, float deltaTime);
 void damageBanishedEyeBurst(Game& game, Boss& boss, int32_t divisor);
+void ramBanishedEye(Game& game, Boss& boss);
+void shiftBanishedRealm(GameplayState& run, Vector2 jump);
+// Its body is a disc, much smaller than its box, and there is none while it is an eye in a background ring.
+auto banishedBodyTouches(const Boss& boss, Vector2 at, float radius) -> bool;
 void spawnSlagmaw(Game& game, int32_t wave);
 void spawnSlagmawDrifterBreak(Game& game, Vector2 position, int32_t generation);
 // Plates hit by QTE answers or the finisher keep at least 1 HP: only player shots kill them.
@@ -377,6 +383,8 @@ void spawnSlagmawHalfBreak(GameplayState& run, const Boss& original, Vector2 bos
                            std::vector<Boss>& pendingHalves);
 void updateSafePathSegments(Game& game, float deltaTime);
 void updateFluidHazardContact(GameplayState& run);
+// How far a gas hazard burns from its middle right now: 0 while a Zone wall is still a warning.
+auto zoneCloudReach(const GasHazard& cloud) -> float;
 void updateGasHazards(Game& game, float deltaTime);
 void updateSolarForgeHeat(Game& game, float deltaTime);
 void updateRicochetRelay(Game& game, float deltaTime);

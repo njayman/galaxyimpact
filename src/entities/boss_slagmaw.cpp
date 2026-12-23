@@ -1,4 +1,5 @@
 #include "boss_internal.hpp"
+#include <numbers>
 
 void spawnSlagmaw(Game& game, int32_t wave)
 {

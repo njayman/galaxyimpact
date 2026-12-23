@@ -614,11 +614,7 @@ void drawBestiary(Game& game)
         { return enemyKinds.at(i).name; }, [](size_t i, Vector2 c, float r, Color col)
         {
             const EnemyShape shape = enemyKinds.at(i).shape;
-            if (shape == EnemyShape::Organic)
-            {
-                drawOrganicEnemyShape(c, r, static_cast<float>(i), col);
-            }
-            else if (shape == EnemyShape::Cluster)
+            if (shape == EnemyShape::Cluster)
             {
                 drawClusterEnemyShape(c, r, static_cast<float>(i), col);
             }
@@ -627,8 +623,9 @@ void drawBestiary(Game& game)
                 // Shapes with a long gun reach further forward (up) than back: drop them so the outline is centred.
                 const float drop = [&]() -> float
                 {
-                    if (shape == EnemyShape::Turret) { return 0.25F; }
+                    if (shape == EnemyShape::Turret || shape == EnemyShape::Husk) { return 0.25F; }
                     if (shape == EnemyShape::LongBarrel) { return 0.4F; }
+                    if (shape == EnemyShape::Comet) { return -0.35F; }
                     return 0.0F;
                 }();
                 drawEnemyShape(shape, Vector2{.x = c.x, .y = c.y + r * drop}, r, -90, col, 1);
@@ -1082,7 +1079,7 @@ void drawLevelUp(const Game& game)
             break;
         case ChoiceType::Pickup:
         {
-            const auto* const found =
+            const auto found = // an iterator: not a plain pointer on every compiler (web)
                 std::ranges::find_if(pickupCatalog,
                                      [&](const PickupCatalogEntry& e)
                                      {

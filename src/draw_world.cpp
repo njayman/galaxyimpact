@@ -182,71 +182,70 @@ static void drawBreathPuff(const GasHazard& cloud)
     }
 }
 
-// Zone wall cloud (anchored), themed by biome, flat and matte with no outline. It grows out of a
-// telegraph ring over its first 0.6 s.
-static void drawZoneCloud(const GasHazard& cloud, Biome biome)
+// A Blight Gate's spore cloud: a flat rust disc with sickly-green plate arcs turning round it.
+static void drawSporeCloud(const GasHazard& cloud)
 {
-    const auto t = static_cast<float>(GetTime());
-    const float age = UpdateConstants::zoneCloudLife - cloud.life;
-    const float pop = std::clamp(age / 0.6F, 0.0F, 1.0F);
     const float fade = std::min(1.0F, cloud.life / 1.5F);
-    const float spin = cloud.seed * 0.001F + t * 0.25F;
-    const float ringR = cloud.radius * (1.0F + 0.8F * (1.0F - pop));
-
-    if (biome == Biome::ShatteredBelt)
+    const float spin = cloud.seed * 0.001F + static_cast<float>(GetTime()) * 0.25F;
+    DrawCircleV(cloud.position, cloud.radius, Fade(Palette::RustbloomHaze, 0.35F * fade));
+    for (int32_t k = 0; k < 5; k++)
     {
-        // A faceted stone chunk with amber dust thrown off it, like the broken planets.
-        const Color stone = Palette::StructMid;
-        const Color amber = Palette::ShatteredBeltAccent;
-        if (pop < 1.0F)
-        {
-            DrawRing(cloud.position, ringR - 2.0F, ringR, 0, 360, 48, Fade(amber, (1.0F - pop) * fade));
-        }
-        DrawPoly(cloud.position, 5, cloud.radius * pop, spin * RAD2DEG, Fade(stone, 0.7F * fade));
-        DrawPoly(cloud.position, 5, cloud.radius * 0.55F * pop, spin * RAD2DEG + 36.0F, Fade(Palette::StructDark, 0.6F * fade));
-        for (int32_t k = 0; k < 8; k++)
-        {
-            const float a = spin * 2.0F + static_cast<float>(k) * 2.0F * std::numbers::pi_v<float> / 8.0F;
-            const float d = cloud.radius * (1.25F + 0.1F * static_cast<float>(k % 3)) * pop;
-            const Vector2 at{.x = cloud.position.x + std::cos(a) * d, .y = cloud.position.y + std::sin(a) * d};
-            DrawRectanglePro(Rectangle{.x = at.x, .y = at.y, .width = 3, .height = 3}, Vector2{.x = 1.5F, .y = 1.5F},
-                             a * RAD2DEG, Fade(amber, 0.6F * fade));
-        }
-        return;
+        const float start = -spin * RAD2DEG + static_cast<float>(k) * 72.0F;
+        DrawRing(cloud.position, cloud.radius * 0.8F, cloud.radius * 0.95F, start, start + 48.0F, 8, Fade(Palette::RustbloomAccent, 0.55F * fade));
     }
+}
 
-    if (biome == Biome::Rustbloom)
+// The Wave Boss's Zone wall: discs that overlap into one curved red barrier, each with plates turning
+// in it. All its discs are drawn tone by tone, in solid colours, so they join up without seams.
+static void drawZoneWall(const Game& game)
+{
+    const auto wall = [](const GasHazard& c) { return c.anchored && !c.spores; };
+    const Color ground = biomeVoidColor(game);
+    const auto t = static_cast<float>(GetTime());
+    // The ground it will cover, then the wall growing out to fill it.
+    for (const auto& c : game.run.gasHazards)
     {
-        // A flat rust disc with sickly-green plate arcs turning round it.
-        const Color rust = Palette::RustbloomHaze;
-        const Color green = Palette::RustbloomAccent;
-        if (pop < 1.0F)
+        if (wall(c) && zoneCloudReach(c) <= 0)
         {
-            DrawRing(cloud.position, ringR - 2.0F, ringR, 0, 360, 48, Fade(green, (1.0F - pop) * fade));
+            DrawCircleV(c.position, c.radius, ColorLerp(ground, Palette::Accent, 0.16F));
         }
-        DrawCircleV(cloud.position, cloud.radius * pop, Fade(rust, 0.35F * fade));
-        for (int32_t k = 0; k < 5; k++)
+    }
+    for (const auto& c : game.run.gasHazards)
+    {
+        if (wall(c) && zoneCloudReach(c) <= 0)
         {
-            const float start = -spin * RAD2DEG + static_cast<float>(k) * 72.0F;
-            DrawRing(cloud.position, cloud.radius * 0.8F * pop, cloud.radius * 0.95F * pop, start, start + 48.0F, 8,
-                     Fade(green, 0.55F * fade));
+            const float grown = (UpdateConstants::zoneCloudLife - c.life) / UpdateConstants::zoneCloudTell;
+            DrawCircleV(c.position, c.radius * std::clamp(grown, 0.0F, 1.0F), ColorLerp(ground, Palette::Accent, 0.34F));
         }
-        return;
     }
-
-    // Other biomes: a flat disc with a turning plate ring.
-    const Color body = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomVoid, 0.45F);
-    const Color plate = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomHaze, 0.3F);
-    if (pop < 1.0F)
+    struct Layer
     {
-        DrawRing(cloud.position, ringR - 2.0F, ringR, 0, 360, 48, Fade(plate, (1.0F - pop) * fade));
+        float size, strength;
+    };
+    for (const Layer& layer : {Layer{1.0F, 0.42F}, Layer{0.74F, 0.62F}})
+    {
+        for (const auto& c : game.run.gasHazards)
+        {
+            if (wall(c))
+            {
+                DrawCircleV(c.position, zoneCloudReach(c) * layer.size, ColorLerp(ground, Palette::Accent, layer.strength));
+            }
+        }
     }
-    DrawCircleV(cloud.position, cloud.radius * pop, Fade(body, 0.55F * fade));
-    for (int32_t k = 0; k < 6; k++)
+    for (const auto& c : game.run.gasHazards)
     {
-        const float start = spin * RAD2DEG + static_cast<float>(k) * 60.0F;
-        DrawRing(cloud.position, cloud.radius * 1.05F * pop, cloud.radius * 1.2F * pop, start, start + 40.0F, 8,
-                 Fade(plate, 0.5F * fade));
+        const float reach = zoneCloudReach(c);
+        if (!wall(c) || reach <= 0)
+        {
+            continue;
+        }
+        const float spin = c.seed + t * 110.0F;
+        for (int32_t k = 0; k < 3; k++)
+        {
+            const float start = spin + static_cast<float>(k) * 120.0F;
+            DrawRing(c.position, reach * 0.38F, reach * 0.6F, start, start + 76.0F, 10, ColorLerp(ground, Palette::Accent, 0.2F));
+        }
+        DrawCircleV(c.position, reach * 0.2F, ColorLerp(Palette::Accent, WHITE, 0.45F));
     }
 }
 
@@ -402,6 +401,7 @@ void drawGameplayWorld(const Game& game)
                           game.run.wormhole.radius, rim);
     }
 
+    drawZoneWall(game);
     for (const auto& cloud : game.run.gasHazards)
     {
         if (cloud.breath)
@@ -411,8 +411,11 @@ void drawGameplayWorld(const Game& game)
         }
         if (cloud.anchored)
         {
-            drawZoneCloud(cloud, currentBiome(game.run.waveNumber));
-            continue;
+            if (cloud.spores)
+            {
+                drawSporeCloud(cloud);
+            }
+            continue; // Zone walls: drawZoneWall
         }
         const float pulse =
             0.85F + 0.15F * std::sin(static_cast<float>(GetTime()) * 2.2F + cloud.seed);
@@ -1319,110 +1322,6 @@ void drawClusterEnemyShape(Vector2 center, float baseRadius, float seed, Color c
     }
 }
 
-void drawOrganicEnemyShape(Vector2 center, float baseRadius, float seed, Color color)
-{
-    const int32_t sides = 4 + static_cast<int32_t>(hashNoise(seed * 3.7F) * 5.0F) % 5;
-    const float hullRotation = hashNoise(seed * 5.3F) * 360.0F;
-    drawPanelShape(center, baseRadius, sides, hullRotation,
-                   ColorLerp(Palette::StructMid, Palette::Void, 0.1F), seed * 90.0F);
-
-    const float blobScale = 0.55F + hashNoise(seed * 9.0F) * 0.7F;
-    const float blobRadius = baseRadius * blobScale;
-    const float offsetAngle = hashNoise(seed * 2.3F) * 2.0F * std::numbers::pi_v<float>;
-    const float offsetDist = baseRadius * (1.0F - std::min(blobScale, 1.0F)) * 0.6F;
-    const Vector2 blobCenter = Vector2Add(center, Vector2{.x = std::cos(offsetAngle) * offsetDist,
-                                                          .y = std::sin(offsetAngle) * offsetDist});
-
-    constexpr int32_t tendrilCount = 3;
-    for (int32_t i = 0; i < tendrilCount; i++)
-    {
-        const float tendrilSeed = seed * 4.3F + static_cast<float>(i) * 29.0F;
-        const float angle = hashNoise(tendrilSeed) * 2.0F * std::numbers::pi_v<float>;
-        const Vector2 dir{.x = std::cos(angle), .y = std::sin(angle)};
-        const Vector2 perp{.x = -dir.y, .y = dir.x};
-        const Vector2 base = Vector2Add(blobCenter, Vector2Scale(dir, blobRadius * 0.75F));
-        const Vector2 tip = Vector2Add(blobCenter, Vector2Scale(dir, blobRadius * 1.5F));
-        DrawTriangle(Vector2Add(base, Vector2Scale(perp, 3)), tip,
-                     Vector2Subtract(base, Vector2Scale(perp, 3)),
-                     ColorLerp(color, Palette::Void, 0.35F));
-    }
-
-    std::array<Vector2, static_cast<size_t>(organicVertexCount)> verts{};
-    for (int32_t i = 0; i < organicVertexCount; i++)
-    {
-        const float angle =
-            static_cast<float>(i) * (360.0F / static_cast<float>(organicVertexCount)) * DEG2RAD;
-        const float r = organicVertexRadius(blobRadius, i, seed);
-        verts.at(static_cast<size_t>(i)) =
-            Vector2Add(blobCenter, Vector2{.x = std::cos(angle) * r, .y = std::sin(angle) * r});
-    }
-    for (size_t i = 0; i < verts.size(); i++)
-    {
-
-        DrawTriangle(blobCenter, verts.at((i + 1) % verts.size()), verts.at(i), color);
-    }
-
-    const auto t = static_cast<float>(GetTime());
-    constexpr int32_t pustuleCount = 2;
-    for (int32_t i = 0; i < pustuleCount; i++)
-    {
-        const float pustuleSeed = seed * 6.7F + static_cast<float>(i) * 13.0F;
-        const float angle = hashNoise(pustuleSeed) * 2.0F * std::numbers::pi_v<float>;
-        const float dist = hashNoise(pustuleSeed + 1.0F) * blobRadius * 0.5F;
-        const Vector2 pos = Vector2Add(
-            blobCenter, Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
-        const float pulse = 0.5F + 0.5F * std::sin(t * 3.0F + pustuleSeed);
-        DrawCircleV(pos, blobRadius * 0.13F, Fade(Palette::Heal, 0.45F + 0.4F * pulse));
-    }
-}
-
-// Husk Sentinel: a rusted wreck turret whose barrel tracks the player, crusted over with bloom.
-void drawHuskSentinelShape(Vector2 center, float radius, float seed, Vector2 aim, Color color)
-{
-    const float alpha = static_cast<float>(color.a) / 255.0F;
-    drawPanelShape(center, radius, 6, hashNoise(seed * 5.3F) * 360.0F,
-                   ColorAlpha(ColorLerp(color, Palette::StructDark, 0.45F), alpha), seed * 90.0F);
-
-    const Vector2 muzzle = Vector2Add(center, Vector2Scale(Vector2Normalize(aim), radius * 1.35F));
-    DrawLineEx(center, muzzle, radius * 0.32F,
-               ColorAlpha(ColorLerp(Palette::StructMid, color, 0.4F), alpha));
-    DrawCircleV(muzzle, radius * 0.17F, ColorAlpha(Palette::StructDark, alpha));
-    DrawCircleV(center, radius * 0.5F, color);
-
-    constexpr int32_t crustCount = 6;
-    for (int32_t i = 0; i < crustCount; i++)
-    {
-        const float crustSeed = seed * 3.1F + static_cast<float>(i) * 17.0F;
-        const float angle = hashNoise(crustSeed) * 2.0F * std::numbers::pi_v<float>;
-        const float dist = radius * (0.45F + 0.45F * hashNoise(crustSeed + 1.0F));
-        const Vector2 pos = Vector2Add(
-            center, Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
-        const float lumpRadius = radius * (0.16F + 0.14F * hashNoise(crustSeed + 2.0F));
-        const Color lump = ColorLerp(Palette::RustbloomAccent, Palette::RustbloomVoid,
-                                     0.35F * hashNoise(crustSeed + 3.0F));
-        DrawCircleV(pos, lumpRadius, ColorAlpha(lump, alpha));
-        DrawCircleV(Vector2Add(pos, Vector2{.x = -lumpRadius * 0.3F, .y = -lumpRadius * 0.3F}),
-                    lumpRadius * 0.4F, Fade(Palette::Heal, 0.5F * alpha));
-    }
-}
-
-// Carrion Drone: green rot spots over its rust haze body.
-void drawCarrionSpots(Vector2 center, float radius, float seed, Color color)
-{
-    const float alpha = static_cast<float>(color.a) / 255.0F;
-    constexpr int32_t spotCount = 4;
-    for (int32_t i = 0; i < spotCount; i++)
-    {
-        const float spotSeed = seed * 8.9F + static_cast<float>(i) * 23.0F;
-        const float angle = hashNoise(spotSeed) * 2.0F * std::numbers::pi_v<float>;
-        const float dist = hashNoise(spotSeed + 1.0F) * radius * 0.45F;
-        const Vector2 pos = Vector2Add(
-            center, Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
-        DrawCircleV(pos, radius * (0.12F + 0.08F * hashNoise(spotSeed + 2.0F)),
-                    ColorAlpha(Palette::RustbloomAccent, alpha));
-    }
-}
-
 void drawElementalDebuffEffects(Vector2 pos, float radius, bool burning, bool shocked, bool frozen)
 {
     const auto t = static_cast<float>(GetTime());
@@ -1498,29 +1397,13 @@ void drawEnemyBody(const Game& game, const Enemy& enemy, Color color)
         heading = enemy.velocity;
     }
     const float facing = std::atan2(heading.y, heading.x) * RAD2DEG;
-    if (enemy.kind == enemyKindHuskSentinel)
-    {
-        drawHuskSentinelShape(enemy.position, radius * enemy.organicRadiusMult,
-                              enemy.organicSeed,
-                              Vector2Subtract(game.run.player.position, enemy.position), color);
-    }
-    else if (kind.shape == EnemyShape::Organic)
-    {
-        drawOrganicEnemyShape(enemy.position, radius * enemy.organicRadiusMult,
-                              enemy.organicSeed, color);
-        if (enemy.kind == enemyKindCarrionDrone)
-        {
-            drawCarrionSpots(enemy.position, radius * enemy.organicRadiusMult,
-                             enemy.organicSeed, color);
-        }
-    }
-    else if (kind.shape == EnemyShape::Cluster)
+    if (kind.shape == EnemyShape::Cluster)
     {
         drawClusterEnemyShape(enemy.position, radius, enemy.organicSeed, color);
     }
     else
     {
-        drawEnemyShape(kind.shape, enemy.position, radius, facing, color,
+        drawEnemyShape(kind.shape, enemy.position, radius * enemy.organicRadiusMult, facing, color,
                        static_cast<float>(enemy.id % 97));
     }
 }
@@ -1631,12 +1514,11 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
     }
     else if (kind.pattern == EnemyPattern::Turret && enemy.kind != enemyKindSniper && (enemy.telegraphing || enemy.charging))
     {
-        // Turret: a ring closes in on it through the tell; a soft flash while it bursts.
+        // Turret: red fills up round it through the tell; a soft flash while it bursts.
         if (enemy.telegraphing)
         {
             const float p = 1.0F - std::clamp(enemy.stateTimer / turretPatternTell, 0.0F, 1.0F);
-            const float r = kind.radius * (3.0F - 2.0F * p);
-            DrawRing(enemy.position, r - 2.0F, r, 0, 360, 32, Fade(Palette::Accent, 0.3F + 0.6F * p));
+            drawDangerCircle(enemy.position, kind.radius * 1.6F, p, Palette::Accent);
         }
         else
         {
@@ -1658,7 +1540,7 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
     const float rollGlow = rollTell ? 1.0F - enemy.stateTimer / rockhideRollTell : 0.0F;
     if (rollTell)
     {
-        // The lane shows where to sidestep; the cracks glow on top of the body below.
+        // The lane shows where to sidestep; the shell glows on top of the body below.
         const Vector2 toPlayer = Vector2Subtract(game.run.player.position, enemy.position);
         const Vector2 lineEnd = Vector2Add(
             enemy.position, Vector2Scale(Vector2Normalize(toPlayer),
@@ -1673,7 +1555,7 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
                     Fade(Palette::PunctumAccent, 0.12F));
     }
 
-    if (kind.pattern == EnemyPattern::Turret && enemy.kind != enemyKindHacker && // its ray is its tell
+    if (enemy.kind == enemyKindSniper && // its sight; turrets warn only when they are about to fire
         Vector2Distance(enemy.position, game.run.player.position) < 700.0F)
     {
         float blink = 0.5F + 0.5F * std::sin(static_cast<float>(GetTime()) * 12.0F);
@@ -1685,14 +1567,8 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
                                enemy.debuffFreeze);
     if (rollTell)
     {
-        const Color amber = Fade(Palette::ShatteredBeltAccent, 0.4F + 0.6F * rollGlow);
-        for (int32_t k = 0; k < 3; k++)
-        {
-            const float angle = enemy.organicSeed + static_cast<float>(k) * 2.1F;
-            const Vector2 tip{.x = std::cos(angle) * kind.radius * 0.9F,
-                              .y = std::sin(angle) * kind.radius * 0.9F};
-            DrawLineEx(enemy.position, Vector2Add(enemy.position, tip), 3, amber);
-        }
+        // The shell heats up from inside as it winds up.
+        DrawCircleV(enemy.position, kind.radius * (0.2F + 0.35F * rollGlow), Fade(Palette::ShatteredBeltAccent, 0.4F + 0.6F * rollGlow));
     }
 
     constexpr float enemyHealthMult = 1.2F;

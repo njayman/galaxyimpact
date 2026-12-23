@@ -50,6 +50,13 @@ constexpr Color TealLight{.r = 168, .g = 232, .b = 222, .a = 255};  // evolved B
 constexpr Color ShieldDeep{.r = 104, .g = 134, .b = 160, .a = 255}; // the other weapons
 constexpr Color ShieldLight{.r = 208, .g = 221, .b = 230, .a = 255};
 
+// Enemy bodies. Warm where the backdrop is cold, and always lighter than it.
+constexpr Color BruteSteel{.r = 104, .g = 116, .b = 146, .a = 255};
+constexpr Color BeltStone{.r = 150, .g = 132, .b = 116, .a = 255};
+constexpr Color BeltStoneDim{.r = 118, .g = 106, .b = 98, .a = 255};
+constexpr Color BloomRust{.r = 172, .g = 108, .b = 70, .a = 255};
+constexpr Color ForgeCrust{.r = 122, .g = 84, .b = 74, .a = 255};
+
 constexpr Color ShatteredBeltAccent{.r = 217, .g = 165, .b = 91, .a = 255}; // amber dust
 
 constexpr Color RustbloomVoid{.r = 7, .g = 14, .b = 16, .a = 255}; // cold, so the warm rust and green in front stand out
