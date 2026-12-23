@@ -637,6 +637,14 @@ As built (2026-11-13): a lumpy bruise-violet mass under ash-bone seals. The oute
 - Blocking the big grab paralyses that one tentacle. Being caught and answering the bat still paralyses three.
 - Big grabs come every 15 to 22 s (was 25 to 35). A clean fight takes about four and a half minutes.
 - Finale: the prompted ram flies the ship all the way into the eye; a shield dash into the open eye by hand counts too. Missed, it makes three more moves and comes with its eye open again, instead of waking all twelve tentacles. Dash lanes are red; the one to ram is gold.
+
+**Finale rebuilt 2026-12-23 (by the user: the old one felt sloppy; this block wins over the finale and bat lines above):**
+
+- The body never jumps. It tears its way out beside the ship (1.7 s), hovers about 430 off, and carries its weight from move to move. Its paralysed tentacles trail it on a spring.
+- Nine moves in three acts, never the same twice running. **Lunge:** draws back, lane follows the ship until 0.28 s before, then a burst that slows into an overshoot; acts two and three chain up to two and three. **Doom Gaze:** from act two it lasts 1.3 s and turns after the ship at 0.4 rad/s. **Tear** (act two on, or ship far off): in through one, out of another beside the ship as a lunge. **Thrash** (ship within 340): the dead tentacles whirl, 380 reach, 0.75 s warning.
+- The marks round the body light gold one by one; all lit, the eye opens for the lunge to ram. A shield dash into a plain lunge throws it back and lights an extra mark; a shield alone only blocks.
+- Prompts now start as the body is about to hit (330 off), not while it is still off screen.
+- Bat and eye prompts share one strike: the ship braces, then dashes nose first at full speed and hits. It meets the bat club-first and tears it open to the root; the hit effects come on contact, not on the key press. Missed, the ship is knocked away over 0.45 s instead of jumping.
 - It waits 2.5 s before its first attack. Beaten, it flees until it is rammed (it used to be deleted a moment later, and the ending with it) and shows "It is fleeing. Shield and dash into it!".
 - Crossing the realm's edge carries everything in play across with the ship, so a wrap no longer shakes off attacks.
 

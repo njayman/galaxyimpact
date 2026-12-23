@@ -319,7 +319,8 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     int32_t qteFinisherPhase = 0;
     float qteFinisherCharge = 0; // share of the target boss's max health the finisher deals
     float qteFinisherTimer = 0;
-    Vector2 qteAimDir{}; // ship facing while the finisher runs
+    Vector2 qteAimDir{}; // ship facing while the finisher or a strike runs
+    bool qteStrike = false; // the ship is ramming its target: it faces qteAimDir and the world runs at full speed
     Vector2 qteFinisherTarget{};
     float finisherFxTimer = 0; // after the finisher lands: the beam fades and shockwaves spread
     Vector2 finisherFxFrom{};

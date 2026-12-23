@@ -615,10 +615,11 @@ void updateSniperQte(Game& game, float deltaTime)
 // --- Ricochet Strafers --------------------------------------------------------
 //
 // Strafers spawn one at a time on a ring round the player, up to ricochetStraferMax.
-// With two or more live, a shooter fires a bullet at a catcher. The catcher glides to
+// With two or more live, a shooter fires a bullet at a catcher. The catcher goes round to
 // the far side of the ship (the mirror of the shooter through the player, tracking the
 // ship), so the bullet always crosses the player. It fires once the catcher is in
-// place. On landing the catcher becomes the shooter and the next catcher is picked.
+// place. On landing the catcher becomes the shooter and the next catcher is picked. The
+// shooter's core glows red while it holds the bullet (drawn in drawEnemy).
 // The bullet passes through enemies; hitting the player or losing its catcher ends the
 // hop and the relay restarts after a beat.
 // --------------------------------------------------------------------------------
@@ -664,6 +665,12 @@ auto ricochetSpot(const Game& game, float angle, float scale = 1.0F) -> Vector2
                       Vector2{.x = std::cos(angle) * halfW * reach, .y = std::sin(angle) * halfH * reach});
 }
 
+// How far round (radians, signed) `catcher` still has to go to stand opposite `shooter`.
+auto ricochetOffOpposite(const Enemy& shooter, const Enemy& catcher) -> float
+{
+    return std::remainder(shooter.ringAngle + std::numbers::pi_v<float> - catcher.ringAngle, 2.0F * std::numbers::pi_v<float>);
+}
+
 void updateRicochetRelay(Game& game, float deltaTime)
 {
     auto& run = game.run;
@@ -692,8 +699,11 @@ void updateRicochetRelay(Game& game, float deltaTime)
     }
 
     // Every strafer holds its spot on the oval round the ship and follows the ship as it moves. A
-    // new one takes the spot nearest to where it spawned.
+    // new one takes the spot nearest to where it spawned. The pair that is passing the bullet stops
+    // drifting, and the catcher goes round the oval (never across the ship) to face the shooter.
+    const Enemy* passing = run.ricochetCatcherId != 0 ? ricochetFind(run, run.ricochetShooterId) : nullptr;
     const float step = ricochetCatcherGlideSpeed * deltaTime;
+    bool facing = false; // the catcher is right opposite the shooter
     for (const size_t i : strafers)
     {
         Enemy& enemy = run.enemies.at(i);
@@ -704,7 +714,17 @@ void updateRicochetRelay(Game& game, float deltaTime)
                                          fromShip.x * static_cast<float>(game.resources.screenHeight));
             enemy.ringPlaced = true;
         }
-        enemy.ringAngle += (enemy.id % 2 == 0 ? ricochetStraferSpin : -ricochetStraferSpin) * deltaTime;
+        if (passing != nullptr && enemy.id == run.ricochetCatcherId)
+        {
+            const float off = ricochetOffOpposite(*passing, enemy);
+            const float turn = ricochetCatcherTurn * deltaTime;
+            facing = std::abs(off) <= turn;
+            enemy.ringAngle += std::clamp(off, -turn, turn);
+        }
+        else if (&enemy != passing)
+        {
+            enemy.ringAngle += (enemy.id % 2 == 0 ? ricochetStraferSpin : -ricochetStraferSpin) * deltaTime;
+        }
         ricochetGlide(enemy, ricochetSpot(game, enemy.ringAngle), step);
     }
 
@@ -771,24 +791,20 @@ void updateRicochetRelay(Game& game, float deltaTime)
     Enemy* catcher = ricochetFind(run, run.ricochetCatcherId);
     if (catcher == nullptr || catcher->id == shooter->id)
     {
+        // One of the two nearest to the far side, so it is soon in place.
         std::vector<size_t> others;
-        for (const size_t i : strafers)
-        {
-            if (run.enemies.at(i).id != shooter->id)
-            {
-                others.push_back(i);
-            }
-        }
-        catcher = &run.enemies.at(others.at(static_cast<size_t>(GetRandomValue(0, static_cast<int32_t>(others.size()) - 1))));
-        run.ricochetCatcherId = catcher->id;
+        std::ranges::copy_if(strafers, std::back_inserter(others),
+                             [&](size_t i) { return run.enemies.at(i).id != shooter->id; });
+        std::ranges::sort(others, {}, [&](size_t i) { return std::abs(ricochetOffOpposite(*shooter, run.enemies.at(i))); });
+        const int32_t last = std::min(1, static_cast<int32_t>(others.size()) - 1);
+        run.ricochetCatcherId = run.enemies.at(others.at(static_cast<size_t>(GetRandomValue(0, last)))).id;
+        return; // it sets off next frame
     }
-    // The catcher takes the spot opposite the shooter: the line between them crosses the ship.
-    catcher->ringAngle = shooter->ringAngle + std::numbers::pi_v<float>;
 
     // Both strafers in place (they keep gliding to their spots as the ship moves): fire.
-    const auto spotOf = [&](const Enemy& enemy) { return ricochetSpot(game, enemy.ringAngle); };
-    if (Vector2Distance(catcher->position, spotOf(*catcher)) > ricochetCatcherFireTolerance ||
-        Vector2Distance(shooter->position, spotOf(*shooter)) > ricochetCatcherFireTolerance)
+    const auto inPlace = [&](const Enemy& enemy)
+    { return Vector2Distance(enemy.position, ricochetSpot(game, enemy.ringAngle)) <= ricochetCatcherFireTolerance; };
+    if (!facing || !inPlace(*catcher) || !inPlace(*shooter))
     {
         return;
     }

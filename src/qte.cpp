@@ -35,7 +35,7 @@ auto bossQteCanStart(const GameplayState& run, QteKind kind) -> bool
 
 auto bossQteSlowdown(const GameplayState& run) -> float
 {
-    if (!bossQteActive(run) || run.player.grabbed || run.player.launched)
+    if (!bossQteActive(run) || run.player.grabbed || run.player.launched || run.qteStrike)
     {
         return 1.0F;
     }
@@ -62,6 +62,7 @@ void bossQteBegin(GameplayState& run, int32_t bossId, QteKind kind)
     run.qteActionTimer = 0;
     run.qteActionVelocity = Vector2{};
     run.qteStickDir = 0;
+    run.qteStrike = false;
     run.qteMashCount = 0;
     run.qteMashTarget = 0;
     run.qteChainLive = false;
@@ -84,6 +85,7 @@ void bossQteEnd(GameplayState& run)
     run.qteTimerMax = 0;
     run.qteActionTimer = 0;
     run.qteActionVelocity = Vector2{};
+    run.qteStrike = false;
     clearQtePlayerPose(run.player);
 }
 

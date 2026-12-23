@@ -40,6 +40,19 @@ void drawPlayerBullet(const Bullet& b)
     {
         DrawCircleV(b.position, b.radius * 1.6F, Fade(WHITE, 0.35F));
     }
+    if (b.source == DamageSource::Ricochet)
+    {
+        // A spinning ring in three plates round a hub; it swells for a moment on each bounce.
+        const float r = b.radius * (1.0F + 0.6F * b.bouncePop / ricochetPopTime);
+        const float spin = static_cast<float>(GetTime()) * 540.0F;
+        for (int32_t k = 0; k < 3; k++)
+        {
+            const float from = spin + static_cast<float>(k) * 120.0F;
+            DrawRing(b.position, r * 0.6F, r, from, from + 90.0F, 12, evolvedWeaponColor(WeaponType::Ricochet));
+        }
+        DrawCircleV(b.position, r * 0.35F, b.color);
+        return;
+    }
     if (!b.evolved)
     {
         if (b.source != DamageSource::Forward)
@@ -1580,6 +1593,12 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
     drawEnemyBody(game.run, enemy, color);
     drawElementalDebuffEffects(enemy.position, kind.radius, enemy.burnDps > 0, enemy.debuffStatic,
                                enemy.debuffFreeze);
+    if (enemy.kind == enemyKindRicochetStrafer && enemy.id == game.run.ricochetShooterId && !game.run.ricochetFired)
+    {
+        // It holds the bullet: the core fills red until the catcher is in place and it fires.
+        const float p = 1.0F - std::clamp(game.run.ricochetRelayDelay / ricochetRelayHopBeat, 0.0F, 1.0F);
+        DrawCircleV(enemy.position, kind.radius * (0.25F + 0.45F * p), Palette::Accent);
+    }
     if (rollTell)
     {
         // The shell heats up from inside as it winds up.

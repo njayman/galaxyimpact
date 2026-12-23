@@ -203,7 +203,7 @@ constexpr std::array<Skill, static_cast<size_t>(SkillType::Count)> Skills{
           .description = "A slow, heavy-hitting pulse around you.",
           .maxLevel = 8},
     Skill{.name = "Ricochet",
-          .description = "Single-hit projectiles bounce to extra enemies.",
+          .description = "Throws a disc that bounces between enemies. Forward, homing, flak and turret shots bounce too.",
           .maxLevel = 3},
     Skill{.name = "Follower Drone",
           .description = "A melee drone that orbits and auto-attacks.",
@@ -378,6 +378,7 @@ enum class DamageSource : std::uint8_t
     Sniper,
     LaserShots,
     ChainReaction,
+    Ricochet,
 
     Count
 };
@@ -386,7 +387,7 @@ constexpr std::array<std::string_view, static_cast<size_t>(DamageSource::Count)>
     "Forward", "Orbit",           "Homing",        "Mine",           "Beam",        "Shock",
     "Dash",    "Nerve",           "Elemental",     "Follower Drone", "Laser Drone", "Flak Cannon",
     "Railgun", "Chain Lightning", "Turret Deploy", "Flamethrower",   "Sniper",      "Laser Shots",
-    "Chain Reaction"};
+    "Chain Reaction", "Ricochet"};
 
 struct DamageMeter
 {

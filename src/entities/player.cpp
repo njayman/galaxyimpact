@@ -502,7 +502,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
                                     .y = static_cast<float>(game.resources.windowHeight) * 0.6F};
                     }
                 }
-                else if (boss.banishedStage == 1 && boss.banishedFinaleEyeDash && boss.banishedFinaleMove == 2 && game.run.player.shieldActive)
+                else if (boss.banishedStage == 1 && boss.banishedFinaleEyeDash && boss.banishedFinaleMove == Boss::BanishedMove::lunge && game.run.player.shieldActive)
                 {
                     ramBanishedEye(game, boss);
                 }
@@ -892,9 +892,13 @@ void updateAbilityCharges(Game& game, float deltaTime)
 
 auto aimAtMouse(const Game& game) -> Vector2
 {
-    if (game.run.qteFinisherPhase > 0)
+    if (game.run.qteFinisherPhase > 0 || game.run.qteStrike)
     {
-        return game.run.qteAimDir; // the QTE finisher turns the ship
+        return game.run.qteAimDir; // the QTE finisher (or strike) turns the ship
+    }
+    if (game.run.qteActionTimer > 0 && game.run.player.dashing)
+    {
+        return Vector2Normalize(game.run.qteActionVelocity); // an answered dash goes nose first
     }
     if (game.touch.visible)
     {

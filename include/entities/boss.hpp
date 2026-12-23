@@ -332,6 +332,12 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     float parryStunTimer = 0;
 
     bool isBanished = false;
+    // The finale's moves, once every tentacle is paralysed and it comes out in its body.
+    struct BanishedMove
+    {
+        static constexpr int32_t hover = 0, lungeTell = 1, lunge = 2, gazeCharge = 3, gazeFire = 4, rammed = 5,
+                                 recoil = 6, tearIn = 7, tearTell = 8, thrashTell = 9, thrash = 10, emerge = 11;
+    };
     static constexpr int32_t banishedTentacleCount = 12;
     std::array<bool, banishedTentacleCount> banishedStaggered{};
     std::array<int32_t, banishedTentacleCount> banishedPhase{};
@@ -354,22 +360,34 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     float banishedBigTimer = 14.0F;  // seconds of ordinary attacks until the next big grab
     float banishedBigStill = 0;      // how long the ship has held still under its aim
     Vector2 banishedBigShipPrev{};
-    int32_t banishedTossPhase = 0;   // 0 none, 1 leaning back, 2 ship in flight, 3 bat winding up, 4 bat swinging
+    int32_t banishedTossPhase = 0;   // 0 none, 1 leaning back, 2 ship in flight, 3 bat winding up, 4 bat swinging,
+                                     // 5 ship dashing at it, 6 tearing through it, 7 its strands falling back, 8 missed: ship knocked away
     float banishedTossTimer = 0;
     int32_t banishedTossLeft = 0;    // throws still to come
     float banishedTossAngle = 0;     // heading of the current throw
     Vector2 banishedTossAnchor{};    // portal of the tentacle holding the ship (or of the bat)
     Vector2 banishedTossNextAnchor{}; // portal of the one waiting to catch
-    Vector2 banishedTossFrom{};      // where this throw started
+    Vector2 banishedTossFrom{};      // where this throw (or the ship's shield dash) started
+    float banishedBatLean = 0;       // how far back the bat was, 0..1, when the prompt was answered
     Vector2 banishedTossTo{};        // where it will be caught
     std::array<int32_t, 3> banishedBatSlots{}; // the three tentacles twisted into the bat
 
     // Finale (stage 1): every tentacle paralysed, the body dashes at the ship and fires Doom Gaze.
     int32_t banishedFinaleLeft = 0;     // moves still to come
-    int32_t banishedFinaleMove = 0;     // 0 gap, 1 dash tell, 2 dashing, 3 beam charging, 4 beam firing
+    int32_t banishedFinaleMove = 0;     // see BanishedMove
     int32_t banishedFinaleDashes = 0;
     bool banishedFinaleEyeDash = false; // this dash comes eye open: the one to shield-dash into
     bool banishedFinaleHit = false;     // this dash has already hit, or was dodged by its QTE
+    int32_t banishedFinaleLast = 0;     // the move before, which it will not repeat
+    int32_t banishedFinaleChain = 0;    // lunges still to follow this one at once
+    float banishedFinaleSpan = 1.0F;    // seconds this move lasts
+    bool banishedRammed = false;        // its eye was rammed: when it recovers, the tentacles wake
+    float banishedTear = 0;             // 0..1, how open its tear is (at banishedTossAnchor)
+    Vector2 banishedPrev{};             // where it was last frame; its tentacles trail what it does
+    Vector2 banishedLean{};             // how far the tentacle tips are swung off, on a spring
+    Vector2 banishedLeanVelocity{};
+    float banishedWhirl = 0;            // the tentacles' turn round the body (thrash), radians
+    float banishedWhirlSpeed = 0;
 
     int32_t banishedStage = 0; // 0 tentacles, 1 finale, 3 defeated
     float banishedEyeTimer = 0;

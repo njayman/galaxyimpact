@@ -63,8 +63,9 @@ void drawBanishedHurled(const BossProjectile& projectile)
 // opens it leaves an empty socket (the eye itself is drawn by drawBanishedEye). The body does not
 // turn: only the ticks circle it, and the eye faces `facing` (the ship). `reveal` 0..1
 // assembles it, the ticks closing in from outside (entry cutscene, and arriving from a ring hop).
+// The first `litTicks` burn gold: the finale's countdown to the eye opening.
 void drawBanishedBody(Vector2 center, float size, float seed, float reveal, uint32_t brokenSeals, float eyeGlow,
-                      float flash, float facing)
+                      float flash, float facing, int32_t litTicks)
 {
     (void)seed; // ponytail: kept in the signature for the cutscene caller; nothing random in the body now
     const auto t = static_cast<float>(GetTime());
@@ -79,12 +80,13 @@ void drawBanishedBody(Vector2 center, float size, float seed, float reveal, uint
     {
         // No two ticks alike: each has its own length, width and shade of bone.
         const auto fi = static_cast<float>(i);
-        const bool broken = (brokenSeals >> static_cast<uint32_t>(i) & 1U) != 0;
+        const bool lit = i < litTicks;
+        const bool broken = !lit && (brokenSeals >> static_cast<uint32_t>(i) & 1U) != 0;
         const float a = (t * banishedTickSpin + (1.0F - grow) * 260.0F + fi * 30.0F) * DEG2RAD;
         const Vector2 d{.x = std::cos(a), .y = std::sin(a)};
         const float length = r * (0.1F + 0.2F * hashNoise(fi * 3.1F + 1.0F)) * (broken ? 0.4F : 1.0F);
         const float width = r * (0.05F + 0.09F * hashNoise(fi * 5.7F + 2.0F));
-        const Color shade = ColorLerp(bone, dim, 0.75F * hashNoise(fi * 7.3F + 3.0F));
+        const Color shade = lit ? Palette::Crit : ColorLerp(bone, dim, 0.75F * hashNoise(fi * 7.3F + 3.0F));
         DrawLineEx(Vector2Add(center, Vector2Scale(d, r * 0.84F * spread)),
                    Vector2Add(center, Vector2Scale(d, (r * 0.84F + length) * spread)), width,
                    Fade(broken ? ColorLerp(dim, banishedVoid, 0.4F) : shade, grow));
@@ -102,17 +104,17 @@ void drawBanishedBody(Vector2 center, float size, float seed, float reveal, uint
     DrawCircleV(Vector2Subtract(center, Vector2Scale(toward, r * 0.07F)), r * 0.37F * grow, flesh);
 }
 
-// A tear the size of a tentacle: black, inside a turning broken ring of ash bone.
-void drawBanishedPortal(Vector2 position, float progress)
+// A tear, by default the size of a tentacle: black, inside a turning broken ring of ash bone.
+void drawBanishedPortal(Vector2 position, float progress, float fullRadius)
 {
-    const float radius = 34.0F * std::clamp(progress, 0.0F, 1.0F);
+    const float radius = fullRadius * std::clamp(progress, 0.0F, 1.0F);
     if (radius < 1.0F)
     {
         return;
     }
     const auto t = static_cast<float>(GetTime());
     DrawCircleV(position, radius, BLACK);
-    plateRing(position, radius, radius + 6.0F, 3, t * -90.0F, 34.0F, banishedBone);
+    plateRing(position, radius, radius + std::max(6.0F, fullRadius * 0.08F), 3, t * -90.0F, 34.0F, banishedBone);
     plateRing(position, radius * 0.5F, radius * 0.5F + 3.0F, 2, t * 140.0F, 70.0F, Fade(Palette::Crit, 0.6F));
 }
 
@@ -404,17 +406,54 @@ void drawBanishedTentacle(const Boss& boss, int32_t slot)
 }
 
 // The body's tentacles (it only has its body at the start and in the finale), drawn before the
-// body so they come out from behind it; paralysed ones hang limp, drained to dull bone.
+// body so they come out from behind it; paralysed ones hang limp, drained to dull bone. They have
+// no will left, but weight: they trail the body on a spring (banishedLean), more toward the tip,
+// and wrap round it when it whirls.
 void drawBanishedRestingArms(Vector2 center, const Boss& boss)
 {
     const auto instanceSeed = static_cast<float>(boss.instanceId);
+    const float whirling = std::clamp(std::abs(boss.banishedWhirlSpeed) / 6.0F, 0.0F, 1.0F);
     for (int32_t slot = 0; slot < Boss::banishedTentacleCount; slot++)
     {
         const auto idx = static_cast<size_t>(slot);
         const float hit = std::clamp(boss.banishedTentacleHitFlash.at(idx) / UpdateConstants::hitFlashDuration, 0.0F, 1.0F);
-        const bool limp = boss.banishedStaggered.at(idx);
-        drawBanishedStub(center, boss.size.x, instanceSeed, slot, (limp ? 0.5F : 1.0F) * boss.banishedReveal,
-                         limp ? ColorLerp(ColorLerp(banishedBone, banishedVoid, 0.6F), WHITE, hit) : banishedTendril);
+        // after a finale they stay limp until the body is gone; they come back through their portals
+        const bool limp = boss.banishedStaggered.at(idx) || (boss.banishedStage == 0 && boss.banishedFinaleDashes > 0);
+        const float reach = (limp ? banishedLimpReach : 1.0F) * boss.banishedReveal;
+        if (reach < 0.05F)
+        {
+            continue;
+        }
+        BanishedArm pts = banishedRestArm(center, boss.size.x, instanceSeed, slot, reach);
+        const float length = Vector2Distance(pts.front(), center) + boss.size.x * 0.88F * reach;
+        const float own = 0.8F + 0.4F * hashNoise(static_cast<float>(slot) * 3.7F); // no two weigh the same
+        for (size_t k = 0; k < pts.size(); k++)
+        {
+            const float f = static_cast<float>(k) / static_cast<float>(pts.size() - 1);
+            Vector2 from = Vector2Subtract(pts.at(k), center);
+            // A whirl pulls them out straight, the tips lagging behind the root.
+            const float along = Lerp(Vector2Distance(pts.front(), center), length, f);
+            const float angle = banishedArmAngle(slot);
+            from = Vector2Lerp(from, Vector2{.x = std::cos(angle) * along, .y = std::sin(angle) * along}, whirling * 0.7F);
+            from = Vector2Rotate(from, boss.banishedWhirl - boss.banishedWhirlSpeed * 0.07F * f);
+            const float before = Vector2Length(from);
+            from = Vector2Add(from, Vector2Scale(boss.banishedLean, own * f * std::sqrt(f)));
+            // They swing, they do not stretch: at most a little longer than they are.
+            pts.at(k) = Vector2Add(center, Vector2ClampValue(from, 0.0F, before * 1.25F + 1.0F));
+        }
+        drawBanishedArm(pts, boss.size.x * 0.04F, boss.size.x * 0.012F,
+                        limp ? ColorLerp(ColorLerp(banishedBone, banishedVoid, 0.6F), WHITE, hit) : banishedTendril);
+    }
+}
+
+// Three thin streaks behind the ship, `length` long.
+static void drawBanishedStreaks(Vector2 ship, Vector2 dir, float length)
+{
+    for (const float off : {-11.0F, 0.0F, 11.0F})
+    {
+        const Vector2 n{.x = -dir.y * off, .y = dir.x * off};
+        DrawLineEx(Vector2Add(ship, n), Vector2Add(Vector2Subtract(ship, Vector2Scale(dir, length * (off == 0 ? 1.0F : 0.7F))), n), 3.0F,
+                   Fade(Palette::Crit, 0.4F));
     }
 }
 
@@ -463,51 +502,84 @@ void drawBanishedToss(const Boss& boss, Vector2 ship)
         return;
     }
 
-    // The bat. swing: the heading it bends toward, curled back then whipped through. fold: extra curl.
-    float swing = -2.1F;
-    float fold = -1.3F;
-    if (boss.banishedTossPhase == 3)
+    // The bat. swing: the heading it bends toward, curled back then whipped through. fold: extra
+    // curl. Both 0: it lies straight up the ship's path, its club where the ship drifts to.
+    // cut: how much of it is still whole, from the root; beyond that the braid is torn open.
+    const auto left = [&](float span) { return std::clamp(boss.banishedTossTimer / span, 0.0F, 1.0F); };
+    float curl = 0;
+    float swing = 0;
+    float cut = 1;
+    float out = 1; // of the portal
+    const int32_t phase = boss.banishedTossPhase;
+    if (phase == 3)
     {
-        const float w = std::clamp(1.0F - boss.banishedTossTimer / banishedBatWindup, 0.0F, 1.0F);
-        const float eased = w * (2.0F - w);
-        swing *= eased;
-        fold *= eased;
+        const float w = 1.0F - left(banishedBatWindup);
+        curl = w * (2.0F - w);
     }
-    else if (boss.banishedTossPhase == 4)
+    else if (phase == 4)
     {
-        const float through = std::clamp(1.0F - boss.banishedTossTimer / banishedBatSwing, 0.0F, 1.0F);
-        swing = -2.1F + 2.6F * through;
-        fold = -1.3F * (1.0F - through);
+        const float through = 1.0F - left(banishedBatSwing);
+        curl = 1.0F - through * through;
     }
-    const bool limp = boss.banishedTossPhase == 5; // paralysed mid-curl, the ship shield-dashing through it
-    const float burst = limp ? std::clamp(1.0F - boss.banishedTossTimer / banishedBatBreak, 0.0F, 1.0F) : 0.0F;
-    const float aim = std::atan2(ship.y - anchor.y, ship.x - anchor.x);
-    const float length = banishedBatLength;
-    drawBanishedPortal(anchor, 1.0F);
+    else if (phase == 5)
+    {
+        const float through = 1.0F - left(banishedBatMeet);
+        curl = boss.banishedBatLean * (2.0F - boss.banishedBatLean) * (1.0F - through * through);
+        if (through > banishedStrikeCoil)
+        {
+            drawBanishedStreaks(ship, dir, 130.0F * (through - banishedStrikeCoil));
+        }
+    }
+    else if (phase == 6)
+    {
+        cut = std::clamp(-Vector2DotProduct(Vector2Subtract(ship, anchor), dir) / banishedBatLength, 0.0F, 1.0F);
+        drawBanishedStreaks(ship, dir, 170.0F * left(banishedBatCarve));
+    }
+    else if (phase == 7)
+    {
+        cut = 0;
+        out = left(banishedBatSettle);
+    }
+    else if (phase == 8)
+    {
+        out = left(banishedBatFling);
+        swing = 1.6F * (1.0F - out * out); // it follows through as the ship flies off, and is drawn in
+    }
+    swing += -2.1F * curl;
+    const float fold = -1.3F * curl;
+    const float aim = boss.banishedTossAngle + std::numbers::pi_v<float>;
+    const float length = banishedBatLength * (0.25F + 0.75F * out);
+    drawBanishedPortal(anchor, std::min(1.0F, out * 2.0F));
+    if (out <= 0)
+    {
+        return;
+    }
     Vector2 club = anchor;
     for (int32_t k = 0; k < 3; k++)
     {
         std::array<Vector2, 17> pts{};
         Vector2 at = anchor;
+        const float away = (static_cast<float>(k) - 1.0F) + (k == 1 ? 0.25F : 0.0F); // which way this strand is torn
         for (size_t i = 0; i < pts.size(); i++)
         {
             const float f = static_cast<float>(i) / static_cast<float>(pts.size() - 1);
-            const float heading = aim + swing * (0.35F + 0.65F * f) + fold * f * f;
+            const float torn = std::max(0.0F, f - cut);
+            const float heading = aim + swing * (0.35F + 0.65F * f) + fold * f * f + away * torn * 2.4F;
             const Vector2 n{.x = -std::sin(heading), .y = std::cos(heading)};
-            // three strands wound round one line
-            // (struck, the braid bursts apart: each strand is thrown off its own way)
-            const float wind = 11.0F * std::sin(f * 9.0F + static_cast<float>(k) * 2.094F + t * (limp ? 30.0F : 4.0F)) * (1.0F - f * 0.5F) +
-                               (static_cast<float>(k) - 1.0F) * 130.0F * burst * f;
-            pts.at(i) = Vector2Add(at, Vector2Scale(n, wind));
+            // three strands wound round one line; torn open they peel apart behind the ship and flail
+            const float wind = 11.0F * std::sin(f * 9.0F + static_cast<float>(k) * 2.094F + t * 4.0F) * (1.0F - f * 0.5F) +
+                               torn * 26.0F * std::sin(t * 22.0F + f * 7.0F + static_cast<float>(k) * 2.0F);
+            pts.at(i) = Vector2Add(at, Vector2Scale(n, wind * out));
             at = Vector2Add(at, Vector2{.x = std::cos(heading) * length / 16.0F, .y = std::sin(heading) * length / 16.0F});
         }
-        const Color strand = limp ? ColorLerp(banishedBone, banishedVoid, 0.5F) : ColorLerp(banishedTendril, banishedBone, 0.12F * static_cast<float>(k));
-        drawChain(pts, 30.0F, 16.0F, strand, ColorLerp(strand, banishedVoid, 0.45F));
+        const Color live = ColorLerp(banishedTendril, banishedBone, 0.12F * static_cast<float>(k));
+        const Color strand = ColorLerp(ColorLerp(banishedBone, banishedVoid, 0.5F), live, cut);
+        drawChain(pts, 30.0F * (0.4F + 0.6F * out), 16.0F * out, strand, ColorLerp(strand, banishedVoid, 0.45F));
         club = at;
     }
-    if (!limp)
+    if (cut >= 1.0F)
     {
-        DrawPoly(club, 4, 24.0F, t * 90.0F, Palette::Crit);
+        DrawPoly(club, 4, 24.0F * out, t * 90.0F, Palette::Crit); // shattered by the ship
     }
 }
 
@@ -525,13 +597,13 @@ static auto banishedGaze(const Boss& boss) -> BanishedGaze
 {
     const bool finale = boss.banishedStage == 1;
     const float timer = finale ? boss.banishedEyeTimer : boss.banishedGazeTimer;
-    const bool charging = finale ? boss.banishedFinaleMove == 3 : boss.banishedGazePhase == 1;
-    const bool firing = finale ? boss.banishedFinaleMove == 4 : boss.banishedGazePhase == 2;
+    const bool charging = finale ? boss.banishedFinaleMove == Boss::BanishedMove::gazeCharge : boss.banishedGazePhase == 1;
+    const bool firing = finale ? boss.banishedFinaleMove == Boss::BanishedMove::gazeFire : boss.banishedGazePhase == 2;
     return BanishedGaze{.charging = charging,
                         .firing = firing,
                         .track = std::clamp(1.0F - (timer - banishedGazeLock) / banishedGazeCharge, 0.0F, 1.0F),
                         .lock = std::clamp(1.0F - timer / banishedGazeLock, 0.0F, 1.0F),
-                        .life = std::clamp(1.0F - timer / banishedGazeFire, 0.0F, 1.0F)};
+                        .life = std::clamp(1.0F - timer / (finale ? boss.banishedFinaleSpan : banishedGazeFire), 0.0F, 1.0F)};
 }
 
 // The eye takes the size of what it is in: its body, or the background ring it looks out of.
@@ -546,7 +618,7 @@ static auto banishedEyeOpen(const Boss& boss) -> bool
 {
     const BanishedGaze gaze = banishedGaze(boss);
     return gaze.charging || gaze.firing ||
-           (boss.banishedStage == 1 && boss.banishedFinaleEyeDash && boss.banishedFinaleMove != 0);
+           (boss.banishedStage == 1 && boss.banishedFinaleEyeDash && boss.banishedFinaleMove != Boss::BanishedMove::hover);
 }
 
 // Tentacle stage: no body. The background ring it is in, lit, with twelve marks round it (one per
@@ -595,7 +667,29 @@ void drawBanishedShape(Vector2 center, const Boss& boss, Vector2 ship)
         drawBanishedRingEye(center, boss, ship);
         return;
     }
+    if (boss.banishedStage == 1 && boss.banishedFinaleMove == Boss::BanishedMove::thrashTell)
+    {
+        drawDangerCircle(center, banishedThrashRadius, 1.0F - boss.banishedEyeTimer / banishedThrashTell, Palette::Accent);
+    }
+    if (boss.banishedStage == 1 &&
+        (boss.banishedFinaleMove == Boss::BanishedMove::lungeTell || boss.banishedFinaleMove == Boss::BanishedMove::tearTell))
+    {
+        const float tell = std::clamp(1.0F - boss.banishedEyeTimer / boss.banishedFinaleSpan, 0.0F, 1.0F);
+        const Color lane = boss.banishedFinaleEyeDash ? Palette::Crit : Palette::Accent; // gold: the one to ram
+        drawDangerLane(center, boss.targetPosition, banishedDiscRadius, tell, false, lane); // under the body
+    }
+    if (boss.banishedTear > 0)
+    {
+        drawBanishedPortal(boss.banishedTossAnchor, boss.banishedTear, banishedDiscRadius * 1.35F); // behind it
+    }
     drawBanishedRestingArms(center, boss);
+    if (boss.banishedReveal <= 0)
+    {
+        return;
+    }
+    const int32_t lit = boss.banishedStage == 1 && !boss.banishedRammed
+                            ? Boss::banishedTentacleCount * (banishedFinaleMoves - boss.banishedFinaleLeft) / banishedFinaleMoves
+                            : 0;
     uint32_t broken = 0;
     for (int32_t i = 0; i < Boss::banishedTentacleCount; i++)
     {
@@ -604,26 +698,22 @@ void drawBanishedShape(Vector2 center, const Boss& boss, Vector2 ship)
     drawBanishedBody(center, boss.size.x, static_cast<float>(boss.instanceId), boss.banishedReveal, broken,
                      banishedEyeOpen(boss) ? 1.0F : 0.0F,
                      std::clamp(boss.hitFlashTimer / UpdateConstants::hitFlashDuration, 0.0F, 1.0F),
-                     std::atan2(ship.y - center.y, ship.x - center.x));
+                     std::atan2(ship.y - center.y, ship.x - center.x), lit);
 }
 
-// The lane a finale dash will take, the Doom Gaze (charging, aiming and firing), and the open
+// The ship's streak as it rams, the Doom Gaze (charging, aiming and firing), and the open
 // eye (matte pale gold, a broken iris ring turning in it, the pupil on the ship).
 void drawBanishedEye(const Boss& boss, Vector2 lookAt)
 {
     const Vector2 pos{.x = boss.position.x + boss.size.x / 2, .y = boss.position.y + boss.size.y / 2};
     const auto t = static_cast<float>(GetTime());
-    const int32_t move = boss.banishedStage == 1 ? boss.banishedFinaleMove : 0;
     const BanishedGaze gaze = banishedGaze(boss);
     const float radius = banishedEyeRadius(boss) * std::clamp(boss.banishedReveal, 0.0F, 1.0F);
-    if (move == 1 || move == 2)
+    const int32_t move = boss.banishedStage == 1 ? boss.banishedFinaleMove : Boss::BanishedMove::hover;
+    if (move == Boss::BanishedMove::rammed)
     {
-        const Vector2 dir = Vector2Normalize(boss.chargeVelocity);
-        const float left = move == 1 ? banishedDashTravel : std::max(0.0F, boss.banishedEyeTimer) * banishedDashSpeed;
-        const Vector2 to = Vector2Add(pos, Vector2Scale(dir, left));
-        const float tell = move == 1 ? 1.0F - boss.banishedEyeTimer / banishedDashTell : 1.0F;
-        const Color lane = boss.banishedFinaleEyeDash ? Palette::Crit : Palette::Accent; // gold: the one to ram
-        drawDangerLane(pos, to, banishedDiscRadius, tell, false, lane);
+        drawBanishedStreaks(lookAt, Vector2Normalize(Vector2Subtract(pos, lookAt)),
+                            150.0F * std::max(0.0F, 1.0F - boss.banishedTossTimer / banishedEyeRamTime - banishedStrikeCoil));
     }
     if (!banishedEyeOpen(boss))
     {

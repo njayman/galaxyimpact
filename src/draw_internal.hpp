@@ -129,7 +129,7 @@ void drawBeamCharge(Vector2 at, float radius, float progress, float lock, Color 
 void drawBeam(Vector2 from, Vector2 to, float width, float life, Color color);
 void drawBanishedEye(const Boss& boss, Vector2 lookAt);
 void drawBanishedBody(Vector2 center, float size, float seed, float reveal, uint32_t brokenSeals, float eyeGlow,
-                      float flash, float facing);
+                      float flash, float facing, int32_t litTicks = 0);
 void drawBanishedStub(Vector2 center, float size, float instanceSeed, int32_t slot, float reach, Color color);
 void drawBanishedRealm(const GameplayState& run);
 void drawRealmTunnel(const GameplayState& run);
@@ -212,7 +212,7 @@ void drawWreckwormSegmentGun(Vector2 center, float radius, Vector2 aim, float ex
 void drawWreckwormSegmentShape(Vector2 center, float radius, float seed, Color baseColor, bool armor, float spinDeg, Vector2 spineDir, float damage);
 void drawKrakenPortal(Vector2 portal, float t, float open = 1.0F);
 void drawKrakenRope(const std::array<Vector2, Boss::krakenRopePoints>& pts, float rootWidth, float tipWidth, float alpha);
-void drawBanishedPortal(Vector2 position, float progress);
+void drawBanishedPortal(Vector2 position, float progress, float fullRadius = 34.0F);
 void drawQteArrow(Vector2 center, Vector2 dir, float size, Color color);
 void drawQteKeycap(const Game& game, const char* label, Vector2 center, float width, float press, Color color);
 void drawQteMouse(Vector2 center, bool left, bool right, float press, Color color);

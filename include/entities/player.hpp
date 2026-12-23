@@ -86,6 +86,9 @@ class Bullet
     int pierceRemaining = 0;
     int ricochetRemaining = 0;
     uint32_t ricochetLastHit = 0; // Enemy::id bounced off last; never re-hit in a row
+    uint32_t ricochetTarget = 0;  // Enemy::id it is bouncing to; the shot steers after it until it hits
+    bool ricochetOffBoss = false; // already hit a boss: flies clear of it
+    float bouncePop = 0;          // seconds left of the swell drawn on a bounce
     float splashRadius = 0;
     DamageSource source = DamageSource::Forward;
     bool ricochetThenPhase = false;
@@ -96,8 +99,8 @@ class Bullet
     // Distance flown since leaving the nose (accumulated, so a wormhole jump doesn't count);
     // the bolt grows out of the nose by this much instead of appearing through the hull.
     float traveled = 0;
-    // Laser bolts phase through enemies, hitting each once. ponytail: fixed ring of 64, plenty
-    // for a bolt crossing a crowd (it overlaps an enemy for a few frames).
+    // Laser bolts phase through enemies, hitting each once; bouncing shots note theirs here too.
+    // ponytail: fixed ring of 64, plenty for a bolt crossing a crowd (it overlaps an enemy for a few frames).
     std::array<uint32_t, 64> phasedThrough{};
     uint8_t phasedCount = 0;
     bool evolved = false; // from an evolved weapon: its colour and a sharper shape

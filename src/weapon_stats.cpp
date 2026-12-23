@@ -327,6 +327,10 @@ auto estimatePlayerDps(const Game& game) -> float
         case WeaponType::Forward:
             hitsPerCooldown = 1.0F + static_cast<float>(ricochetLevel(game.run)) + (w.evolved ? 2.0F : 0.0F);
             break;
+        case WeaponType::Ricochet:
+            // A disc rarely finds a target for every bounce; count half.
+            hitsPerCooldown = ricochetDiscDamageMult * (1.0F + static_cast<float>(w.level + ricochetDiscExtraBounces) / 2);
+            break;
         case WeaponType::Orbit:
             hitsPerCooldown = static_cast<float>(orbitBladeCount(w.level)) * continuousDpsMultiplier;
             break;

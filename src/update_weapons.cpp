@@ -424,6 +424,18 @@ void updateWeapons(Game& game, float deltaTime)
             break;
         }
         case WeaponType::Ricochet:
+            game.run.bullets.push_back(
+                Bullet{.position = game.run.player.position,
+                       .velocity = Vector2Scale(aimAtMouse(game), projectileSpeed * currentShip(game).bulletSpeedMult),
+                       .radius = ricochetDiscRadius,
+                       .color = weaponColor(w.type),
+                       .active = true,
+                       .damage = std::max(1, static_cast<int32_t>(static_cast<float>(weaponDamage(game, w.level)) *
+                                                                  ricochetDiscDamageMult)),
+                       .ricochetRemaining = w.level + ricochetDiscExtraBounces,
+                       .source = DamageSource::Ricochet});
+            playSFX(game, game.resources.sounds.shoot);
+            break;
         case WeaponType::FollowerDrone:
         case WeaponType::LaserDrone:
         case WeaponType::Flamethrower:

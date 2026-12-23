@@ -332,6 +332,7 @@ enum class QteKind : std::uint8_t
 };
 void bossQteBegin(GameplayState& run, int32_t bossId, QteKind kind);
 void bossQteEnd(GameplayState& run);
+void clearQtePlayerPose(Player& player);
 auto bossQteCanStart(const GameplayState& run, QteKind kind) -> bool;
 auto qteSlotFree(const GameplayState& run) -> bool;
 void qteBeginFinisher(Game& game);

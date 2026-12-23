@@ -521,7 +521,7 @@ constexpr float gravityWellDuration = 2.0F;
 constexpr float gravityWellFanSpinMult = 7.0F;
 
 constexpr std::array<float, static_cast<size_t>(WeaponType::Count)> weaponBaseCooldown{
-    0.38F, 0.85F, 1.0F, 0.7F, 0.6F, 1.5F, 0.0F, 0.0F, 0.0F, 0.9F, 1.8F, 1.0F, 6.0F, 0.0F, 2.0F, 0.2F};
+    0.38F, 0.85F, 1.0F, 0.7F, 0.6F, 1.5F, 1.1F, 0.0F, 0.0F, 0.9F, 1.8F, 1.0F, 6.0F, 0.0F, 2.0F, 0.2F};
 
 constexpr float droneMeleeRange = 60.0F;
 constexpr float droneAttackIntervalBase = 0.6F;
@@ -553,6 +553,12 @@ constexpr float chainLightningJumpRange = 400.0F; // between targets
 constexpr float chainLightningBoltLife = 0.3F;
 
 constexpr float forwardDamageMult = 0.5F;
+// Ricochet: its own disc, bouncing level + this many times.
+constexpr int32_t ricochetDiscExtraBounces = 2;
+constexpr float ricochetDiscDamageMult = 0.8F;
+constexpr float ricochetDiscRadius = 12.0F;
+constexpr float ricochetRange = 450.0F; // a bounce only reaches this far
+constexpr float ricochetPopTime = 0.15F;
 // Laser Shots: each shot is a barrage of thin comet streaks that phase through enemies (each
 // enemy hit once). Evolved (Heavy Streaks): twice the streaks, longer, pink and harder hitting.
 // ponytail: tuned by hand above Forward's single-target dps; re-run tools/balance_sim.
@@ -728,7 +734,8 @@ constexpr float ricochetStraferSpin = 0.35F;     // rad/s they drift round the s
 constexpr float ricochetRelaySpeed = 9.0F;   // px per frame
 constexpr float ricochetRelayRestart = 1.0F; // a lost relay bullet relaunches after this
 constexpr float ricochetRelayHopBeat = 0.5F; // pause after a bullet lands before the next one
-constexpr float ricochetCatcherGlideSpeed = 900.0F; // px per second the catcher glides round the ship
+constexpr float ricochetCatcherGlideSpeed = 1100.0F; // px per second at most toward its spot on the oval
+constexpr float ricochetCatcherTurn = 1.15F; // rad/s the catcher goes round to the far side (slower than the glide)
 constexpr float ricochetCatcherFireTolerance = 6.0F; // fire once the catcher is this close to its spot
 // round(wave * 2 / 10), but 2 while that is under 10.
 constexpr auto ricochetStraferMax(int32_t wave) -> int32_t
@@ -801,26 +808,47 @@ constexpr float banishedTossFlight = 0.6F;
 constexpr float banishedTossDistMin = 1000.0F;
 constexpr float banishedTossDistMax = 1400.0F;
 constexpr float banishedBatDist = 700.0F;    // the bat's portal, ahead of where the last throw's flight ends
-constexpr float banishedBatMiss = 110.0F;    // the ship is still this far short of the portal when the bat lands
+constexpr float banishedBatMiss = 305.0F;    // the ship is this far short of the portal when the bat lands: right at its club
 constexpr float banishedBatLength = 300.0F;
-constexpr float banishedBatBreak = 0.35F;    // the shield dash through the bat
+constexpr float banishedBatMeet = 0.36F;     // answered: the ship braces, then dashes at the club as it swings in
+constexpr float banishedStrikeCoil = 0.4F;   // share of that (and of the eye ram) spent bracing
+constexpr float banishedBatCarve = 0.5F;     // it tears through the bat from the club to the root
+constexpr float banishedBatSettle = 0.4F;    // the torn strands fall back into the portal
+constexpr float banishedBatFling = 0.45F;    // missed: the ship is knocked away
+constexpr float banishedBatFlingDist = 330.0F;
 constexpr float banishedBatThrough = 220.0F; // the ship comes out this far beyond the bat's portal
 constexpr float banishedBatWindup = 1.3F;
 constexpr float banishedBatPrompt = 0.7F;    // the shield+dash prompt shows for the end of the wind-up
 constexpr float banishedBatSwing = 0.25F;
 constexpr int32_t banishedBatDamage = 3; // like every hit in the game it is scaled by the wave: x5 or more here
 // Finale
-constexpr int32_t banishedFinaleMovesMin = 10;
-constexpr int32_t banishedFinaleMovesMax = 12;
-constexpr float banishedFinaleGap = 0.35F;
+constexpr int32_t banishedFinaleMoves = 9;       // a chain of lunges counts as one; the last is the open eye
+constexpr std::array<float, 3> banishedFinaleGap{0.8F, 0.6F, 0.45F}; // hovering between moves, by act (a third of the moves each)
 constexpr int32_t banishedFinaleRetryMoves = 3; // the open eye was missed: moves until it comes again
-constexpr float banishedEyeRamTime = 0.3F;
-constexpr int32_t banishedFinaleDashChance = 60; // percent of moves; the rest are beams
-constexpr int32_t banishedFinaleQteEvery = 3;    // every third dash carries a dodge prompt
-constexpr float banishedDashStart = 900.0F;      // it comes from this far off, from any side
-constexpr float banishedDashTell = 0.8F;
-constexpr float banishedDashSpeed = 1700.0F;
-constexpr float banishedDashTravel = 1900.0F;
+constexpr float banishedEyeRamTime = 0.42F;
+constexpr int32_t banishedFinaleQteEvery = 3;    // every third lunge carries a dodge prompt
+constexpr float banishedFinalePrompt = 0.8F;     // seconds to answer; it starts as the body is about to hit
+constexpr float banishedPromptDist = 330.0F;
+constexpr float banishedEmergeTime = 1.7F;       // out of its tear, tentacles last
+constexpr float banishedHoverDist = 430.0F;      // it keeps about this far off between moves
+constexpr float banishedHoverSpeed = 520.0F;
+constexpr std::array<float, 3> banishedDashTell{0.9F, 0.75F, 0.65F}; // it draws back and the lane shows, by act
+constexpr float banishedDashChainTell = 0.55F;   // the second and third lunge of a chain
+constexpr float banishedDashEyeTell = 1.1F;
+constexpr float banishedDashLock = 0.28F;        // the lane stops following the ship this long before the lunge
+constexpr float banishedDashPullback = 130.0F;   // px per second it draws back while it aims
+constexpr float banishedDashOvershoot = 380.0F;  // it runs this far past where the ship was
+constexpr float banishedTearIn = 0.45F;          // it drops into a tear
+constexpr float banishedTearTell = 0.8F;         // another opens beside the ship: it will lunge out of it
+constexpr float banishedThrashTell = 0.75F;      // near ship: its dead tentacles whirl
+constexpr float banishedThrashTime = 0.7F;
+constexpr float banishedThrashRadius = 380.0F;   // as far as they reach (banishedLimpReach)
+constexpr float banishedThrashNear = 340.0F;     // the ship within this may draw a thrash
+constexpr float banishedLimpReach = 0.56F;       // a paralysed tentacle's length, against a live one
+constexpr float banishedStaggerTime = 0.9F;      // a blocked lunge throws it back
+constexpr float banishedRammedTime = 1.4F;       // and the ram into its eye, longer
+constexpr float banishedGazeSweepFire = 1.3F;    // from the second act the beam lasts and turns after the ship
+constexpr float banishedGazeSweepRate = 0.4F;    // radians a second
 constexpr int32_t banishedDashDamage = 2;
 constexpr float banishedGazeDist = 420.0F;       // it stands this far off to fire
 constexpr float banishedGazeCharge = 0.9F;       // the eye tracks the ship

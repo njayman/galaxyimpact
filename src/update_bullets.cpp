@@ -103,6 +103,92 @@ auto bulletDamageVsLarge(const Bullet& bullet) -> int32_t
     return bullet.source == DamageSource::Nerve ? nerveBurstDamage / nerveStormStreaks
                                                 : bullet.damage;
 }
+
+void noteHit(Bullet& bullet, uint32_t enemyId)
+{
+    bullet.phasedThrough.at(bullet.phasedCount % bullet.phasedThrough.size()) = enemyId;
+    bullet.phasedCount++;
+}
+
+auto alreadyHit(const Bullet& bullet, uint32_t enemyId) -> bool
+{
+    return std::ranges::find(bullet.phasedThrough, enemyId) != bullet.phasedThrough.end();
+}
+
+// Sends the shot to the nearest enemy in reach, one it hasn't hit yet if there is any; with no enemy
+// left, to a boss it hasn't hit. False: nowhere to bounce, the shot is unchanged.
+auto bounceBullet(const GameplayState& run, Bullet& bullet) -> bool
+{
+    if (bullet.ricochetRemaining <= 0)
+    {
+        return false;
+    }
+    const Enemy* best = nullptr;
+    float bestDist = 0;
+    for (const Enemy& enemy : run.enemies)
+    {
+        if (!enemy.active || enemy.phased || enemy.id == bullet.ricochetLastHit)
+        {
+            continue;
+        }
+        const float gap = Vector2Distance(bullet.position, enemy.position);
+        // An enemy hit before ranks behind every fresh one.
+        const float dist = gap + (alreadyHit(bullet, enemy.id) ? ricochetRange : 0.0F);
+        if (gap <= ricochetRange && (best == nullptr || dist < bestDist))
+        {
+            best = &enemy;
+            bestDist = dist;
+        }
+    }
+
+    std::optional<Vector2> to;
+    if (best != nullptr)
+    {
+        to = best->position;
+    }
+    else if (!bullet.ricochetOffBoss)
+    {
+        bestDist = ricochetRange;
+        for (const Boss& boss : run.bosses)
+        {
+            const Vector2 center = Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F));
+            const float dist = Vector2Distance(bullet.position, center);
+            // The Kraken and the Banished take no hits on the body most of the time.
+            if (boss.health > 0 && !boss.isKraken && !boss.isBanished && dist <= bestDist)
+            {
+                to = center;
+                bestDist = dist;
+            }
+        }
+    }
+    if (!to.has_value())
+    {
+        return false;
+    }
+    bullet.velocity = Vector2Scale(Vector2Normalize(Vector2Subtract(*to, bullet.position)),
+                                   Vector2Length(bullet.velocity));
+    bullet.ricochetTarget = best != nullptr ? best->id : 0;
+    bullet.ricochetRemaining--;
+    bullet.bouncePop = ricochetPopTime;
+    return true;
+}
+
+// A bounced shot follows its target, so a moving enemy can't slip out from under the bounce.
+void steerBounce(const GameplayState& run, Bullet& bullet)
+{
+    if (bullet.ricochetTarget == 0)
+    {
+        return;
+    }
+    const auto target = std::ranges::find(run.enemies, bullet.ricochetTarget, &Enemy::id);
+    if (target == run.enemies.end() || !target->active || target->phased)
+    {
+        bullet.ricochetTarget = 0; // gone: fly straight on
+        return;
+    }
+    bullet.velocity = Vector2Scale(Vector2Normalize(Vector2Subtract(target->position, bullet.position)),
+                                   Vector2Length(bullet.velocity));
+}
 } // namespace
 
 void updateBullets(Game& game, float deltaTime)
@@ -114,6 +200,8 @@ void updateBullets(Game& game, float deltaTime)
             continue;
         }
 
+        bullet.bouncePop = std::max(0.0F, bullet.bouncePop - deltaTime);
+        steerBounce(game.run, bullet);
         bullet.position =
             Vector2Add(bullet.position, Vector2Scale(bullet.velocity, deltaTime * frameScale));
         bullet.traveled += Vector2Length(bullet.velocity) * deltaTime * frameScale;
@@ -121,7 +209,7 @@ void updateBullets(Game& game, float deltaTime)
 
         for (auto& boss : game.run.bosses)
         {
-            if (!bullet.active || boss.health <= 0)
+            if (!bullet.active || boss.health <= 0 || bullet.ricochetOffBoss)
             {
                 continue;
             }
@@ -161,6 +249,8 @@ void updateBullets(Game& game, float deltaTime)
                 const int32_t bossDamage = bulletDamageVsLarge(bullet);
                 damageBoss(game, boss, bossDamage, true, bullet.source == DamageSource::Railgun);
                 recordDamage(game.run, bullet.source, bossDamage);
+                bullet.ricochetOffBoss = true;
+                bullet.active = bounceBullet(game.run, bullet);
             }
         }
 
@@ -171,7 +261,7 @@ void updateBullets(Game& game, float deltaTime)
             {
                 // Laser bolts shatter rocks and fly on, as they phase through enemies; a wide arc
                 // would otherwise vanish whenever any part of an arm brushed a rock.
-                bullet.active = bullet.streak > 0;
+                bullet.active = bullet.streak > 0 || bounceBullet(game.run, bullet);
                 asteroid.active = false;
                 game.run.score += asteroidScore(asteroid.tier);
                 breakAsteroid(game.run, asteroid);
@@ -196,7 +286,7 @@ void updateBullets(Game& game, float deltaTime)
             auto& enemy = game.run.enemies.at(j);
             if (!bullet.active || !enemy.active || enemy.phased ||
                 (bullet.ricochetLastHit != 0 && enemy.id == bullet.ricochetLastHit) ||
-                std::ranges::find(bullet.phasedThrough, enemy.id) != bullet.phasedThrough.end())
+                (enemy.id != bullet.ricochetTarget && alreadyHit(bullet, enemy.id)))
             {
                 continue;
             }
@@ -228,6 +318,10 @@ void updateBullets(Game& game, float deltaTime)
                     {
                         recordWeaponKill(game, WeaponType::LaserShots);
                     }
+                    else if (bullet.source == DamageSource::Ricochet)
+                    {
+                        recordWeaponKill(game, WeaponType::Ricochet);
+                    }
                     else if (bullet.source == DamageSource::Nerve)
                     {
                         recordDashOrNerveKill(game);
@@ -243,9 +337,7 @@ void updateBullets(Game& game, float deltaTime)
                 if (bullet.streak > 0)
                 {
                     // Laser bolt: phases on through, never hitting this enemy again.
-                    bullet.phasedThrough.at(bullet.phasedCount % bullet.phasedThrough.size()) =
-                        hit.id;
-                    bullet.phasedCount++;
+                    noteHit(bullet, hit.id);
                 }
                 else if (bullet.pierceRemaining > 0)
                 {
@@ -254,18 +346,11 @@ void updateBullets(Game& game, float deltaTime)
                 }
                 else if (bullet.ricochetRemaining > 0)
                 {
-
-                    if (const auto next =
-                            nearestEnemyExcluding(game.run, bullet.position, hit.position);
-                        next.has_value())
-                    {
-                        bullet.velocity =
-                            Vector2Scale(Vector2Normalize(Vector2Subtract(*next, bullet.position)),
-                                         Vector2Length(bullet.velocity));
-                        bullet.ricochetRemaining--;
-                    }
                     // No bounce target: keep flying straight, past the enemy just hit.
                     bullet.ricochetLastHit = hit.id;
+                    bullet.ricochetTarget = 0;
+                    noteHit(bullet, hit.id);
+                    bounceBullet(game.run, bullet);
                     break;
                 }
                 else if (bullet.phasing)
@@ -275,11 +360,14 @@ void updateBullets(Game& game, float deltaTime)
                 else if (bullet.ricochetThenPhase)
                 {
                     bullet.phasing = true;
+                    bullet.ricochetTarget = 0;
                 }
                 else if (bullet.ricochetLastHit != 0)
                 {
                     // Bounces spent: the shot goes on through, hitting each enemy it passes once.
                     bullet.ricochetLastHit = hit.id;
+                    bullet.ricochetTarget = 0;
+                    noteHit(bullet, hit.id);
                 }
                 else
                 {
