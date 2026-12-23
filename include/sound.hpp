@@ -13,6 +13,12 @@ constexpr float baseVolume = 0.6F;
 constexpr size_t biomeCount = 4;
 }
 
+// Volumes the mix guard in playSFX() needs again, to soften a sound that keeps repeating.
+constexpr float sfxBusVolume = 0.7F; // every SFX sits under the BGM (base layer 0.6)
+constexpr float defaultSfxVolume = 0.35F;
+constexpr float shootSfxVolume = 0.08F;
+constexpr float homingSfxVolume = 0.16F;
+
 struct Sounds
 {
     Sound shoot;

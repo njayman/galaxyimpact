@@ -73,6 +73,12 @@ constexpr float dpsHealthScaleCap = 3.0F;
 
 constexpr double sfxThrottleInterval = 0.045;
 constexpr int sfxMaxVoices = 5; // other SFX allowed to be sounding when a new one starts
+// Crowd sounds (shots, launches, explosions, breaking rocks) come nonstop in a busy fight.
+constexpr int sfxMaxCrowdVoices = 2;             // of them at once, the new one included
+constexpr double sfxCrowdThrottleInterval = 0.12; // each at most about 8 times a second
+constexpr float sfxSoftenPerPlay = 0.12F;        // each repeat is this much quieter...
+constexpr float sfxSoftenRecovery = 0.4F;        // ...and this much comes back per second
+constexpr float sfxSoftenFloor = 0.5F;
 constexpr float regenRate = 0.4F;
 constexpr float overchargeDuration = 8.0F;
 constexpr float overdriveDuration = 8.0F;

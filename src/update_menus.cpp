@@ -433,6 +433,38 @@ void playMenuSounds(Game& game, int32_t newIndex, bool confirmed)
     }
 }
 
+namespace
+{
+auto sameSound(const Sound& a, const Sound& b) -> bool { return a.stream.buffer == b.stream.buffer; }
+
+// The base volume of a crowd sound; nothing for every other sound.
+auto crowdSoundVolume(const Sounds& sounds, const Sound& sound) -> std::optional<float>
+{
+    if (sameSound(sound, sounds.shoot))
+    {
+        return shootSfxVolume;
+    }
+    if (sameSound(sound, sounds.homingLaunch))
+    {
+        return homingSfxVolume;
+    }
+    if (sameSound(sound, sounds.explosion) || sameSound(sound, sounds.rockBreak))
+    {
+        return defaultSfxVolume;
+    }
+    return std::nullopt;
+}
+
+// Sounds the player must hear, however busy the fight: warnings, being hit, QTE and Nerve cues.
+auto isPrioritySound(const Sounds& sounds, const Sound& sound) -> bool
+{
+    const std::array priority{sounds.bossWindUp,   sounds.hit,         sounds.critical, sounds.nerveCharge,
+                              sounds.nerveRelease, sounds.nerveFizzle, sounds.debuff,   sounds.victory,
+                              sounds.defeat};
+    return std::ranges::any_of(priority, [&](const Sound& s) { return sameSound(s, sound); });
+}
+} // namespace
+
 void playSFX(Game& game, Sound sound)
 {
     if (!game.resources.settings.soundOn)
@@ -442,17 +474,21 @@ void playSFX(Game& game, Sound sound)
 
     // Mix guard. A raylib Sound is one voice (replaying restarts it), so this throttles each sound
     // and caps how many different ones sound at once: busy scenes cannot stack into clipping or bury the BGM.
-    // ponytail: no priorities, a late sound is simply dropped; add a priority flag if a boss tell ever goes missing.
+    // Crowd sounds share a smaller cap and soften as they repeat; priority sounds skip the cap.
     struct Voice
     {
         Sound sound{};
         double lastPlayTime = -1000.0;
+        float loudness = 1.0F;
     };
     static std::array<Voice, 48> voices{};
 
+    const Sounds& sounds = game.resources.sounds;
+    const std::optional<float> crowdVolume = crowdSoundVolume(sounds, sound);
     const double now = GetTime();
     Voice* slot = nullptr;
     int playing = 0;
+    int crowdPlaying = 0;
     for (auto& voice : voices)
     {
         if (voice.sound.stream.buffer == nullptr)
@@ -460,17 +496,21 @@ void playSFX(Game& game, Sound sound)
             slot = slot != nullptr ? slot : &voice;
             break;
         }
-        if (voice.sound.stream.buffer == sound.stream.buffer)
+        if (sameSound(voice.sound, sound))
         {
             slot = &voice;
         }
         else if (IsSoundPlaying(voice.sound))
         {
             playing++;
+            crowdPlaying += crowdSoundVolume(sounds, voice.sound).has_value() ? 1 : 0;
         }
     }
-    const bool known = slot != nullptr && slot->sound.stream.buffer == sound.stream.buffer;
-    if ((known && now - slot->lastPlayTime < sfxThrottleInterval) || playing >= sfxMaxVoices)
+    const bool known = slot != nullptr && sameSound(slot->sound, sound);
+    const double sinceLast = known ? now - slot->lastPlayTime : 1000.0;
+    const bool full = crowdVolume.has_value() ? crowdPlaying >= sfxMaxCrowdVoices || playing >= sfxMaxVoices
+                                              : playing >= sfxMaxVoices && !isPrioritySound(sounds, sound);
+    if (sinceLast < (crowdVolume.has_value() ? sfxCrowdThrottleInterval : sfxThrottleInterval) || full)
     {
         return;
     }
@@ -478,6 +518,12 @@ void playSFX(Game& game, Sound sound)
     {
         slot->sound = sound;
         slot->lastPlayTime = now;
+        if (crowdVolume.has_value())
+        {
+            slot->loudness = std::min(1.0F, slot->loudness + static_cast<float>(sinceLast) * sfxSoftenRecovery);
+            SetSoundVolume(sound, *crowdVolume * sfxBusVolume * slot->loudness);
+            slot->loudness = std::max(sfxSoftenFloor, slot->loudness - sfxSoftenPerPlay);
+        }
     }
     PlaySound(sound);
 }

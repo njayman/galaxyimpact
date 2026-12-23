@@ -732,9 +732,6 @@ auto loadMusicFromSamples(std::vector<std::byte>& wavStorage,
     return music;
 }
 
-constexpr float defaultSfxVolume = 0.35F;
-constexpr float sfxBusVolume = 0.7F; // every SFX sits under the BGM (base layer 0.6)
-
 auto loadSoundFromSamples(const std::vector<float>& samples,
                           float volume = defaultSfxVolume) -> Sound
 {
@@ -968,7 +965,7 @@ auto generateNerveFizzleSfx() -> std::vector<float>
 auto LoadSounds() -> Sounds
 {
     Sounds sounds{};
-    sounds.shoot = loadSoundFromSamples(generateShootSfx(), 0.08F);
+    sounds.shoot = loadSoundFromSamples(generateShootSfx(), shootSfxVolume);
     sounds.hit = loadSoundFromSamples(generateHitSfx());
     sounds.explosion = loadSoundFromSamples(generateExplosionSfx());
     sounds.menuMove = loadSoundFromSamples(generateMenuMoveSfx());
@@ -978,7 +975,7 @@ auto LoadSounds() -> Sounds
     sounds.critical = loadSoundFromSamples(generateCriticalSfx());
     sounds.bossWindUp = loadSoundFromSamples(generateBossWindUpSfx());
     sounds.beamFire = loadSoundFromSamples(generateBeamFireSfx());
-    sounds.homingLaunch = loadSoundFromSamples(generateHomingLaunchSfx(), 0.16F);
+    sounds.homingLaunch = loadSoundFromSamples(generateHomingLaunchSfx(), homingSfxVolume);
     sounds.spreadBurst = loadSoundFromSamples(generateSpreadBurstSfx());
     sounds.slamBoom = loadSoundFromSamples(generateSlamBoomSfx());
     sounds.nerveCharge = loadSoundFromSamples(generateNerveChargeSfx());
