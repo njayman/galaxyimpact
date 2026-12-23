@@ -261,9 +261,9 @@ static void drawBanishedAttack(const Boss& boss, int32_t slot, const BanishedArm
     const int32_t phase = boss.banishedPhase.at(idx);
     const auto t = static_cast<float>(GetTime());
     const float seed = static_cast<float>(boss.instanceId) * 7.0F + static_cast<float>(slot) * 13.0F;
-    const bool big = boss.banishedAttackKind.at(idx) == 4;
-    const bool hurl = boss.banishedAttackKind.at(idx) == 3;
-    const bool grab = boss.banishedAttackKind.at(idx) == 2 || hurl || big; // the hurl holds its enemy in the same claw
+    const bool big = boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::bigGrab;
+    const bool hurl = boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::hurl;
+    const bool grab = boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::grab || hurl || big; // the hurl holds its enemy in the same claw
     const bool portalled = boss.banishedIsFar.at(idx);
     const float scale = big ? 1.7F : 1.0F;
     const Vector2 anchor = boss.banishedAnchor.at(idx);
@@ -276,7 +276,9 @@ static void drawBanishedAttack(const Boss& boss, int32_t slot, const BanishedArm
     {
         const BanishedArm pts = blendBanishedArm(rest, shape, k);
         drawBanishedArm(pts, 24.0F * scale, 9.0F * scale, banishedTendril);
-        banishedTip(pts.back(), banishedArmHeading(pts), open, Fade(tipColor, rest != nullptr ? k : 1.0F), grab, scale);
+        // the plain grab's claw is outsized, so it never passes for a pierce
+        const float claw = grab && !hurl && !big ? 1.7F : 1.0F;
+        banishedTip(pts.back(), banishedArmHeading(pts), open, Fade(tipColor, rest != nullptr ? k : 1.0F), grab, scale * claw);
         return pts.back();
     };
 
@@ -339,7 +341,8 @@ static void drawBanishedAttack(const Boss& boss, int32_t slot, const BanishedArm
             pts.at(i) = Vector2Add(anchor, Vector2Add(Vector2Scale(aimDir, reach * f), Vector2Scale(side, off * out * scale)));
         }
         const Color hot = ColorLerp(Palette::Crit, WHITE, lock * (0.5F + 0.5F * std::sin(t * 40.0F)));
-        const Vector2 point = show(pts, wake, grab ? 0.25F + 0.75F * lock : 0.0F, hot);
+        const float shut = big ? 0.25F : 0.55F; // how open the claw starts
+        const Vector2 point = show(pts, wake, grab ? Lerp(shut, 1.0F, lock) : 0.0F, hot);
         if (!grab && lock > 0)
         {
             // the line it will take
@@ -395,13 +398,197 @@ static void drawBanishedAttack(const Boss& boss, int32_t slot, const BanishedArm
     }
 }
 
+// The attacks with a shape of their own (boss_banished_tentacles.cpp): what is drawn is what hits.
+static void drawBanishedSweep(const Boss& boss, int32_t slot)
+{
+    const auto idx = static_cast<size_t>(slot);
+    const Vector2 anchor = boss.banishedAnchor.at(idx);
+    const float progress = 1.0F - boss.banishedTimer.at(idx) / banishedSweepWindup;
+    if (progress <= 0)
+    {
+        return; // the second of a pair, still to come
+    }
+    if (boss.banishedPhase.at(idx) == 1)
+    {
+        const float aim = boss.banishedAimAngle.at(idx);
+        const float arc = boss.banishedSweepSide.at(idx) * banishedSweepHalfArc;
+        drawDangerFan(anchor, banishedSweepReach, aim - arc, aim + arc, progress, Palette::Accent);
+    }
+    drawBanishedPortal(anchor, std::min(1.0F, progress * 5.0F), 44.0F);
+    const BanishedArm arm = banishedSweepArm(boss, slot);
+    if (Vector2Distance(arm.front(), arm.back()) > 4.0F)
+    {
+        drawBanishedArm(arm, 34.0F, 14.0F, banishedTendril);
+        banishedTip(arm.back(), banishedArmHeading(arm), 0, Palette::Crit, false, 1.2F);
+    }
+}
+
+static void drawBanishedSlam(const Boss& boss, int32_t slot)
+{
+    const auto idx = static_cast<size_t>(slot);
+    const Vector2 anchor = boss.banishedAnchor.at(idx);
+    const float aim = boss.banishedAimAngle.at(idx);
+    const Vector2 dir{.x = std::cos(aim), .y = std::sin(aim)};
+    const float timer = boss.banishedTimer.at(idx);
+    const Vector2 end = Vector2Add(anchor, Vector2Scale(dir, banishedSlamLength));
+    const int32_t phase = boss.banishedPhase.at(idx);
+    const auto t = static_cast<float>(GetTime());
+    if (phase == 4)
+    {
+        const float lying = banishedSlamStuck - timer;
+        const float wave = lying / banishedSlamWave;
+        if (wave < 1.0F)
+        {
+            drawDangerWave(banishedSlamCenter(boss, slot), wave * banishedSlamWaveReach, 1.0F - 0.6F * wave, Palette::Accent);
+        }
+        drawBanishedPortal(anchor, 1.0F, 44.0F);
+        // Stuck, it strains to pull free, and pales to gold: open to a shield dash.
+        const bool open = boss.banishedSlamSticks;
+        const BanishedArm arm = banishedReachArm(anchor, end, 0, open ? 9.0F : 3.0F, static_cast<float>(slot));
+        drawBanishedArm(arm, 44.0F, 20.0F, open ? ColorLerp(banishedTendril, Palette::Crit, 0.35F + 0.2F * std::sin(t * 9.0F)) : banishedTendril);
+        DrawCircleV(end, 24.0F, banishedVoid);
+        if (open)
+        {
+            plateRing(end, 30.0F, 37.0F, 3, t * 160.0F, 40.0F, Palette::Crit);
+        }
+        return;
+    }
+    // Seen from above: it rears back over its portal, then comes over, swelling as it rises nearest.
+    const float progress = std::clamp(1.0F - timer / banishedSlamWindup, 0.0F, 1.0F);
+    const float grown = std::clamp((progress - 0.1F) / 0.5F, 0.0F, 1.0F);
+    const float fall = std::clamp(1.0F - timer / banishedSlamStrike, 0.0F, 1.0F);
+    const float along = phase == 1 ? -190.0F * grown : Lerp(-190.0F, banishedSlamLength, fall * fall);
+    const float lift = phase == 1 ? 1.0F + 0.5F * progress : 1.5F - 0.2F * fall;
+    drawDangerLane(anchor, end, banishedSlamHalfWidth, phase == 1 ? progress : 1.0F, timer < banishedSlamLock, Palette::Accent);
+    drawBanishedPortal(anchor, std::min(1.0F, progress * 5.0F), 44.0F);
+    if (std::abs(along) > 4.0F)
+    {
+        const float curl = phase == 1 ? 70.0F * grown : 70.0F * (1.0F - fall);
+        const BanishedArm arm = banishedReachArm(anchor, Vector2Add(anchor, Vector2Scale(dir, along)), curl, 5.0F, static_cast<float>(slot));
+        drawBanishedArm(arm, 36.0F * lift, 20.0F * lift, banishedTendril);
+        DrawCircleV(arm.back(), 17.0F * lift, banishedTendril); // a blunt end: this one crushes
+        DrawPoly(arm.back(), 6, 11.0F * lift, aim * RAD2DEG, Palette::Crit);
+    }
+}
+
+static void drawBanishedChase(const Boss& boss, int32_t slot)
+{
+    const float clock = banishedChaseClock(boss, slot);
+    for (int32_t k = 0; k < boss.banishedChasePlaced; k++)
+    {
+        const Vector2 at = boss.banishedChaseAt.at(static_cast<size_t>(k));
+        const float since = clock - static_cast<float>(k) * banishedChaseGap;
+        const float out = since - banishedChaseTell;
+        if (out > banishedChaseOut)
+        {
+            continue;
+        }
+        if (out < 0)
+        {
+            drawDangerCircle(at, banishedChaseRadius, since / banishedChaseTell, Palette::Accent);
+            drawBanishedPortal(at, since / banishedChaseTell, 30.0F);
+            continue;
+        }
+        // Up through the portal at the viewer: a spear of plates bursting open, then sinking back.
+        const float up = std::min(out / banishedChaseHit, 1.0F) * std::clamp((banishedChaseOut - out) / 0.18F, 0.0F, 1.0F);
+        drawBanishedPortal(at, 1.0F - 0.5F * out / banishedChaseOut, 30.0F);
+        const float spin = static_cast<float>(k) * 0.9F + out * 2.0F;
+        for (int32_t j = 0; j < 5; j++)
+        {
+            const float a = spin + static_cast<float>(j) * 2.0F * std::numbers::pi_v<float> / 5.0F;
+            const Vector2 d{.x = std::cos(a), .y = std::sin(a)};
+            const Vector2 n{.x = -d.y * 17.0F * up, .y = d.x * 17.0F * up};
+            flatTriangle(Vector2Add(at, Vector2Scale(d, banishedChaseRadius * up)), Vector2Add(at, n), Vector2Subtract(at, n),
+                         j % 2 == 0 ? banishedTendril : ColorLerp(banishedTendril, banishedVoid, 0.45F));
+        }
+        DrawPoly(at, 5, 22.0F * up, spin * RAD2DEG, Palette::Crit);
+    }
+}
+
+static void drawBanishedCage(const Boss& boss, int32_t slot)
+{
+    const auto idx = static_cast<size_t>(slot);
+    const int32_t phase = boss.banishedPhase.at(idx);
+    const float timer = boss.banishedTimer.at(idx);
+    const float progress = std::clamp(1.0F - timer / banishedCageTell, 0.0F, 1.0F);
+    float grown = 1.0F;
+    if (phase == 1)
+    {
+        grown = std::clamp((progress - 0.15F) / 0.8F, 0.0F, 1.0F);
+    }
+    else if (phase == 3)
+    {
+        grown = std::clamp(timer / banishedTentacleRetreat, 0.0F, 1.0F);
+    }
+    const Vector2 arc = banishedCageArc(boss, slot);
+    const float radius = boss.banishedCageRadius;
+    const auto on = [&](float a) { return Vector2Add(boss.banishedCageCenter, Vector2{.x = std::cos(a) * radius, .y = std::sin(a) * radius}); };
+    if (phase == 1)
+    {
+        DrawRing(boss.banishedCageCenter, radius - banishedCageWall, radius + banishedCageWall, arc.x * RAD2DEG, arc.y * RAD2DEG, 32,
+                 Fade(Palette::Accent, 0.14F + 0.14F * progress));
+    }
+    drawBanishedPortal(on(arc.x), phase == 1 ? std::min(1.0F, progress * 5.0F) : grown, 34.0F);
+    if (grown < 0.03F)
+    {
+        return;
+    }
+    const auto t = static_cast<float>(GetTime());
+    BanishedArm arm{};
+    for (size_t i = 0; i < arm.size(); i++)
+    {
+        const float f = static_cast<float>(i) / static_cast<float>(arm.size() - 1);
+        const Vector2 point = on(Lerp(arc.x, arc.y, f * grown));
+        const Vector2 out = Vector2Scale(Vector2Subtract(point, boss.banishedCageCenter), 1.0F / radius);
+        arm.at(i) = Vector2Add(point, Vector2Scale(out, 7.0F * std::sin(t * 6.0F - f * 8.0F + static_cast<float>(slot)) * std::min(f * 4.0F, 1.0F)));
+    }
+    drawBanishedArm(arm, 34.0F, 16.0F, banishedTendril);
+    banishedTip(arm.back(), banishedArmHeading(arm), 0, Palette::Crit, false, 0.9F);
+}
+
+// False: an ordinary attack, or a sweep or slam being hauled straight back, which looks like any other.
+static auto drawBanishedShapedAttack(const Boss& boss, int32_t slot) -> bool
+{
+    const auto idx = static_cast<size_t>(slot);
+    const bool leaving = boss.banishedPhase.at(idx) == 3;
+    switch (boss.banishedAttackKind.at(idx))
+    {
+    case Boss::BanishedAttack::sweep:
+        if (!leaving)
+        {
+            drawBanishedSweep(boss, slot);
+        }
+        return !leaving;
+    case Boss::BanishedAttack::slam:
+        if (!leaving)
+        {
+            drawBanishedSlam(boss, slot);
+        }
+        return !leaving;
+    case Boss::BanishedAttack::chase:
+        if (!leaving)
+        {
+            drawBanishedChase(boss, slot);
+        }
+        return true;
+    case Boss::BanishedAttack::cage:
+        drawBanishedCage(boss, slot);
+        return true;
+    default:
+        return false;
+    }
+}
+
 // An attacking tentacle, coming out of its portal by the ship.
 void drawBanishedTentacle(const Boss& boss, int32_t slot)
 {
     const auto idx = static_cast<size_t>(slot);
     if (!boss.banishedStaggered.at(idx) && boss.banishedPhase.at(idx) != 0)
     {
-        drawBanishedAttack(boss, slot, nullptr);
+        if (!drawBanishedShapedAttack(boss, slot))
+        {
+            drawBanishedAttack(boss, slot, nullptr);
+        }
     }
 }
 

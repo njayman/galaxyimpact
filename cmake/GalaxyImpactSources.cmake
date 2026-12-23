@@ -22,6 +22,7 @@ set(GALAXYIMPACT_SOURCES
     src/entities/boss_qte.cpp
     src/entities/boss_signatures.cpp
     src/entities/boss_banished.cpp
+    src/entities/boss_banished_tentacles.cpp
     src/entities/boss_beltbreaker.cpp
     src/entities/boss_director.cpp
     src/entities/boss_kraken.cpp

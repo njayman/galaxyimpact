@@ -380,6 +380,11 @@ void ramBanishedEye(Game& game, Boss& boss);
 void shiftBanishedRealm(GameplayState& run, Vector2 jump);
 // Its body is a disc, much smaller than its box, and there is none while it is an eye in a background ring.
 auto banishedBodyTouches(const Boss& boss, Vector2 at, float radius) -> bool;
+// The Banished's tentacle attacks as shapes, shared by hits and drawing so the two can't drift.
+auto banishedSweepArm(const Boss& boss, int32_t slot) -> std::array<Vector2, 17>;
+auto banishedSlamCenter(const Boss& boss, int32_t slot) -> Vector2; // where its wave starts
+auto banishedChaseClock(const Boss& boss, int32_t slot) -> float;
+auto banishedCageArc(const Boss& boss, int32_t slot) -> Vector2;    // from, to (radians)
 void spawnSlagmaw(Game& game, int32_t wave);
 void spawnSlagmawDrifterBreak(Game& game, Vector2 position, int32_t generation);
 // Plates hit by QTE answers or the finisher keep at least 1 HP: only player shots kill them.

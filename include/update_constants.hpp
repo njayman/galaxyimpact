@@ -773,8 +773,6 @@ constexpr float banishedTickSpin = 6.0F;      // degrees a second the ring of ti
 constexpr float banishedFaceScale = 0.223F; // of its size: the body is a third smaller than its first build
 constexpr float banishedFaceRadius = banishedSize * banishedFaceScale; // out to the tick tips
 constexpr float banishedDiscRadius = banishedFaceRadius * 0.78F;
-constexpr int32_t banishedGrabChance = 20;    // percent of attacks, when the ship is free
-constexpr int32_t banishedHurlChance = 25;    // percent of attacks: pulls an enemy through and throws it
 // Tentacle `slot` leaves the body at a fixed angle: only the ticks turn.
 inline auto banishedArmAngle(int32_t slot) -> float
 {
@@ -796,6 +794,48 @@ constexpr int32_t banishedMaxActive = 3;         // tentacles out at once
 constexpr float banishedAttackGapMin = 0.5F;     // seconds between one tentacle starting and the next
 constexpr float banishedAttackGapMax = 1.3F;
 constexpr float banishedPortalClearance = 170.0F; // a portal never opens nearer the ship than this
+// Which attack: rough shares (pierce, grab, hurl, big grab, sweep, slam, chase, cage, cross), then up to
+// banishedHabitWeight more for the ones that answer how the ship is flying.
+constexpr std::array<float, 9> banishedAttackWeights{16, 12, 13, 0, 20, 18, 16, 12, 14};
+constexpr std::array<int32_t, 9> banishedAttackTier{0, 1, 0, 0, 0, 1, 2, 2, 3}; // unlocked: three paralysed tentacles a tier...
+constexpr float banishedTierSeconds = 45.0F;                                    // ...or this long, whichever is sooner
+constexpr float banishedHabitWeight = 45.0F;
+constexpr float banishedHabitSeconds = 2.5F;
+constexpr int32_t banishedEscortChance = 45; // percent: a stab or a throw joins a sweep, slam or chase already out
+constexpr float banishedSweepDist = 400.0F; // its portal, from the ship
+constexpr float banishedSweepReach = 600.0F;
+constexpr float banishedSweepHalfArc = 1.1F; // radians each side of the ship
+constexpr float banishedSweepWindup = 1.15F;
+constexpr float banishedSweepLock = 0.5F; // the fan stops following the ship this long before it swings
+constexpr float banishedSweepStrike = 0.55F;
+constexpr float banishedSweepLag = 0.55F;     // radians the tip trails the root at full swing
+constexpr float banishedCrossDelay = 0.6F;    // the second of a pair comes this much later
+constexpr float banishedArmHalfWidth = 12.0F; // of a tentacle that hits along its length
+constexpr float banishedSlamDist = 300.0F;
+constexpr float banishedSlamLength = 540.0F;
+constexpr float banishedSlamHalfWidth = 34.0F;
+constexpr float banishedSlamWindup = 1.15F;
+constexpr float banishedSlamLock = 0.35F;
+constexpr float banishedSlamStrike = 0.16F;
+constexpr float banishedSlamWave = 0.65F; // seconds its wave runs
+constexpr float banishedSlamWaveReach = 340.0F;
+constexpr float banishedSlamStuck = 1.8F; // stuck this long, open to a shield dash
+constexpr float banishedChaseGap = 0.36F; // between one stab's mark and the next
+constexpr float banishedChaseTell = 0.62F;
+constexpr float banishedChaseLead = 0.55F; // it marks where the ship will be
+constexpr float banishedChaseOut = 0.35F;
+constexpr float banishedChaseHit = 0.1F;
+constexpr float banishedChaseRadius = 58.0F;
+constexpr int32_t banishedCageArms = 5; // fewer when fewer are left
+constexpr float banishedCageStart = 330.0F;
+constexpr float banishedCageEnd = 90.0F;
+constexpr float banishedCageTell = 0.95F;
+constexpr float banishedCageClose = 2.3F;
+constexpr float banishedCageHalfGap = 0.65F; // radians
+constexpr float banishedCageTurn = 0.35F;    // the gap drifts, radians a second
+constexpr float banishedCageWall = 26.0F;
+constexpr float banishedCageRestTime = 22.0F;
+constexpr int32_t banishedSqueezeDamage = 2;
 constexpr float banishedHurlRelease = 190.0F;     // a hurled enemy leaves the tentacle this far out
 
 // Big attack

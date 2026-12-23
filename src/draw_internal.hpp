@@ -108,6 +108,7 @@ void drawTearPortal(Vector2 center, float radius, float open);
 void flatTriangle(Vector2 a, Vector2 b, Vector2 c, Color color);
 void drawDangerLane(Vector2 from, Vector2 to, float half, float progress, bool locked, Color color);
 void drawDangerCircle(Vector2 center, float radius, float progress, Color color);
+void drawDangerFan(Vector2 center, float radius, float from, float to, float progress, Color color); // radians; fills from `from`
 void drawDangerWave(Vector2 center, float radius, float fade, Color color);
 void drawBendyTentacle(Vector2 anchor, Vector2 tip, Vector2 bodyCenter, float bodyRadius,
                        float seed, float thicknessScale, float waveScale, bool calm, Color color,

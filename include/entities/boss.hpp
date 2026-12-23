@@ -338,6 +338,12 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
         static constexpr int32_t hover = 0, lungeTell = 1, lunge = 2, gazeCharge = 3, gazeFire = 4, rammed = 5,
                                  recoil = 6, tearIn = 7, tearTell = 8, thrashTell = 9, thrash = 10, emerge = 11;
     };
+    // What a tentacle does in the tentacle stage. cross is only a choice: it starts two sweeps.
+    struct BanishedAttack
+    {
+        static constexpr int32_t pierce = 0, grab = 1, hurl = 2, bigGrab = 3, sweep = 4, slam = 5, chase = 6, cage = 7,
+                                 cross = 8, count = 9;
+    };
     static constexpr int32_t banishedTentacleCount = 12;
     std::array<bool, banishedTentacleCount> banishedStaggered{};
     std::array<int32_t, banishedTentacleCount> banishedPhase{};
@@ -348,13 +354,32 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     std::array<Vector2, banishedTentacleCount> banishedAnchor{};
     std::array<Vector2, banishedTentacleCount> banishedTip{};
     std::array<float, banishedTentacleCount> banishedTentacleHitFlash{};
-    std::array<int32_t, banishedTentacleCount> banishedAttackKind{};
+    std::array<int32_t, banishedTentacleCount> banishedAttackKind{}; // see BanishedAttack
     std::array<float, banishedTentacleCount> banishedAimAngle{}; // where it is aiming; frozen for the last moment of the stance
     std::array<float, banishedTentacleCount> banishedAimReach{}; // how far a pierce will thrust
     float banishedAttackGate = 0; // seconds until the next tentacle may start an attack
     int32_t banishedGazePhase = 0;   // tentacle stage: 0 eye shut, 1 open and charging, 2 firing
     float banishedGazeTimer = 6.0F;  // seconds until the eye next opens, or left in this phase
     std::array<int32_t, banishedTentacleCount> banishedHeldKind{}; // Hurl: the enemy kind it pulled through
+    std::array<float, banishedTentacleCount> banishedSweepSide{};  // Sweep: +1 or -1, the way it swings
+    int32_t banishedLastAttack = -1;    // never picked twice running
+    int32_t banishedForcedAttack = -1;  // sandbox: the next pick
+    int32_t banishedForcedMenu = -1;    // sandbox: the last one the menu forced
+    float banishedStageClock = 0;       // seconds of tentacle stage; new attacks unlock with it, or with paralysed tentacles
+    bool banishedSlamSticks = true;     // the next slam gets stuck, open to a shield dash; once per big grab
+    static constexpr int32_t banishedChaseStabs = 6;
+    std::array<Vector2, banishedChaseStabs> banishedChaseAt{};
+    int32_t banishedChasePlaced = 0;
+    Vector2 banishedCageCenter{};
+    float banishedCageRadius = 0;
+    float banishedCageGap = 0;          // the way out: the middle of the opening, radians
+    float banishedCageRest = 0;         // seconds until another cage may come
+    bool banishedCageHolds = false;     // the ship is inside it
+    // How the ship has been flying, for picking the attack that answers it.
+    Vector2 banishedShipPrev{};
+    Vector2 banishedShipVelocity{};
+    Vector2 banishedShipDrift{};        // velocity averaged over a few seconds: long when it runs straight
+    float banishedShipPace = 0;         // speed averaged the same way
 
     // Big attack: a grab that can be blocked but not dodged, then the toss and the bat (Juggled).
     float banishedBigTimer = 14.0F;  // seconds of ordinary attacks until the next big grab

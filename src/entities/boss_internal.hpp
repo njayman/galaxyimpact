@@ -16,6 +16,14 @@
 #include <string_view>
 #include <vector>
 
+void hitByBanished(Game& game, int32_t base);
+// The Banished's tentacle stage (boss_banished_tentacles.cpp).
+void watchBanishedPrey(const GameplayState& run, Boss& boss, float deltaTime);
+void recallBanishedTentacles(Boss& boss);
+auto pickBanishedAttack(const GameplayState& run, const Boss& boss, int32_t active) -> int32_t;
+auto startBanishedAttack(Game& game, Boss& boss, int32_t slot, int32_t kind) -> bool;
+auto updateBanishedCage(Game& game, Boss& boss, float deltaTime) -> bool;
+auto updateBanishedShapedAttack(Game& game, Boss& boss, int32_t slot, float deltaTime) -> bool;
 void seedWreckwormTrail(Boss& head, Vector2 headCenter, Vector2 trailDir);
 void beginWreckwormConstrict(Game& game, Boss& head);
 void updateLavaMole(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime);

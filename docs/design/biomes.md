@@ -648,6 +648,18 @@ As built (2026-11-13): a lumpy bruise-violet mass under ash-bone seals. The oute
 - It waits 2.5 s before its first attack. Beaten, it flees until it is rammed (it used to be deleted a moment later, and the ending with it) and shows "It is fleeing. Shield and dash into it!".
 - Crossing the realm's edge carries everything in play across with the ship, so a wrap no longer shakes off attacks.
 
+**Tentacle attacks, 2026-12-23 (by the user: only a stab and a throw could be told apart; wins over the tentacle lines above).** Code: `src/entities/boss_banished_tentacles.cpp`; numbers in `include/update_constants.hpp`.
+
+- **Sweep:** a 600-long arm swings through a 126 degree fan (1.15 s warning, frozen for the last 0.5 s). Leave the fan or dash through.
+- **Slam:** a lane, then a wave out to 340. Once per big grab the arm stays stuck for 1.8 s and pales to gold: a shield dash into it paralyses it.
+- **Chase:** six stabs up through portals, 0.36 s apart, each marked where the ship will be in 0.55 s. A straight run hits them, a turn slips them.
+- **Cage:** up to five tentacles close a ring from 330 to 90 round the ship in 2.3 s with one drifting gap. Not even a dash passes the wall; the gap or a shield dash does. Alone: everything else is hauled back, the eye stays shut, 22 s before another.
+- **Pair cross:** two sweeps from opposite sides, the second 0.6 s later.
+- **Grab** has an outsized open claw, so it never passes for a pierce.
+- **Choosing:** never the same twice running. Straight flying draws chase, circling draws sweep and cross, sitting still draws cage and slam. One big attack at a time, at most three tentacles out besides the cage, and often nothing joins a big one.
+- **Unlocks:** pierce, hurl and sweep from the start; grab and slam, then chase and cage, then cross, each at three more paralysed tentacles or 45 s, whichever is sooner. All of them after the first finale.
+- Sandbox: "Banished: Next Attack" steps through them.
+
 2. **Eye open:** once all 12 are staggered, the eye chases the player for 5 s (Eye Chase); dashing into it or hitting it with Nerve lands an eye burst. Then Doom Gaze fires for 1 s; shield-dashing through it lands a smaller burst. Tentacles then reset. One burst per opening.
 3. **Escalation by cycle:** three eye bursts win (a dash-in or Nerve burst takes 1/3 of its health, a Doom Gaze shield-dash 1/6). Cycle 1 as described; cycle 2 adds more far-portal strikes and Chain Lashes; cycle 3 Doom Gaze sweeps after the player for its 1 s and Bind is more frequent. The background seal rings crack further after each burst.
 4. **Defeat:** Banished flees slightly slower than the player; a shield-dash into it plays the ending (and unlocks infinite mode).

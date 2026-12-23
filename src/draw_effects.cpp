@@ -196,6 +196,14 @@ void drawDangerCircle(Vector2 center, float radius, float progress, Color color)
     DrawCircleV(center, radius * std::clamp(progress, 0.0F, 1.0F), Fade(color, 0.26F));
 }
 
+void drawDangerFan(Vector2 center, float radius, float from, float to, float progress, Color color)
+{
+    const auto sector = [&](float a, float b, float alpha)
+    { DrawCircleSector(center, radius, std::min(a, b) * RAD2DEG, std::max(a, b) * RAD2DEG, 48, Fade(color, alpha)); };
+    sector(from, to, 0.14F);
+    sector(from, from + (to - from) * std::clamp(progress, 0.0F, 1.0F), 0.26F);
+}
+
 // A wave racing outward: a flat band, strongest shade at its edge, where it hits.
 void drawDangerWave(Vector2 center, float radius, float fade, Color color)
 {

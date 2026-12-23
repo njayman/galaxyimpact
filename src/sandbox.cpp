@@ -62,6 +62,24 @@ auto sandboxBanished(Game& game) -> Boss&
     return game.run.bosses.back();
 }
 
+constexpr std::array<std::string_view, Boss::BanishedAttack::count> banishedAttackNames{
+    "Pierce", "Grab", "Hurl", "Big Grab", "Sweep", "Slam", "Chase", "Cage", "Pair Cross"};
+
+// The attack the menu row forces: the one after the last it forced, Sweep first.
+auto sandboxBanishedNext(const Game& game) -> int32_t
+{
+    int32_t last = Boss::BanishedAttack::bigGrab;
+    for (const Boss& boss : game.run.bosses)
+    {
+        if (boss.isBanished && boss.banishedForcedMenu >= 0)
+        {
+            last = boss.banishedForcedMenu;
+        }
+    }
+    const int32_t next = (last + 1) % Boss::BanishedAttack::count;
+    return next == Boss::BanishedAttack::bigGrab ? next + 1 : next; // the big grab has its own row
+}
+
 void sandboxSpawnSignatureBoss(Game& game)
 {
     if (currentBiome(game.run.waveNumber) == Biome::ShatteredBelt)
@@ -345,6 +363,16 @@ auto sandboxMenuButtons() -> const std::vector<SandboxMenuButton>&
          }},
         {[](const Game&) { return std::string("Banished: Big Grab"); },
          [](Game& game) { sandboxBanished(game).banishedBigTimer = 0; }},
+        {[](const Game& game) { return std::format("Banished: Next Attack ({})", banishedAttackNames.at(static_cast<size_t>(sandboxBanishedNext(game)))); },
+         [](Game& game)
+         {
+             const int32_t next = sandboxBanishedNext(game);
+             Boss& boss = sandboxBanished(game);
+             boss.banishedForcedAttack = next;
+             boss.banishedForcedMenu = next;
+             boss.banishedAttackGate = 0;
+             boss.banishedCooldown.fill(0);
+         }},
         {[](const Game&) { return std::string("Banished: Finale"); },
          [](Game& game) { sandboxBanished(game).banishedStaggered.fill(true); }},
         {[](const Game&) { return std::string("Force Boss Attack"); },

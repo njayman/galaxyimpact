@@ -44,7 +44,7 @@ auto banishedBodyTouches(const Boss& boss, Vector2 at, float radius) -> bool
 }
 
 // Its hits follow the game's rule: none lands while the ship is still immune from the last one.
-static void hitByBanished(Game& game, int32_t base)
+void hitByBanished(Game& game, int32_t base)
 {
     if (game.run.player.immunityTimer <= 0)
     {
@@ -67,6 +67,12 @@ void shiftBanishedRealm(GameplayState& run, Vector2 jump)
         move(boss.banishedTossNextAnchor);
         move(boss.banishedTossFrom);
         move(boss.banishedTossTo);
+        move(boss.banishedShipPrev);
+        move(boss.banishedCageCenter);
+        for (Vector2& at : boss.banishedChaseAt)
+        {
+            move(at);
+        }
         for (size_t i = 0; i < boss.banishedAnchor.size(); i++)
         {
             move(boss.banishedAnchor.at(i));
@@ -1059,7 +1065,9 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
         return; // Juggled owns the tentacles
     }
     updateBanishedHop(game.run, boss, bossCenter, deltaTime);
-    if (boss.banishedHop <= 0)
+    watchBanishedPrey(game.run, boss, deltaTime);
+    const bool caged = updateBanishedCage(game, boss, deltaTime);
+    if (boss.banishedHop <= 0 && (!caged || boss.banishedGazePhase != 0)) // the eye stays shut while a cage closes
     {
         updateBanishedGaze(game, boss, bossCenter, deltaTime); // it also fires from the background
     }
@@ -1086,13 +1094,13 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
     bool bigOut = false;
     for (int32_t t = 0; t < Boss::banishedTentacleCount; t++)
     {
-        bigOut = bigOut || (boss.banishedAttackKind.at(static_cast<size_t>(t)) == 4 && boss.banishedPhase.at(static_cast<size_t>(t)) != 0);
+        bigOut = bigOut || (boss.banishedAttackKind.at(static_cast<size_t>(t)) == Boss::BanishedAttack::bigGrab && boss.banishedPhase.at(static_cast<size_t>(t)) != 0);
     }
     if (!bigOut)
     {
         boss.banishedBigTimer -= deltaTime;
     }
-    if (!bigOut && boss.banishedBigTimer <= 0 && qteSlotFree(game.run))
+    if (!bigOut && !caged && boss.banishedBigTimer <= 0 && qteSlotFree(game.run))
     {
         int32_t slot = -1;
         for (int32_t order = 0; order < Boss::banishedTentacleCount && slot < 0; order++)
@@ -1102,21 +1110,13 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
         }
         if (slot >= 0)
         {
-            for (int32_t t = 0; t < Boss::banishedTentacleCount; t++)
-            {
-                const auto tdx = static_cast<size_t>(t);
-                if (boss.banishedPhase.at(tdx) == 1 || boss.banishedPhase.at(tdx) == 2)
-                {
-                    boss.banishedTip.at(tdx) = boss.banishedAnchor.at(tdx);
-                    boss.banishedPhase.at(tdx) = 3;
-                    boss.banishedTimer.at(tdx) = banishedTentacleRetreat;
-                }
-            }
+            recallBanishedTentacles(boss);
+            boss.banishedSlamSticks = true;
             const auto sdx = static_cast<size_t>(slot);
             const Vector2 ship = game.run.player.position;
             const float a = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
             const Vector2 at = Vector2Add(ship, Vector2{.x = std::cos(a) * banishedBigPortalDist, .y = std::sin(a) * banishedBigPortalDist});
-            boss.banishedAttackKind.at(sdx) = 4;
+            boss.banishedAttackKind.at(sdx) = Boss::BanishedAttack::bigGrab;
             boss.banishedIsFar.at(sdx) = true;
             boss.banishedAnchor.at(sdx) = at;
             boss.banishedTip.at(sdx) = at;
@@ -1156,56 +1156,58 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
                 continue;
             }
 
-            if (boss.banishedAttackGate > 0 || active >= banishedMaxActive || bigOut)
+            if (boss.banishedAttackGate > 0 || active >= banishedMaxActive || bigOut || caged)
             {
                 continue;
             }
             boss.banishedAttackGate = static_cast<float>(GetRandomValue(static_cast<int32_t>(banishedAttackGapMin * 100),
                                                                         static_cast<int32_t>(banishedAttackGapMax * 100))) /
                                       100.0F;
+            const int32_t kind = pickBanishedAttack(game.run, boss, active);
+            if (kind < 0)
+            {
+                continue; // a pause
+            }
+            if (startBanishedAttack(game, boss, i, kind))
+            {
+                continue; // it set itself up; a cage or a pair takes other tentacles too
+            }
             active++;
 
             const Vector2 ship = game.run.player.position;
             // Every attack comes through a portal torn open anywhere in view, never right on the ship.
-            const int32_t pick = i;
-            const bool fromBody = false;
-            const auto pdx = static_cast<size_t>(pick);
             Vector2 at = ship;
             for (int32_t attempt = 0; attempt < 8 && Vector2Distance(at, ship) < banishedPortalClearance; attempt++)
             {
                 at = Vector2Add(ship, Vector2{.x = static_cast<float>(GetRandomValue(-560, 560)),
                                               .y = static_cast<float>(GetRandomValue(-310, 310))});
             }
-
-            // Pierce; sometimes a grab (when the ship is free) or a hurled enemy.
-            const int32_t roll = GetRandomValue(0, 99);
-            const bool canGrab = !game.run.player.grabbed && !game.run.player.launched;
-            boss.banishedAttackKind.at(pdx) = [&]() -> int32_t
-            {
-                if (canGrab && roll < banishedGrabChance) { return 2; }
-                if (roll < banishedGrabChance + banishedHurlChance) { return 3; }
-                return 0;
-            }();
+            boss.banishedAttackKind.at(idx) = kind;
             // What a hurl pulls through: an enemy (most often), a meteor, or a lava chunk.
             const int32_t pulled = GetRandomValue(0, 99);
             const auto enemyCount = static_cast<int32_t>(enemyKinds.size());
-            boss.banishedHeldKind.at(pdx) = [&]() -> int32_t
+            boss.banishedHeldKind.at(idx) = [&]() -> int32_t
             {
                 if (pulled < 60) { return GetRandomValue(0, enemyCount - 1); }
                 if (pulled < 85) { return enemyCount; }
                 return enemyCount + 1;
             }();
-            boss.banishedIsFar.at(pdx) = !fromBody;
-            boss.banishedAnchor.at(pdx) = at;
-            boss.banishedTip.at(pdx) = at;
-            boss.banishedAimAngle.at(pdx) = std::atan2(ship.y - at.y, ship.x - at.x);
-            boss.banishedAimReach.at(pdx) = 0;
-            boss.banishedPhase.at(pdx) = 1;
-            boss.banishedTimer.at(pdx) = banishedTentacleWindup;
+            boss.banishedIsFar.at(idx) = true;
+            boss.banishedAnchor.at(idx) = at;
+            boss.banishedTip.at(idx) = at;
+            boss.banishedAimAngle.at(idx) = std::atan2(ship.y - at.y, ship.x - at.x);
+            boss.banishedAimReach.at(idx) = 0;
+            boss.banishedPhase.at(idx) = 1;
+            boss.banishedTimer.at(idx) = banishedTentacleWindup;
             continue;
         }
 
-        if (boss.banishedPhase.at(idx) == 1 && boss.banishedAttackKind.at(idx) == 4)
+        if (updateBanishedShapedAttack(game, boss, i, deltaTime))
+        {
+            continue;
+        }
+
+        if (boss.banishedPhase.at(idx) == 1 && boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::bigGrab)
         {
             // The big grab aims for as long as the ship keeps moving and keeps away.
             const Vector2 ship = game.run.player.position;
@@ -1243,8 +1245,8 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
             if (boss.banishedTimer.at(idx) <= 0)
             {
                 boss.banishedPhase.at(idx) = 2;
-                boss.banishedTimer.at(idx) = boss.banishedAttackKind.at(idx) == 2 ? banishedTentacleStrike : banishedPierceStrike;
-                if (boss.banishedAttackKind.at(idx) == 3)
+                boss.banishedTimer.at(idx) = boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::grab ? banishedTentacleStrike : banishedPierceStrike;
+                if (boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::hurl)
                 {
                     // Hurl: the enemy it pulled through leaves the tip down the frozen aim.
                     const Vector2 dir{.x = std::cos(boss.banishedAimAngle.at(idx)), .y = std::sin(boss.banishedAimAngle.at(idx))};
@@ -1265,7 +1267,7 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
             continue;
         }
 
-        if (boss.banishedPhase.at(idx) == 2 && boss.banishedAttackKind.at(idx) == 3)
+        if (boss.banishedPhase.at(idx) == 2 && boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::hurl)
         {
             boss.banishedTimer.at(idx) -= tentacleDeltaTime; // the throw's follow-through; the tip hits nothing
             if (boss.banishedTimer.at(idx) <= 0)
@@ -1278,8 +1280,8 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
 
         if (boss.banishedPhase.at(idx) == 2)
         {
-            const bool big = boss.banishedAttackKind.at(idx) == 4;
-            const bool grab = boss.banishedAttackKind.at(idx) == 2 || big;
+            const bool big = boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::bigGrab;
+            const bool grab = boss.banishedAttackKind.at(idx) == Boss::BanishedAttack::grab || big;
             const float strike = [&]() -> float
             {
                 if (big) { return banishedBigLunge; }
