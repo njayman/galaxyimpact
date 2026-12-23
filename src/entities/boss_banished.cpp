@@ -46,7 +46,7 @@ static void hitByBanished(Game& game, int32_t base)
 {
     if (game.run.player.immunityTimer <= 0)
     {
-        damagePlayer(game, enemyDamage(game, base));
+        damagePlayer(game, enemyDamage(game.run, base));
     }
 }
 
@@ -237,10 +237,10 @@ void beginBanishedJuggled(Game& game, Boss& boss, int32_t slot)
     triggerShake(game, 12, 0.4F);
 }
 
-void endBanishedJuggled(Game& game, Boss& boss, bool clean)
+void endBanishedJuggled(GameplayState& run, Boss& boss, bool clean)
 {
-    bossQteEnd(game.run);
-    game.run.player.grabbed = false;
+    bossQteEnd(run);
+    run.player.grabbed = false;
     boss.banishedTossPhase = 0;
     boss.banishedBigTimer = clean ? randomBigGap() : banishedBigRetryGap;
 }
@@ -364,13 +364,13 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
         run.player.position = Vector2Add(run.player.position, Vector2Scale(run.qteThreatDir, 320.0F));
         playSFX(game, game.resources.sounds.slamBoom);
         triggerShake(game, 14, 0.4F);
-        endBanishedJuggled(game, boss, false); // first: nothing hurts during a cutscene
+        endBanishedJuggled(game.run, boss, false); // first: nothing hurts during a cutscene
         hitByBanished(game, banishedBatDamage);
         return;
     }
     if (boss.banishedTossPhase == 5 && boss.banishedTossTimer <= 0)
     {
-        endBanishedJuggled(game, boss, true);
+        endBanishedJuggled(game.run, boss, true);
     }
 }
 
@@ -536,7 +536,7 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
             boss.banishedFinaleMove = 1;
             boss.banishedEyeTimer = banishedDashTell;
             playSFX(game, game.resources.sounds.bossWindUp);
-            if ((last || boss.banishedFinaleDashes % banishedFinaleQteEvery == 0) && qteSlotFree(game))
+            if ((last || boss.banishedFinaleDashes % banishedFinaleQteEvery == 0) && qteSlotFree(game.run))
             {
                 bossQteBegin(game.run, boss.instanceId, QteKind::Juggled);
                 run.qteThreatDir = Vector2Negate(from);
@@ -704,7 +704,7 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
     {
         boss.banishedBigTimer -= deltaTime;
     }
-    if (!bigOut && boss.banishedBigTimer <= 0 && qteSlotFree(game))
+    if (!bigOut && boss.banishedBigTimer <= 0 && qteSlotFree(game.run))
     {
         int32_t slot = -1;
         for (int32_t order = 0; order < Boss::banishedTentacleCount && slot < 0; order++)

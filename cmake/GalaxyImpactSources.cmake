@@ -8,11 +8,19 @@ set(GALAXYIMPACT_SOURCES
     src/draw.cpp
     src/draw_background.cpp
     src/draw_boss.cpp
+    src/draw_boss_banished.cpp
+    src/draw_boss_kraken.cpp
+    src/draw_boss_slagmaw.cpp
+    src/draw_boss_wreckworm.cpp
+    src/draw_effects.cpp
     src/draw_enemy_shapes.cpp
     src/draw_hud.cpp
     src/draw_menus.cpp
     src/draw_world.cpp
     src/entities/boss.cpp
+    src/entities/boss_attacks.cpp
+    src/entities/boss_qte.cpp
+    src/entities/boss_signatures.cpp
     src/entities/boss_banished.cpp
     src/entities/boss_beltbreaker.cpp
     src/entities/boss_director.cpp
@@ -43,6 +51,11 @@ set(GALAXYIMPACT_SOURCES
     src/update_menus.cpp
     src/update_pickups.cpp
     src/update_weapons.cpp
+    src/weapon_stats.cpp
+    src/update_drones.cpp
+    src/update_nerve.cpp
+    src/update_bullets.cpp
+    src/update_blades_beam.cpp
     src/tutorial.cpp
     src/update_world.cpp
 )

@@ -1,5 +1,7 @@
 #include "update_internal.hpp"
 
+#include <format>
+
 auto isConsumablePickup(PickupType type) -> bool { return type == PickupType::SecondWind; }
 
 auto consumablePickupBiasWeight(int32_t wave) -> float
@@ -49,7 +51,7 @@ void updatePickups(Game& game, float deltaTime)
                                        static_cast<size_t>(SkillType::PickupRadius))) *
                                    0.2F +
                                pickupRadiusPerLevel * static_cast<float>(game.run.level - 1);
-    const float pullRadius = magnetRadius * (1.0F + hoarderMagnet * ascension(game, AscensionType::Hoarder));
+    const float pullRadius = magnetRadius * (1.0F + hoarderMagnet * ascension(game.run, AscensionType::Hoarder));
 
     for (auto& pickup : game.run.pickups)
     {
@@ -101,7 +103,7 @@ void updatePickups(Game& game, float deltaTime)
             if (pickup.type == PickupType::XP)
             {
                 game.run.xp += static_cast<int>(std::lround(
-                    static_cast<float>(pickup.value) * (1.0F + bountyXp * ascension(game, AscensionType::Bounty))));
+                    static_cast<float>(pickup.value) * (1.0F + bountyXp * ascension(game.run, AscensionType::Bounty))));
             }
             else
             {
@@ -185,7 +187,7 @@ void applyPickupEffect(Game& game, PickupType type, ElementType element, Element
 
 void collectElementalPickup(Game& game, ElementType element, ElementMechanism mechanism)
 {
-    const float burnDps = currentBurnDps(game);
+    const float burnDps = currentBurnDps(game.run);
 
     switch (mechanism)
     {
@@ -231,20 +233,20 @@ void startLevelUp(Game& game)
     playSFX(game, game.resources.sounds.menuConfirm);
 }
 
-auto isFusedPassive(const Game& game, SkillType id) -> bool
+auto isFusedPassive(const GameplayState& run, SkillType id) -> bool
 {
     return std::ranges::any_of(
-        game.run.weapons, [&](const Weapon& w)
+        run.weapons, [&](const Weapon& w)
         { return w.evolved && skillLinkedPassive.at(static_cast<size_t>(w.type)) == id; });
 }
 
-auto equippedSlotCount(const Game& game) -> int
+auto equippedSlotCount(const GameplayState& run) -> int
 {
     int count = 0;
     for (size_t i = 0; i < static_cast<size_t>(SkillType::Count); i++)
     {
         const auto id = static_cast<SkillType>(i);
-        if (game.run.skillLevels.at(i) > 0 && !isFusedPassive(game, id))
+        if (run.skillLevels.at(i) > 0 && !isFusedPassive(run, id))
         {
             count++;
         }
@@ -252,9 +254,9 @@ auto equippedSlotCount(const Game& game) -> int
     return count;
 }
 
-auto hasWeapon(const Game& game, WeaponType kind) -> bool
+auto hasWeapon(const GameplayState& run, WeaponType kind) -> bool
 {
-    return std::ranges::any_of(game.run.weapons,
+    return std::ranges::any_of(run.weapons,
                                [kind](const Weapon& w) { return w.type == kind; });
 }
 
@@ -294,18 +296,16 @@ auto demoSkillAllowed(const Game& game, SkillType id) -> bool
     return true;
 }
 
-auto rollAscensionChoices(const Game& game) -> std::vector<LevelUpChoice>;
-
 auto rollLevelUpChoices(Game& game) -> std::vector<LevelUpChoice>
 {
-    const bool slotsFull = equippedSlotCount(game) >= weaponSlotCap(game);
+    const bool slotsFull = equippedSlotCount(game.run) >= weaponSlotCap(game);
 
     std::vector<SkillType> eligible;
     eligible.reserve(static_cast<size_t>(SkillType::Count));
     for (size_t i = 0; i < static_cast<size_t>(SkillType::Count); i++)
     {
         const auto id = static_cast<SkillType>(i);
-        if (isFusedPassive(game, id) || game.run.skillLevels.at(i) >= Skills.at(i).maxLevel ||
+        if (isFusedPassive(game.run, id) || game.run.skillLevels.at(i) >= Skills.at(i).maxLevel ||
             !demoSkillAllowed(game, id))
         {
             continue;
@@ -319,7 +319,7 @@ auto rollLevelUpChoices(Game& game) -> std::vector<LevelUpChoice>
     std::vector<LevelUpChoice> choices;
     if (eligible.empty())
     {
-        choices = rollAscensionChoices(game); // every skill is capped
+        choices = rollAscensionChoices(game.run); // every skill is capped
     }
     else
     {
@@ -360,7 +360,7 @@ auto rollLevelUpChoices(Game& game) -> std::vector<LevelUpChoice>
         }
 
         // Fewer than three skills left to level: Ascensions fill the gap, not repeats of a card.
-        for (const auto& extra : rollAscensionChoices(game))
+        for (const auto& extra : rollAscensionChoices(game.run))
         {
             if (choices.size() < 3)
             {
@@ -379,7 +379,7 @@ auto rollLevelUpChoices(Game& game) -> std::vector<LevelUpChoice>
         const auto kind = static_cast<WeaponType>(i);
         const auto grantSkill = weaponGrantSkill.at(i);
         const auto passive = skillLinkedPassive.at(i);
-        if (hasWeapon(game, kind) && !weaponEvolved(game, kind) &&
+        if (hasWeapon(game.run, kind) && !weaponEvolved(game.run, kind) &&
             game.run.skillLevels.at(static_cast<size_t>(grantSkill)) >= 3 &&
             game.run.skillLevels.at(static_cast<size_t>(passive)) >= 3 &&
             isEvolutionUnlocked(game, kind))
@@ -411,26 +411,102 @@ auto rollLevelUpChoices(Game& game) -> std::vector<LevelUpChoice>
     return choices;
 }
 
-auto ascensionCount(const Game& game, AscensionType type) -> int
+auto ascensionCount(const GameplayState& run, AscensionType type) -> int
 {
-    return game.run.ascensionStacks.at(static_cast<size_t>(type));
+    return run.ascensionStacks.at(static_cast<size_t>(type));
 }
 
 // Weighted stacks: 1 + f + f^2 + ..., so the tenth stack still counts, just barely.
-auto ascension(const Game& game, AscensionType type) -> float
+auto ascension(const GameplayState& run, AscensionType type) -> float
 {
-    return (1.0F - std::pow(ascensionFalloff, static_cast<float>(ascensionCount(game, type)))) /
+    return (1.0F - std::pow(ascensionFalloff, static_cast<float>(ascensionCount(run, type)))) /
            (1.0F - ascensionFalloff);
+}
+
+auto chargeCap(const GameplayState& run) -> int32_t
+{
+    return UpdateConstants::maxCharges + ascensionCount(run, AscensionType::ReserveCell);
+}
+
+auto pickupsHeal(const GameplayState& run) -> bool { return ascensionCount(run, AscensionType::CursedCore) == 0; }
+
+// The card says what the next stack adds, not what the first one did: weights fade with each pick.
+auto ascensionDescription(const GameplayState& run, AscensionType type) -> std::string
+{
+    const float weight = std::pow(ascensionFalloff, static_cast<float>(ascensionCount(run, type)));
+    const auto pct = [&](float perStack) { return std::max(1, static_cast<int>(std::lround(perStack * weight * 100))); };
+    switch (type)
+    {
+    case AscensionType::GlassCore:
+        return std::format("+{}% damage.  Cost: -1 max health.", pct(glassCoreDamage));
+    case AscensionType::HeavyRounds:
+        return std::format("+{}% damage.  Cost: weapons fire {}% slower.", pct(heavyRoundsDamage),
+                           pct(heavyRoundsCooldown));
+    case AscensionType::Thrusters:
+        return std::format("+{}% move speed.  Cost: charges refill {}% slower.", pct(thrustersSpeed),
+                           pct(thrustersChargeRegen));
+    case AscensionType::Hoarder:
+        return std::format("+{}% magnet radius, pickups last longer.  Cost: -{}% damage.", pct(hoarderMagnet),
+                           pct(hoarderDamageCost));
+    case AscensionType::Bulwark:
+        return std::format("+1 shield slot, filled.  Cost: -{}% move speed.", pct(bulwarkSpeedCost));
+    case AscensionType::NerveJunkie:
+        return std::format("Kills fill Nerve {}% faster.  Cost: every hit hurts 1 more.", pct(nerveJunkieGain));
+    case AscensionType::Bounty:
+        return std::format("+{}% XP.  Cost: enemies move {}% faster.", pct(bountyXp), pct(bountyEnemySpeed));
+    case AscensionType::Overdrive:
+        return std::format("Weapons fire {}% faster.  Cost: kills fill Nerve {}% slower.", pct(overdriveFireRate),
+                           pct(overdriveNerveCost));
+    case AscensionType::ChainReaction:
+        return std::format("{}  Cost: -{}% damage.",
+                           ascensionCount(run, type) == 0 ? "Killed enemies blow up and hurt others nearby."
+                                                          : "Killed enemies blow up harder.",
+                           pct(chainDamageCost));
+    case AscensionType::ReserveCell:
+        return std::format("+1 dash and shield charge.  Cost: charges refill {}% slower.", pct(reserveCellRegenCost));
+    case AscensionType::CursedCore:
+        return std::format("+{}% damage.  Cost: Life Orbs and Regen no longer heal.", pct(cursedCoreDamage));
+    case AscensionType::Count:
+        break;
+    }
+    return "";
+}
+
+// Chain Reaction: each kill goes off after a short fuse. Its own kills queue new ones, so a packed
+// group burns through link by link instead of all in one frame.
+void updateChainBlasts(Game& game, float deltaTime)
+{
+    std::vector<Vector2> due;
+    std::erase_if(game.run.chainBlasts,
+                  [&](Particle& blast)
+                  {
+                      blast.life -= deltaTime;
+                      if (blast.life <= 0)
+                      {
+                          due.push_back(blast.position);
+                      }
+                      return blast.life <= 0;
+                  });
+    const auto dmg = std::max(1, static_cast<int32_t>(static_cast<float>(weaponDamage(game, 8)) * chainBlastDamage *
+                                                      ascension(game.run, AscensionType::ChainReaction)));
+    for (const Vector2 at : due)
+    {
+        aoePulse(game, at, chainBlastRadius, dmg, DamageSource::ChainReaction);
+    }
 }
 
 auto maxShieldStacks(const Game& game) -> int
 {
-    return currentShip(game).maxShieldStacks + ascensionCount(game, AscensionType::Bulwark);
+    return currentShip(game).maxShieldStacks + ascensionCount(game.run, AscensionType::Bulwark);
 }
 
 void applyAscension(Game& game, AscensionType type)
 {
     game.run.ascensionStacks.at(static_cast<size_t>(type))++;
+    if (type == AscensionType::ReserveCell)
+    {
+        game.run.player.charges++; // the new cell comes charged
+    }
     if (type == AscensionType::GlassCore)
     {
         game.run.player.maxHealth -= glassCoreHealthCost;
@@ -445,15 +521,15 @@ void applyAscension(Game& game, AscensionType type)
 
 // Three different Ascension passives; ones at their stack cap, or that the ship could not
 // survive (Glass Core near 1 max health), are left out.
-auto rollAscensionChoices(const Game& game) -> std::vector<LevelUpChoice>
+auto rollAscensionChoices(const GameplayState& run) -> std::vector<LevelUpChoice>
 {
     std::vector<AscensionType> pool;
     for (size_t i = 0; i < ascensions.size(); i++)
     {
         const auto type = static_cast<AscensionType>(i);
         const int cap = ascensions.at(i).maxStacks;
-        if ((cap > 0 && ascensionCount(game, type) >= cap) ||
-            (type == AscensionType::GlassCore && game.run.player.maxHealth - glassCoreHealthCost < 2.0F))
+        if ((cap > 0 && ascensionCount(run, type) >= cap) ||
+            (type == AscensionType::GlassCore && run.player.maxHealth - glassCoreHealthCost < 2.0F))
         {
             continue;
         }
@@ -470,9 +546,9 @@ auto rollAscensionChoices(const Game& game) -> std::vector<LevelUpChoice>
     return choices;
 }
 
-auto weaponEvolved(const Game& game, WeaponType kind) -> bool
+auto weaponEvolved(const GameplayState& run, WeaponType kind) -> bool
 {
-    for (const auto& w : game.run.weapons)
+    for (const auto& w : run.weapons)
     {
         if (w.type == kind)
         {
@@ -551,12 +627,12 @@ void applyEvolution(Game& game, WeaponType kind)
     }
 }
 
-void spawnPickup(Game& game, Vector2 position, int value, PickupType type, ElementType element,
+void spawnPickup(GameplayState& run, Vector2 position, int value, PickupType type, ElementType element,
                  ElementMechanism mechanism)
 {
     const float lifetime = (type == PickupType::XP ? xpPickupLifetime : bonusPickupLifetime) *
-                           (1.0F + hoarderMagnet * ascension(game, AscensionType::Hoarder));
-    game.run.pickups.push_back(Pickup{.position = position,
+                           (1.0F + hoarderMagnet * ascension(run, AscensionType::Hoarder));
+    run.pickups.push_back(Pickup{.position = position,
                                       .value = value,
                                       .type = type,
                                       .element = element,
@@ -566,7 +642,7 @@ void spawnPickup(Game& game, Vector2 position, int value, PickupType type, Eleme
                                       .maxLifetime = lifetime});
 }
 
-void spawnRareBonusPickup(Game& game, Vector2 position)
+void spawnRareBonusPickup(GameplayState& run, Vector2 position)
 {
     if (GetRandomValue(0, 999) >= rareBonusDropChance)
     {
@@ -576,16 +652,16 @@ void spawnRareBonusPickup(Game& game, Vector2 position)
     switch (GetRandomValue(0, rareBonusCategoryCount - 1))
     {
     case 0:
-        spawnPickup(game, position, 0, PickupType::Regen);
+        spawnPickup(run, position, 0, PickupType::Regen);
         break;
     case 1:
-        spawnPickup(game, position, 0, PickupType::MagnetPulse);
+        spawnPickup(run, position, 0, PickupType::MagnetPulse);
         break;
     case 2:
-        spawnPickup(game, position, 0, PickupType::Overcharge);
+        spawnPickup(run, position, 0, PickupType::Overcharge);
         break;
     case 3:
-        spawnPickup(game, position, 0, PickupType::SecondWind);
+        spawnPickup(run, position, 0, PickupType::SecondWind);
         break;
     default:
     {
@@ -593,22 +669,22 @@ void spawnRareBonusPickup(Game& game, Vector2 position)
             GetRandomValue(0, static_cast<int32_t>(ElementType::Count) - 1));
         const auto mechanism = static_cast<ElementMechanism>(
             GetRandomValue(0, static_cast<int32_t>(ElementMechanism::Count) - 1));
-        spawnPickup(game, position, 0, PickupType::Elemental, element, mechanism);
+        spawnPickup(run, position, 0, PickupType::Elemental, element, mechanism);
         break;
     }
     }
 }
 
-void spawnRareDangerPickup(Game& game, Vector2 position)
+void spawnRareDangerPickup(GameplayState& run, Vector2 position)
 {
     if (GetRandomValue(0, 999) >= dangerPickupChance)
     {
         return;
     }
-    spawnPickup(game, position, 0, PickupType::Danger);
+    spawnPickup(run, position, 0, PickupType::Danger);
 }
 
-auto currentBurnDps(const Game& game) -> float
+auto currentBurnDps(const GameplayState& run) -> float
 {
-    return baseBurnDps * enemyHealthMult * waveEnemyScale(game);
+    return baseBurnDps * enemyHealthMult * waveEnemyScale(run);
 }

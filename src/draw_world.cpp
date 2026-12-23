@@ -197,20 +197,20 @@ static void drawSporeCloud(const GasHazard& cloud)
 
 // The Wave Boss's Zone wall: discs that overlap into one curved red barrier, each with plates turning
 // in it. All its discs are drawn tone by tone, in solid colours, so they join up without seams.
-static void drawZoneWall(const Game& game)
+static void drawZoneWall(const GameplayState& run)
 {
     const auto wall = [](const GasHazard& c) { return c.anchored && !c.spores; };
-    const Color ground = biomeVoidColor(game);
+    const Color ground = biomeVoidColor(run);
     const auto t = static_cast<float>(GetTime());
     // The ground it will cover, then the wall growing out to fill it.
-    for (const auto& c : game.run.gasHazards)
+    for (const auto& c : run.gasHazards)
     {
         if (wall(c) && zoneCloudReach(c) <= 0)
         {
             DrawCircleV(c.position, c.radius, ColorLerp(ground, Palette::Accent, 0.16F));
         }
     }
-    for (const auto& c : game.run.gasHazards)
+    for (const auto& c : run.gasHazards)
     {
         if (wall(c) && zoneCloudReach(c) <= 0)
         {
@@ -224,7 +224,7 @@ static void drawZoneWall(const Game& game)
     };
     for (const Layer& layer : {Layer{1.0F, 0.42F}, Layer{0.74F, 0.62F}})
     {
-        for (const auto& c : game.run.gasHazards)
+        for (const auto& c : run.gasHazards)
         {
             if (wall(c))
             {
@@ -232,7 +232,7 @@ static void drawZoneWall(const Game& game)
             }
         }
     }
-    for (const auto& c : game.run.gasHazards)
+    for (const auto& c : run.gasHazards)
     {
         const float reach = zoneCloudReach(c);
         if (!wall(c) || reach <= 0)
@@ -251,10 +251,10 @@ static void drawZoneWall(const Game& game)
 
 // Near the hole the hull is drawn toward it, the nearest parts most, so it stretches into the core
 // and curls round it but never pokes out the far side.
-auto blackHoleDragWarp(const Game& game) -> HullWarp
+auto blackHoleDragWarp(const GameplayState& run) -> HullWarp
 {
-    const Vector2 hole = game.run.blackhole.position;
-    const float pull = game.run.player.blackHolePull;
+    const Vector2 hole = run.blackhole.position;
+    const float pull = run.player.blackHolePull;
     return HullWarp{.map = [hole, pull](Vector2 v, Vector2 /*centre*/)
                     {
                         constexpr float reach = 70.0F;
@@ -268,11 +268,11 @@ auto blackHoleDragWarp(const Game& game) -> HullWarp
 
 // The hull coming apart, q from 0 (still whole, exactly as the drag left it) to 1 (all swallowed).
 // Each triangle tears loose in its own time, is flung out to circle the core, then spirals in.
-auto blackHoleBreakWarp(const Game& game, float q) -> HullWarp
+auto blackHoleBreakWarp(const GameplayState& run, float q) -> HullWarp
 {
-    const Vector2 hole = game.run.blackhole.position;
-    const float orbit = game.run.blackhole.influenceRadius * blackHoleDustCoreFraction * 1.9F;
-    const HullWarp drag = blackHoleDragWarp(game);
+    const Vector2 hole = run.blackhole.position;
+    const float orbit = run.blackhole.influenceRadius * blackHoleDustCoreFraction * 1.9F;
+    const HullWarp drag = blackHoleDragWarp(run);
     return HullWarp{.map = [hole, orbit, drag, q](Vector2 v, Vector2 centre)
                     {
                         constexpr float fling = 0.35F; // share of a piece's trip spent flying outward
@@ -294,9 +294,9 @@ auto blackHoleBreakWarp(const Game& game, float q) -> HullWarp
                     .pieces = true};
 }
 
-void drawAsteroids(const Game& game)
+void drawAsteroids(const GameplayState& run)
 {
-    for (const auto& a : game.run.asteroids)
+    for (const auto& a : run.asteroids)
     {
         if (a.isFluid)
         {
@@ -401,7 +401,7 @@ void drawGameplayWorld(const Game& game)
                           game.run.wormhole.radius, rim);
     }
 
-    drawZoneWall(game);
+    drawZoneWall(game.run);
     for (const auto& cloud : game.run.gasHazards)
     {
         if (cloud.breath)
@@ -433,7 +433,7 @@ void drawGameplayWorld(const Game& game)
                       cloud.seed, Vector2{});
     }
 
-    drawAsteroids(game);
+    drawAsteroids(game.run);
 
     const bool warlordActive = std::any_of(
         game.run.eliteHazards.begin(), game.run.eliteHazards.end(), [](const EliteHazard& hazard)
@@ -480,7 +480,7 @@ void drawGameplayWorld(const Game& game)
 
     for (const auto& boss : game.run.bosses)
     {
-        drawBoss(game, boss);
+        drawBoss(game.run, boss);
     }
 
     drawDebrisSquall(game);
@@ -606,7 +606,7 @@ void drawGameplayWorld(const Game& game)
         }
         const Vector2 dir = Vector2Scale(span, 1.0F / len);
         const Vector2 perp{.x = -dir.y, .y = dir.x};
-        const float now = static_cast<float>(GetTime());
+        const auto now = static_cast<float>(GetTime());
         if (game.run.sniperEventPhase != 2)
         {
             // Tell: the wobble flattens as the shot gets closer to firing.
@@ -738,6 +738,14 @@ void drawGameplayWorld(const Game& game)
         {
             drawComet(p);
         }
+        else if (p.isPlate)
+        {
+            // A Fortress plate tumbling end over end.
+            const float rot = static_cast<float>(GetTime()) * 540.0F;
+            const Vector2 hub = Vector2Subtract(p.position, Vector2Rotate(Vector2{.x = p.radius * 1.2F, .y = 0}, rot * DEG2RAD));
+            DrawRing(hub, p.radius * 0.85F, p.radius * 1.7F, rot - 48.0F, rot + 48.0F, 8, Palette::Accent);
+            DrawRing(hub, p.radius * 0.85F, p.radius * 1.1F, rot - 48.0F, rot + 48.0F, 8, Palette::AccentDim);
+        }
         else if (p.isBlade)
         {
             // Grinder spike blade: two spinning squares make an 8-point star.
@@ -824,7 +832,7 @@ void drawGameplayWorld(const Game& game)
     if (breaking)
     {
         const float q = std::clamp(1.0F - game.run.shipBreakup.timer / UpdateConstants::shipBreakupDuration, 0.0F, 1.0F);
-        const HullWarp torn = blackHoleBreakWarp(game, q);
+        const HullWarp torn = blackHoleBreakWarp(game.run, q);
         drawShipHull(static_cast<ShipClass>(game.resources.settings.shipIndex), ship.position,
                      ship.radius * shipDrawScale, game.run.shipBreakup.angle, ship.color, currentShip(game).body, &torn);
         // The core gulps: a ring closes on it as the last pieces go in.
@@ -923,6 +931,13 @@ void drawGameplayWorld(const Game& game)
         DrawCircleV(b.position, 3.0F + 3.0F * progress, Fade(Palette::Crit, 0.6F + 0.4F * progress));
     }
 
+    // Chain Reaction: a flat pale disc opens out to the reach of the blast, then is gone.
+    for (const auto& b : game.run.chainBlasts)
+    {
+        const float progress = 1.0F - b.life / b.maxLife;
+        DrawCircleV(b.position, chainBlastRadius * (0.3F + 0.7F * progress), Fade(Palette::Charge, 0.16F));
+        DrawCircleV(b.position, chainBlastRadius * 0.55F * progress, Fade(Palette::Crit, 0.22F));
+    }
 
     for (const auto& p : game.run.flameParticles)
     {
@@ -1117,7 +1132,7 @@ void drawShip(const Game& game)
         return;
     }
 
-    const HullWarp drag = blackHoleDragWarp(game);
+    const HullWarp drag = blackHoleDragWarp(game.run);
     const bool dashing = game.run.player.dashing;
     const Color shipColor = dashing ? Palette::Crit : game.run.player.color;
 
@@ -1145,14 +1160,14 @@ void drawShip(const Game& game)
         }
         const Vector2 dir = Vector2Scale(span, 1.0F / length);
         const Vector2 side{.x = -dir.y, .y = dir.x};
-        const float layers[4] = {w * 5.0F, w * 2.0F, w * 1.1F, w * 0.45F};
-        const Color colors[4] = {Fade(Palette::Charge, 0.18F * alpha), Fade(Palette::Charge, 0.85F * alpha),
-                                 Fade(Palette::Crit, alpha), Fade(WHITE, alpha)};
-        for (int32_t layer = 0; layer < 4; layer++)
+        const std::array layers{w * 5.0F, w * 2.0F, w * 1.1F, w * 0.45F};
+        const std::array colors{Fade(Palette::Charge, 0.18F * alpha), Fade(Palette::Charge, 0.85F * alpha),
+                                Fade(Palette::Crit, alpha), Fade(WHITE, alpha)};
+        for (size_t layer = 0; layer < layers.size(); layer++)
         {
-            DrawLineEx(from, to, layers[layer], colors[layer]);
-            DrawCircleV(from, layers[layer] / 2, colors[layer]);
-            DrawCircleV(to, layers[layer] / 2, colors[layer]);
+            DrawLineEx(from, to, layers.at(layer), colors.at(layer));
+            DrawCircleV(from, layers.at(layer) / 2, colors.at(layer));
+            DrawCircleV(to, layers.at(layer) / 2, colors.at(layer));
         }
         constexpr int32_t steps = 28;
         for (const float sgn : {1.0F, -1.0F})
@@ -1379,15 +1394,15 @@ void drawElementalDebuffEffects(Vector2 pos, float radius, bool burning, bool sh
 }
 
 // The solid shape alone: no tells, bars or effects.
-void drawEnemyBody(const Game& game, const Enemy& enemy, Color color)
+void drawEnemyBody(const GameplayState& run, const Enemy& enemy, Color color)
 {
     const auto& kind = enemyKinds.at(static_cast<size_t>(enemy.kind));
     // Going down a black hole it shrinks away into the core.
-    const BlackHole& hole = game.run.blackhole;
+    const BlackHole& hole = run.blackhole;
     const float down = hole.active ? std::clamp((Vector2Distance(enemy.position, hole.position) - hole.radius) / (hole.radius * 1.6F), 0.1F, 1.0F) : 1.0F;
     const float radius = kind.radius * down;
     // What the body points along: its aim for what shoots, its travel for everything else.
-    Vector2 heading = Vector2Subtract(game.run.player.position, enemy.position);
+    Vector2 heading = Vector2Subtract(run.player.position, enemy.position);
     if (enemy.kind == enemyKindHacker && enemy.hackRayOn)
     {
         heading = Vector2Subtract(hackRayEnd(enemy), enemy.position);
@@ -1562,7 +1577,7 @@ void drawEnemy(const Game& game, const Enemy& enemy, bool buffed)
         DrawLineEx(enemy.position, game.run.player.position, 2, Fade(Palette::Crit, blink * 0.5F));
     }
 
-    drawEnemyBody(game, enemy, color);
+    drawEnemyBody(game.run, enemy, color);
     drawElementalDebuffEffects(enemy.position, kind.radius, enemy.burnDps > 0, enemy.debuffStatic,
                                enemy.debuffFreeze);
     if (rollTell)
@@ -1673,7 +1688,7 @@ void drawOrbitBlades(const Game& game)
             const auto t = static_cast<float>(GetTime());
             const Vector2 nozzle = game.run.player.position;
             const float hw = flamethrowerRayHalfWidth(w.level);
-            if (flamethrowerFiring(game))
+            if (flamethrowerFiring(game.run))
             {
                 DrawCircleV(nozzle, hw * (2.2F + 0.3F * std::sin(t * 40.0F)), Fade(Palette::Crit, 0.5F));
                 for (const Vector2& dir : flamethrowerRayDirs(game))

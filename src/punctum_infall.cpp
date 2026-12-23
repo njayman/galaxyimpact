@@ -42,7 +42,7 @@ struct SpriteSpec
     float size; // sprite side, so each object keeps the size it has in its own Biome
 };
 
-auto layerView(const Game& game) -> Vector2 { return Vector2Scale(game.run.player.position, parallax); }
+auto layerView(const GameplayState& run) -> Vector2 { return Vector2Scale(run.player.position, parallax); }
 } // namespace
 
 void preparePunctumInfallSprites(const Game& game)
@@ -127,7 +127,7 @@ void updatePunctumInfall(Game& game, float deltaTime)
         return;
     }
 
-    const Vector2 view = layerView(game);
+    const Vector2 view = layerView(game.run);
     const float viewR = std::hypot(static_cast<float>(game.resources.screenWidth),
                                    static_cast<float>(game.resources.screenHeight)) / 2;
 

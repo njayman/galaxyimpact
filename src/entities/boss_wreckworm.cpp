@@ -115,9 +115,9 @@ void spawnWreckworm(Game& game, int32_t wave)
     playSFX(game, game.resources.sounds.bossWindUp);
 }
 
-auto findWreckwormHeadById(Game& game, int32_t instanceId) -> Boss*
+auto findWreckwormHeadById(GameplayState& run, int32_t instanceId) -> Boss*
 {
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
         if (boss.isWreckwormHead && boss.health > 0 && boss.instanceId == instanceId)
         {
@@ -165,7 +165,7 @@ void endWreckwormConstrict(Game& game, Boss& head, bool clean)
         triggerShake(game, 10, 0.35F);
         return;
     }
-    damagePlayer(game, enemyDamage(game, UpdateConstants::wreckwormConstrictCrushDamage));
+    damagePlayer(game, enemyDamage(game.run, UpdateConstants::wreckwormConstrictCrushDamage));
     playSFX(game, game.resources.sounds.nerveFizzle);
     triggerShake(game, 12, 0.35F);
 }
@@ -178,7 +178,7 @@ void launchWreckwormConstrictStrike(Game& game, Boss& head)
     std::vector<int32_t> choices;
     for (int32_t i = 0; i < head.segmentCount; i++)
     {
-        if (i != head.constrictLungeSegment && findWreckwormSegment(game, head.instanceId, i) != nullptr)
+        if (i != head.constrictLungeSegment && findWreckwormSegment(game.run, head.instanceId, i) != nullptr)
         {
             choices.push_back(i);
             if (i >= 64 || (head.constrictStruckMask & (uint64_t{1} << i)) == 0)
@@ -253,7 +253,7 @@ void updateWreckwormConstrict(Game& game, Boss& head, float deltaTime)
 
     if (run.qtePrompt != QtePrompt::None)
     {
-        Boss* seg = findWreckwormSegment(game, head.instanceId, head.constrictLungeSegment);
+        Boss* seg = findWreckwormSegment(game.run, head.instanceId, head.constrictLungeSegment);
         head.constrictLungeFrac =
             1.0F - std::clamp(run.qteTimer / UpdateConstants::wreckwormConstrictStrikeWindow, 0.0F, 1.0F);
         const int32_t answer = qteReadInput(game, run.qtePrompt);
@@ -332,9 +332,9 @@ auto beltbreakerPlateQteDamage(const Boss& plate, int32_t amount) -> int32_t
     return std::min(amount, plate.health - 1);
 }
 
-auto findWreckwormSegment(Game& game, int32_t headId, int32_t segmentIndex) -> Boss*
+auto findWreckwormSegment(GameplayState& run, int32_t headId, int32_t segmentIndex) -> Boss*
 {
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
         if (boss.isWreckwormSegment && boss.health > 0 && boss.segmentOwnerId == headId &&
             boss.segmentIndex == segmentIndex)
@@ -399,7 +399,7 @@ void moveWreckwormSegmentToward(Boss& seg, Vector2 targetCenter, float speed, fl
     seg.position = Vector2Subtract(newCenter, Vector2{.x = seg.size.x / 2, .y = seg.size.y / 2});
 }
 
-void updateWreckwormChain(Game& game, Boss& head, float deltaTime)
+void updateWreckwormChain(GameplayState& run, Boss& head, float deltaTime)
 {
     if (!head.isWreckwormHead)
     {
@@ -452,7 +452,7 @@ void updateWreckwormChain(Game& game, Boss& head, float deltaTime)
     float targetDist = 0;
     for (int32_t i = 0; i < head.segmentCount; i++)
     {
-        Boss* seg = findWreckwormSegment(game, head.instanceId, i);
+        Boss* seg = findWreckwormSegment(run, head.instanceId, i);
         if (seg != nullptr)
         {
             seg->wreckwormStretch += (tension - seg->wreckwormStretch) * std::min(1.0F, deltaTime * wreckwormLinkRate);
@@ -483,7 +483,7 @@ void updateWreckwormSegmentVolley(Game& game, Boss& segment, float deltaTime)
     {
         return;
     }
-    if (const Boss* head = findWreckwormHeadById(game, segment.segmentOwnerId);
+    if (const Boss* head = findWreckwormHeadById(game.run, segment.segmentOwnerId);
         head != nullptr && head->wreckwormPunishTimer > 0)
     {
         return; // the stunned worm holds fire; the volley goes out once the window closes
@@ -508,24 +508,24 @@ void updateWreckwormSegmentVolley(Game& game, Boss& segment, float deltaTime)
         .active = true,
         .fromPlayer = false,
         .damage = std::max(1, static_cast<int32_t>(static_cast<float>(enemyDamage(
-                                   game, crossfireProjectileDamage)) *
+                                   game.run, crossfireProjectileDamage)) *
                                    wreckwormSegmentVolleyDamageMult)),
         .health = 1});
     playSFX(game, game.resources.sounds.spreadBurst);
 }
 
-void triggerWreckwormMolt(Game& game, Boss& head)
+void triggerWreckwormMolt(GameplayState& run, Boss& head)
 {
     constexpr int32_t moltShedCount = 2;
     int32_t shed = 0;
     for (int32_t i = head.segmentCount - 1; i >= 0 && shed < moltShedCount; i--)
     {
-        Boss* seg = findWreckwormSegment(game, head.instanceId, i);
+        Boss* seg = findWreckwormSegment(run, head.instanceId, i);
         if (seg != nullptr)
         {
             const Vector2 segCenter{.x = seg->position.x + seg->size.x / 2,
                                     .y = seg->position.y + seg->size.y / 2};
-            game.run.asteroids.push_back(Asteroid{.position = segCenter,
+            run.asteroids.push_back(Asteroid{.position = segCenter,
                                                   .velocity = Vector2{},
                                                   .radius = asteroidRadius(AsteroidTier::Medium),
                                                   .tier = AsteroidTier::Medium,

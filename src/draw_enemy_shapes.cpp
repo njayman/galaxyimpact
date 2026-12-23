@@ -492,6 +492,11 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
     }
     case EnemyShape::Cluster:
         break; // drawn by drawClusterEnemyShape
+    case EnemyShape::Prism: // Prism Pylon: a cut crystal standing in a turning cradle
+        facetRing(center, radius * 0.95F, radius * 1.15F, 6, t * 40.0F, shade(color, -0.35F), 2);
+        regular(frameAt(center, radius, t * 0.5F), 4, 0.8F, color);
+        regular(frameAt(center, radius, t * -0.8F), 4, 0.4F, shade(color, 0.6F));
+        break;
     }
 }
 
@@ -559,6 +564,36 @@ void drawBossHull(BossShape shape, Vector2 center, Vector2 size, Color color, fl
         DrawCircleV(center, radius, body);
         DrawCircleV(center, radius * 0.55F, Fade(Palette::StructLight, 0.3F * alpha));
         break;
+    }
+}
+
+// The Fortress: a hex core behind three thick front plates turned to `facingDeg`. The back is bare,
+// with a lit vent: that is where to hit it. `flash` lights the plates when they stop a shot.
+void drawFortressHull(Vector2 center, Vector2 size, Color color, float facingDeg, bool armoured, float flash)
+{
+    const float radius = size.x / 2;
+    const auto t = static_cast<float>(GetTime());
+    const Frame still = frameAt(center, radius, facingDeg * DEG2RAD);
+    const int32_t luma = (color.r * 3 + color.g * 6 + color.b) / 10;
+    Color body = luma < 40 ? ColorLerp(color, Palette::StructMid, 0.55F) : color;
+    body.a = color.a;
+    const Color plate = ColorLerp(ColorLerp(body, Palette::StructLight, 0.45F), WHITE, flash);
+    regular(still, 6, 0.8F, body);
+    regular(still, 6, 0.46F, shade(body, -0.55F));
+    for (const float side : {-1.0F, 1.0F}) // shoulder blocks the plates ride on
+    {
+        DrawRing(center, radius * 0.62F, radius * 0.84F, facingDeg + side * 62.0F - 16.0F, facingDeg + side * 62.0F + 16.0F, 6, shade(body, -0.3F));
+    }
+    dot(still, Vector2{.x = -0.62F, .y = 0}, 0.2F + 0.03F * std::sin(t * 4.0F), Palette::Charge, static_cast<float>(color.a) / 255.0F);
+    if (!armoured)
+    {
+        return;
+    }
+    for (int32_t i = -1; i <= 1; i++)
+    {
+        const float a = facingDeg + static_cast<float>(i) * 50.0F;
+        DrawRing(center, radius * 0.92F, radius * 1.24F, a - 23.0F, a + 23.0F, 8, plate);
+        DrawRing(center, radius * 0.92F, radius * 1.0F, a - 23.0F, a + 23.0F, 8, shade(plate, -0.4F));
     }
 }
 

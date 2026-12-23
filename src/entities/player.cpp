@@ -12,43 +12,44 @@
 #include <utility>
 #include <vector>
 
-auto playerConstant(const Game& game) -> float
+auto playerConstant(const GameplayState& run) -> float
 {
-    return 1 + static_cast<float>(game.run.level - 1) * UpdateConstants::playerConstantPerLevel;
+    return 1 + static_cast<float>(run.level - 1) * UpdateConstants::playerConstantPerLevel;
 }
 
-auto nerveFrac(const Game& game) -> float
+auto nerveFrac(const GameplayState& run) -> float
 {
-    return game.run.player.nerve / UpdateConstants::nerveMax;
+    return run.player.nerve / UpdateConstants::nerveMax;
 }
 
-void gainNerve(Game& game)
+void gainNerve(GameplayState& run)
 {
-    game.run.player.nerve += nerveKillGain * (1.0F + nerveJunkieGain * ascension(game, AscensionType::NerveJunkie));
-    if (game.run.player.nerve > UpdateConstants::nerveMax)
+    run.player.nerve += nerveKillGain * (1.0F + nerveJunkieGain * ascension(run, AscensionType::NerveJunkie)) *
+                        (1.0F - overdriveNerveCost * ascension(run, AscensionType::Overdrive));
+    if (run.player.nerve > UpdateConstants::nerveMax)
     {
-        game.run.player.nerve = UpdateConstants::nerveMax;
+        run.player.nerve = UpdateConstants::nerveMax;
     }
 }
 
-auto isNerveChargeFeeding(const Game& game) -> bool
+auto isNerveChargeFeeding(const GameplayState& run) -> bool
 {
-    return game.run.player.charges < UpdateConstants::maxCharges && game.run.player.nerve > 0 &&
-           game.run.player.nerveChargeFeedTimer >= chargeFeedDelay;
+    return run.player.charges < chargeCap(run) && run.player.nerve > 0 &&
+           run.player.nerveChargeFeedTimer >= chargeFeedDelay;
 }
 
 void updateNerve(Game& game, float deltaTime)
 {
     auto& player = game.run.player;
 
-    if (player.charges >= UpdateConstants::maxCharges)
+    if (player.charges >= chargeCap(game.run))
     {
         player.nerveChargeFeedTimer = 0;
     }
     else
     {
         player.nerveChargeFeedTimer += deltaTime;
-        if (isNerveChargeFeeding(game))
+        if (isNerveChargeFeeding(game.run))
         {
             const float drain = std::min(player.nerve, chargeFeedDrainRate * deltaTime);
             player.nerve -= drain;
@@ -78,7 +79,7 @@ void updateNerve(Game& game, float deltaTime)
 
 void updateNerveBurstInput(Game& game)
 {
-    if (bossQteActive(game))
+    if (bossQteActive(game.run))
     {
         return;
     }
@@ -108,7 +109,7 @@ void damagePlayer(Game& game, int32_t amount)
         return; // the tutorial ship cannot be hurt
     }
 
-    if (bossQteActive(game))
+    if (bossQteActive(game.run))
     {
         return; // only a failed prompt hurts, and that ends the cutscene first
     }
@@ -134,7 +135,7 @@ void damagePlayer(Game& game, int32_t amount)
     }
 
     const float reduced =
-        std::max(1.0F, static_cast<float>(amount + ascensionCount(game, AscensionType::NerveJunkie)) -
+        std::max(1.0F, static_cast<float>(amount + ascensionCount(game.run, AscensionType::NerveJunkie)) -
                            currentShip(game).armor);
     game.run.player.health -= reduced;
     game.run.player.immunityTimer = 1.0F;
@@ -240,13 +241,13 @@ void updateBossDeathShockwave(Game& game, float deltaTime)
 
         if (!wave.hit)
         {
-            if (const auto result = resolveExpandingWaveHit(game, wave.position, radius, false);
+            if (const auto result = resolveExpandingWaveHit(game.run, wave.position, radius, false);
                 result.resolved)
             {
                 wave.hit = true;
                 if (result.hit)
                 {
-                    damagePlayer(game, enemyDamage(game, 1));
+                    damagePlayer(game, enemyDamage(game.run, 1));
                 }
             }
         }
@@ -282,7 +283,7 @@ void leaveBlightGateSpores(GameplayState& run)
 
 void updatePlayerMovement(Game& game, float deltaTime)
 {
-    if (bossQteActive(game))
+    if (bossQteActive(game.run))
     {
         return; // the QTE drives the ship (qte.cpp)
     }
@@ -315,8 +316,8 @@ void updatePlayerMovement(Game& game, float deltaTime)
     else
     {
         float effectiveSpeed = game.run.player.speed *
-                               (1.0F + thrustersSpeed * ascension(game, AscensionType::Thrusters) -
-                                bulwarkSpeedCost * ascension(game, AscensionType::Bulwark));
+                               (1.0F + thrustersSpeed * ascension(game.run, AscensionType::Thrusters) -
+                                bulwarkSpeedCost * ascension(game.run, AscensionType::Bulwark));
         if (inBlackHole)
         {
             effectiveSpeed -= blackHoleSlow;
@@ -382,13 +383,13 @@ void updatePlayerMovement(Game& game, float deltaTime)
     bool exitedWormhole = false;
     if (game.run.player.dashing)
     {
-        exitedWormhole = applyWormholeTransit(game, game.run.player.position,
+        exitedWormhole = applyWormholeTransit(game.run, game.run.player.position,
                                               game.run.player.dashVelocity, game.run.player.radius);
     }
     else
     {
         Vector2 noVelocity{};
-        exitedWormhole = applyWormholeTransit(game, game.run.player.position, noVelocity,
+        exitedWormhole = applyWormholeTransit(game.run, game.run.player.position, noVelocity,
                                               game.run.player.radius);
     }
     if (exitedWormhole && currentBiome(game.run.waveNumber) == Biome::Rustbloom)
@@ -479,7 +480,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
             // A dashing plate should land its hit immediately, not rely on the multi-second
             // "standing inside a boss" linger timer below — it's gone long before that fires.
             boss.dashHitPlayer = true;
-            damagePlayer(game, enemyDamage(game, 2));
+            damagePlayer(game, enemyDamage(game.run, 2));
         }
 
         if (boss.isBanished)
@@ -525,7 +526,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
             boss.hitByDash = true;
 
             const bool coreVulnerable = boss.isBeltbreaker && !boss.beltbreakerShielded &&
-                                        countAttachedAlivePlates(game, boss) == 0;
+                                        countAttachedAlivePlates(game.run, boss) == 0;
             const float coreBonusMult = coreVulnerable ? beltbreakerVulnerableDashDamageMult : 1.0F;
             const auto ramDamage = static_cast<int32_t>(
                 static_cast<float>(game.run.player.shieldActive ? bossRamDamage * 2 : bossRamDamage) *
@@ -552,7 +553,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
             if (bonusShieldDash)
             {
                 game.run.player.charges =
-                    std::min(UpdateConstants::maxCharges, game.run.player.charges + 1);
+                    std::min(chargeCap(game.run), game.run.player.charges + 1);
                 game.run.player.shieldActive = true;
                 game.run.player.shieldTimer =
                     std::max(game.run.player.shieldTimer, beltbreakerPlateShieldDashShieldDuration);
@@ -598,7 +599,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
             if (game.run.player.shieldActive)
             {
                 game.run.player.charges =
-                    std::min(UpdateConstants::maxCharges, game.run.player.charges + 1);
+                    std::min(chargeCap(game.run), game.run.player.charges + 1);
                 game.run.player.shieldTimer =
                     std::max(game.run.player.shieldTimer, beltbreakerPlateShieldDashShieldDuration);
             }
@@ -638,49 +639,50 @@ void tryComboRefund(GameplayState& run)
     if (run.player.comboActive && run.player.comboRefundEligible)
     {
         run.player.comboRefundEligible = false;
-        run.player.charges = std::min(UpdateConstants::maxCharges, run.player.charges + 1);
+        run.player.charges = std::min(chargeCap(run), run.player.charges + 1);
     }
 }
 
-auto dashChunkDuration(const Game& game) -> float
+auto dashChunkDuration(const GameplayState& run) -> float
 {
-    return std::min(dashDuration + static_cast<float>(game.run.level - 1) * holdChunkPerLevel,
+    return std::min(dashDuration + static_cast<float>(run.level - 1) * holdChunkPerLevel,
                     dashChunkCap);
 }
 
-auto chunkDuration(const Game& game) -> float
+auto chunkDuration(const GameplayState& run) -> float
 {
-    return holdChunkBaseDuration + static_cast<float>(game.run.level - 1) * holdChunkPerLevel;
+    return holdChunkBaseDuration + static_cast<float>(run.level - 1) * holdChunkPerLevel;
 }
 
-auto chargeRegenDuration(const Game& game) -> float
+auto chargeRegenDuration(const GameplayState& run) -> float
 {
     const float duration =
         UpdateConstants::chargeRegenTime -
-        static_cast<float>(game.run.skillLevels.at(static_cast<size_t>(SkillType::Barrier))) * 0.3F;
+        static_cast<float>(run.skillLevels.at(static_cast<size_t>(SkillType::Barrier))) * 0.3F;
     return duration < 1 ? 1 : duration;
 }
 
 void updateAbilityCharges(Game& game, float deltaTime)
 {
-    if (bossQteActive(game))
+    if (bossQteActive(game.run))
     {
         return;
     }
-    if (game.run.player.charges < UpdateConstants::maxCharges)
+    if (game.run.player.charges < chargeCap(game.run))
     {
         game.run.player.chargeRegenTimer -=
-            deltaTime / (1.0F + thrustersChargeRegen * ascension(game, AscensionType::Thrusters));
+            deltaTime / (1.0F + thrustersChargeRegen * ascension(game.run, AscensionType::Thrusters) +
+                         reserveCellRegenCost * ascension(game.run, AscensionType::ReserveCell));
         if (game.run.player.chargeRegenTimer <= 0)
         {
             game.run.player.charges++;
-            game.run.player.chargeRegenTimer = chargeRegenDuration(game);
+            game.run.player.chargeRegenTimer = chargeRegenDuration(game.run);
         }
     }
 
     auto& player = game.run.player;
-    const float chunk = chunkDuration(game);
-    const float dashChunk = dashChunkDuration(game);
+    const float chunk = chunkDuration(game.run);
+    const float dashChunk = dashChunkDuration(game.run);
     const bool infiniteCharges = game.run.inBanishedRealm;
 
     const auto resetDashHitFlags = [&]()
@@ -1331,7 +1333,10 @@ void updatePlayerBuffs(Game& game, float deltaTime)
     if (player.regenTimer > 0)
     {
         player.regenTimer = std::max(0.0F, player.regenTimer - deltaTime);
-        player.health = std::min(player.maxHealth, player.health + player.regenRate * deltaTime);
+        if (pickupsHeal(game.run))
+        {
+            player.health = std::min(player.maxHealth, player.health + player.regenRate * deltaTime);
+        }
     }
 
     if (player.burnRefreshTimer > 0)
@@ -1366,6 +1371,7 @@ void updatePlayerBuffs(Game& game, float deltaTime)
     }
 
     updateDashBlasts(game, deltaTime);
+    updateChainBlasts(game, deltaTime);
 }
 
 // While dashing: blast markers dropped along the path that detonate a beat later.
@@ -1426,6 +1432,10 @@ void updateDashBlasts(Game& game, float deltaTime)
 
 void collectLifeOrb(Game& game)
 {
+    if (!pickupsHeal(game.run))
+    {
+        return;
+    }
     game.run.player.health = std::min(game.run.player.health + 0.5F, game.run.player.maxHealth);
     playSFX(game, game.resources.sounds.heal);
 }

@@ -16,27 +16,26 @@
 // trigger, including the shared minimum gap between Boss QTEs.
 // -------------------------------------------------------------------------------
 
-auto bossQteActive(const Game& game) -> bool
+auto bossQteActive(const GameplayState& run) -> bool
 {
-    return game.run.qteBossId >= 0 || game.run.qteEnemyId >= 0;
+    return run.qteBossId >= 0 || run.qteEnemyId >= 0;
 }
 
 // No cutscene running or blocking one; the 20 s gap is checked separately.
-auto qteSlotFree(const Game& game) -> bool
+auto qteSlotFree(const GameplayState& run) -> bool
 {
-    const auto& run = game.run;
-    return !bossQteActive(game) && run.player.health > 0 && !run.player.grabbed &&
+    return !bossQteActive(run) && run.player.health > 0 && !run.player.grabbed &&
            !run.player.launched && run.bossCutscenePhase == 0;
 }
 
-auto bossQteCanStart(const Game& game, QteKind kind) -> bool
+auto bossQteCanStart(const GameplayState& run, QteKind kind) -> bool
 {
-    return qteSlotFree(game) && game.run.qteCooldowns.at(static_cast<size_t>(kind)) <= 0;
+    return qteSlotFree(run) && run.qteCooldowns.at(static_cast<size_t>(kind)) <= 0;
 }
 
-auto bossQteSlowdown(const Game& game) -> float
+auto bossQteSlowdown(const GameplayState& run) -> float
 {
-    if (!bossQteActive(game) || game.run.player.grabbed || game.run.player.launched)
+    if (!bossQteActive(run) || run.player.grabbed || run.player.launched)
     {
         return 1.0F;
     }
@@ -339,7 +338,7 @@ void updateBossQte(Game& game, float deltaTime)
 {
     auto& run = game.run;
     run.finisherFxTimer = std::max(0.0F, run.finisherFxTimer - deltaTime);
-    if (!bossQteActive(game))
+    if (!bossQteActive(game.run))
     {
         for (float& cooldown : run.qteCooldowns)
         {
@@ -368,7 +367,7 @@ void updateBossQte(Game& game, float deltaTime)
         updateSniperQte(game, deltaTime);
         return;
     }
-    Boss* owner = findBossById(game, run.qteBossId);
+    Boss* owner = findBossById(game.run, run.qteBossId);
     if (owner != nullptr && run.qteFinisherPhase > 0)
     {
         // A clean chain: the ship turns on the boss and fires everything it charged. While the

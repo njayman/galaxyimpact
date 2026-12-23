@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-void updateHud(Game& game, float deltaTime);
+void updateHud(GameplayState& run, float deltaTime);
 auto updateSkillTree(Game& game) -> bool;
 auto signatureEvolved(const Game& game) -> bool;
 auto dronePosition(const Game& game, size_t index) -> Vector2;

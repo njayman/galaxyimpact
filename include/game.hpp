@@ -61,9 +61,12 @@ enum class TutorialStep : std::uint8_t
     Shoot,
     Level,
     Upgrade,
+    Pickup,
     Shield,
     Dash,
     Parry,
+    Dodge,
+    Nerve,
     Qte,
     Boss,
     Done
@@ -76,7 +79,7 @@ struct TutorialState
     TutorialStep step = TutorialStep::Welcome;
     float timer = 0;      // seconds since the step's action began
     Vector2 start{};      // where the Move step measures from
-    uint32_t targetId = 0; // the drone the Shoot and Level steps wait on
+    uint32_t targetId = 0; // the enemy the Shoot, Dodge and Qte steps wait on
     int32_t startLevel = 0;
     float spawnCooldown = 0;
     float qteRetry = 0;
@@ -84,6 +87,9 @@ struct TutorialState
     bool prevShield = false; // edge detection: an action needs a fresh press, not a held one
     bool prevDash = false;
     bool prevCombo = false;
+    bool prevLunge = false; // Dodge step: the Charger was mid-lunge last frame
+    bool lungeHit = false;  // and touched the ship during it
+    bool prevNerveCharge = false;
     bool completed = false; // the action is done; the next dialog waits for the ship to settle
     float settle = 0;
 };
@@ -278,6 +284,7 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     std::vector<Star> borderStars;
     std::vector<GasCloud> gasClouds;
     std::vector<Particle> deathParticles;
+    std::vector<Particle> chainBlasts; // Chain Reaction: killed enemies about to go off; life is the fuse
     std::vector<Particle> dashBlasts; // markers along the dash path; life is the fuse
     std::vector<Particle> enemyBombs; // Bomber drops; life is the fuse
     std::vector<Particle> flameParticles;

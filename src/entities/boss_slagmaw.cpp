@@ -164,9 +164,9 @@ auto slagmawMawCenter(const Boss& slagmaw) -> Vector2
     return Vector2Add(center, Vector2Scale(slagmaw.slagmawFacing, slagmaw.size.x / 2 * slagmawMawOffset));
 }
 
-auto findSlagmawById(Game& game, int32_t instanceId) -> Boss*
+auto findSlagmawById(GameplayState& run, int32_t instanceId) -> Boss*
 {
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
         if (boss.isSlagmaw && boss.health > 0 && boss.instanceId == instanceId)
         {
@@ -207,12 +207,12 @@ void endSlagmawSwallowed(Game& game, Boss& slagmaw, bool clean)
         playSFX(game, game.resources.sounds.critical);
         return;
     }
-    damagePlayer(game, enemyDamage(game, UpdateConstants::slagmawSwallowBurnDamage));
+    damagePlayer(game, enemyDamage(game.run, UpdateConstants::slagmawSwallowBurnDamage));
     playSFX(game, game.resources.sounds.nerveFizzle);
 }
 
 // Slag gobs thrown out in a ring, from a breach or the jaws coming up.
-void throwSlagRing(Game& game, Vector2 at, int32_t count)
+void throwSlagRing(GameplayState& run, Vector2 at, int32_t count)
 {
     const float start = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
     for (int32_t i = 0; i < count; i++)
@@ -220,13 +220,13 @@ void throwSlagRing(Game& game, Vector2 at, int32_t count)
         const float a = start + static_cast<float>(i) * 2.0F * std::numbers::pi_v<float> /
                                     static_cast<float>(count);
         const Vector2 dir{.x = std::cos(a), .y = std::sin(a)};
-        game.run.bossProjectiles.push_back(BossProjectile{.position = Vector2Add(at, Vector2Scale(dir, 40.0F)),
+        run.bossProjectiles.push_back(BossProjectile{.position = Vector2Add(at, Vector2Scale(dir, 40.0F)),
                                                           .velocity = Vector2Scale(dir, barrageProjSpeed * 0.7F),
                                                           .radius = 7,
                                                           .homing = false,
                                                           .active = true,
                                                           .fromPlayer = false,
-                                                          .damage = enemyDamage(game, crossfireProjectileDamage),
+                                                          .damage = enemyDamage(run, crossfireProjectileDamage),
                                                           .health = 1,
                                                           .isMeteor = true});
     }
@@ -304,7 +304,7 @@ void updateLavaMole(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
     {
         boss.slagmawBloomed = true;
         spawnBlastRing(game.run, bossCenter, 340.0F);
-        throwSlagRing(game, bossCenter, 16);
+        throwSlagRing(game.run, bossCenter, 16);
         triggerShake(game, 10, 0.5F);
         playSFX(game, game.resources.sounds.slamBoom);
     }
@@ -315,14 +315,14 @@ void moleBreach(Game& game, Boss& boss, Vector2 at, float radius)
 {
     boss.moleUnder = 0;
     spawnBlastRing(game.run, at, radius + 80.0F);
-    throwSlagRing(game, at, eruptSlagCount);
+    throwSlagRing(game.run, at, eruptSlagCount);
     triggerShake(game, 9, 0.35F);
     playSFX(game, game.resources.sounds.slamBoom);
     auto& player = game.run.player;
     if (player.health > 0 && !player.dashing && player.immunityTimer <= 0 &&
         Vector2Distance(player.position, at) <= radius + player.radius)
     {
-        damagePlayer(game, enemyDamage(game, devourBiteDamage));
+        damagePlayer(game, enemyDamage(game.run, devourBiteDamage));
     }
 }
 
@@ -338,9 +338,9 @@ void slagmawErupt(Game& game, Boss& boss)
     const Vector2 center = Vector2Subtract(boss.eruptAt, Vector2Scale(boss.slagmawFacing, boss.size.x / 2 * slagmawMawOffset));
     boss.position = Vector2Subtract(center, Vector2{.x = boss.size.x / 2, .y = boss.size.y / 2});
     boss.stateTimer = eruptHold;
-    const bool caught = player.health > 0 && !player.dashing && !bossQteActive(game) &&
+    const bool caught = player.health > 0 && !player.dashing && !bossQteActive(game.run) &&
                         Vector2Length(toPlayer) <= eruptRadius + player.radius;
-    if (caught && bossQteCanStart(game, QteKind::Swallowed))
+    if (caught && bossQteCanStart(game.run, QteKind::Swallowed))
     {
         boss.moleUnder = 0;
         beginSlagmawSwallowed(game, boss);
@@ -368,7 +368,7 @@ void shedPetals(Game& game, Boss& boss, Vector2 bossCenter)
                            .homing = false,
                            .active = true,
                            .fromPlayer = false,
-                           .damage = enemyDamage(game, crossfireProjectileDamage),
+                           .damage = enemyDamage(game.run, crossfireProjectileDamage),
                            .health = 1,
                            .isPetal = true});
     }
@@ -486,6 +486,6 @@ void updateMagmaPools(Game& game, float deltaTime)
     if (run.magmaPoolTick <= 0)
     {
         run.magmaPoolTick = magmaPoolTickInterval;
-        damagePlayer(game, enemyDamage(game, magmaPoolDamage));
+        damagePlayer(game, enemyDamage(game.run, magmaPoolDamage));
     }
 }

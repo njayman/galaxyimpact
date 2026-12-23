@@ -59,7 +59,7 @@ void drawSolarForgeCaveBackground(const Game& game)
     const int32_t stride = columns + 2 * pad;
     std::vector<uint8_t> rock(static_cast<size_t>(stride) * static_cast<size_t>(rows + 2 * pad));
     const auto rockAt = [&](int32_t ix, int32_t iy) -> uint8_t&
-    { return rock.at(static_cast<size_t>((iy + pad) * stride + ix + pad)); };
+    { return rock.at(static_cast<size_t>(iy + pad) * static_cast<size_t>(stride) + static_cast<size_t>(ix + pad)); };
     for (int32_t iy = -pad; iy < rows + pad; iy++)
     {
         for (int32_t ix = -pad; ix < columns + pad; ix++)
@@ -377,8 +377,8 @@ void drawFarRocks(const Game& game, Color rock)
     {
         const Vector2 centre = Vector2Scale(player, layer.parallax);
         const Vector2 shift = Vector2Scale(player, 1.0F - layer.parallax);
-        const Color top = ColorLerp(biomeVoidColor(game), rock, layer.strength);
-        const Color side = ColorLerp(biomeVoidColor(game), rock, layer.strength * 0.55F);
+        const Color top = ColorLerp(biomeVoidColor(game.run), rock, layer.strength);
+        const Color side = ColorLerp(biomeVoidColor(game.run), rock, layer.strength * 0.55F);
         const auto first = [&](float at, float half) { return static_cast<int32_t>(std::floor((at - half) / layer.cell)) - 1; };
         const auto last = [&](float at, float half) { return static_cast<int32_t>(std::floor((at + half) / layer.cell)) + 1; };
         for (int32_t iy = first(centre.y, halfH); iy <= last(centre.y, halfH); iy++)
@@ -447,7 +447,7 @@ void drawBeltPlanet(const Game& game)
         planet = buildBeltPlanet(seed);
     }
 
-    const Color voidColor = biomeVoidColor(game);
+    const Color voidColor = biomeVoidColor(game.run);
     const auto tone = [&](Color c, float k) { return ColorLerp(voidColor, c, vis * k); };
     drawBeltPlanetBody(planet, Vector2Add(player, Vector2Scale(rel, drift)), radius, tone);
 }
@@ -692,7 +692,7 @@ void drawRustbloomDerelicts(const Game& game)
     const Vector2 shift = Vector2Scale(player, 1.0F - parallax);
     const float halfW = static_cast<float>(game.resources.screenWidth) / 2 + cellSize;
     const float halfH = static_cast<float>(game.resources.screenHeight) / 2 + cellSize;
-    const Color voidColor = biomeVoidColor(game);
+    const Color voidColor = biomeVoidColor(game.run);
     const std::function<Color(Color, float)> tone = [&](Color c, float k)
     { return ColorLerp(voidColor, c, std::min(1.0F, visibility * k)); };
 
@@ -731,7 +731,7 @@ void drawRustbloomBackground(const Game& game)
 
     const auto t = static_cast<float>(GetTime());
     const Vector2 player = game.run.player.position;
-    const Color voidColor = biomeVoidColor(game);
+    const Color voidColor = biomeVoidColor(game.run);
 
     // Mid (0.3): drifting hull fragments, and spore motes circling slowly in place.
     {
@@ -1042,7 +1042,7 @@ void drawDebrisSquall(const Game& game)
 
     for (int32_t i = 0; i < debrisSquallRockCount; i++)
     {
-        const SquallRock rock = debrisSquallRock(game, i);
+        const SquallRock rock = debrisSquallRock(game.run, i);
         if (!rock.live)
         {
             continue;

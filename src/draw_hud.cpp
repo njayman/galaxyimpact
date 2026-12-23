@@ -203,7 +203,7 @@ void drawBossQteHud(const Game& game)
 
 void drawHUD(const Game& game)
 {
-    if (bossQteActive(game))
+    if (bossQteActive(game.run))
     {
         drawBossQteHud(game);
         return;
@@ -281,7 +281,7 @@ void drawHUD(const Game& game)
             }
             const int32_t textH = static_cast<int32_t>(lines.size()) * (dialogSize + lineGap);
             const int32_t boxW = std::min(width - 2 * margin, widest + 2 * pad);
-            const int32_t boxH = textH + hintSize + 3 * pad;
+            const int32_t boxH = textH + hintSize + lineGap + 2 * pad;
             const int32_t boxX = (width - boxW) / 2;
             const int32_t boxY = height * 2 / 3 - (textH - dialogSize - lineGap) / 2;
             DrawRectangle(boxX, boxY, boxW, boxH, Fade(Palette::StructDark, 0.9F));
@@ -291,7 +291,7 @@ void drawHUD(const Game& game)
                          boxY + pad + static_cast<int32_t>(i) * (dialogSize + lineGap), dialogSize,
                          Palette::StructLight);
             }
-            drawText(game, "Enter or click to continue", boxX + pad, boxY + pad + textH,
+            drawText(game, "Enter or click to continue", boxX + pad, boxY + pad + textH + lineGap,
                      hintSize, Fade(Palette::StructLight, 0.6F));
         }
         else
@@ -410,9 +410,9 @@ void drawTouchControls(const Game& game)
 // --- Minimal HUD (docs/design/ui.md): bare lines and small numbers at the edges ---------
 
 // Vitals dim to this when nothing has changed for a while.
-auto hudCalmAlpha(const Game& game) -> float
+auto hudCalmAlpha(const GameplayState& run) -> float
 {
-    const float t = std::clamp((game.run.hud.calmTimer - 3.0F) / 1.5F, 0.0F, 1.0F);
+    const float t = std::clamp((run.hud.calmTimer - 3.0F) / 1.5F, 0.0F, 1.0F);
     return 1.0F - 0.2F * t;
 }
 
@@ -432,7 +432,7 @@ auto drawVitals(const Game& game, int32_t x, int32_t y) -> int32_t
 {
     const Player& player = game.run.player;
     const HudState& hud = game.run.hud;
-    const float alpha = hudCalmAlpha(game);
+    const float alpha = hudCalmAlpha(game.run);
     const auto time = static_cast<float>(GetTime());
     constexpr float hpWidth = 190.0F;
     const bool low = player.health <= player.maxHealth / 3.0F;
@@ -457,7 +457,7 @@ auto drawVitals(const Game& game, int32_t x, int32_t y) -> int32_t
              Fade(low ? Palette::Crit : Palette::Haze, alpha));
 
     // Nerve hairline.
-    const float frac = nerveFrac(game);
+    const float frac = nerveFrac(game.run);
     const bool ready = frac >= 1.0F;
     const float readyPulse = 0.5F + 0.5F * std::sin(time * 8.0F);
     const float ny = fy + 13;
@@ -480,7 +480,7 @@ auto drawVitals(const Game& game, int32_t x, int32_t y) -> int32_t
     // Dash charges (dots, the next one refilling as a ring) and shield stacks (small chevrons).
     float px = fx + 5;
     const float py = ny + 15;
-    for (int32_t i = 0; i < UpdateConstants::maxCharges; i++, px += 16)
+    for (int32_t i = 0; i < chargeCap(game.run); i++, px += 16)
     {
         const Vector2 c{.x = px, .y = py};
         if (i < player.charges)
@@ -491,10 +491,10 @@ auto drawVitals(const Game& game, int32_t x, int32_t y) -> int32_t
         DrawCircleV(c, 5.0F, Fade(Palette::StructMid, alpha)); // empty: flat dim fill, no outline
         if (i == player.charges)
         {
-            const float d = chargeRegenDuration(game);
+            const float d = chargeRegenDuration(game.run);
             const float progress = d > 0 ? 1 - player.chargeRegenTimer / d : 1;
             DrawRing(c, 2.5F, 5.0F, -90, -90 + 360 * progress, 16,
-                     Fade(isNerveChargeFeeding(game) ? Palette::Charge : Palette::Shield, alpha));
+                     Fade(isNerveChargeFeeding(game.run) ? Palette::Charge : Palette::Shield, alpha));
         }
     }
     px += 6;
@@ -661,7 +661,8 @@ void drawBossLines(const Game& game, int32_t width, int32_t height)
         std::string name(boss.krakenSnakeVariant ? "Storm Serpent" : bossBestiaryName(index));
         std::ranges::transform(name, name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         const bool shielded = boss.isBeltbreaker && boss.beltbreakerShielded;
-        label(name, shielded ? "SHIELDED" : "", Palette::Haze);
+        const std::string down = boss.downedTimer > 0 ? std::format("DOWN {:.0f}", std::ceil(boss.downedTimer)) : "";
+        label(name, shielded || boss.prismShielded ? "SHIELDED" : down.c_str(), Palette::Haze);
         y -= 34;
     }
 }

@@ -84,6 +84,9 @@ enum class BossPattern : std::uint8_t
     StrafeRun, // Saucer "Hunter" signature
     BladeToss, // SpikedRing "Grinder" signature
     BladeCage, // SpikedRing "Grinder", phase 2+
+    TetherSweep, // TwinDome "Pair" signature
+    Pylons,      // Crystal "Prism" signature
+    PlateShed,   // HexPlated "Fortress", phase 2+ (its armour is always on)
 
     Count
 };
@@ -92,7 +95,7 @@ constexpr int bossPatternCount = static_cast<int>(BossPattern::Count);
 
 constexpr std::array<std::string_view, bossPatternCount> bossPatternNames{
     "HoverShoot", "DashChain", "Ambush", "Pressure", "Zone", "Feint", "StrafeRun",
-    "BladeToss",  "BladeCage"};
+    "BladeToss",  "BladeCage", "TetherSweep", "Pylons", "PlateShed"};
 
 enum class Tactic : std::uint8_t
 {
@@ -415,6 +418,23 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     int32_t runsLeft = 0;
     bool decoyActive = false;
     Vector2 decoyCenter{};
+
+    // Hull signatures (boss_signatures.cpp). Off in the tutorial and the demo.
+    bool signature = false;
+    uint32_t pairKey = 0;    // TwinDome Pair: shared by the two (0: no twin)
+    bool pairSecond = false; // the twin that brings no reward and draws no cord of its own
+    float downedTimer = 0;   // > 0: beaten, back up when it runs out unless its twin falls too
+    bool raising = false;    // its twin is down: busy raising it, and open to extra damage
+    bool tetherLead = false; // this one moves both through the TetherSweep
+    float sweepAngle = 0;
+    float sweepSpin = 1.0F;
+    std::array<uint32_t, 3> pylonIds{}; // Enemy::id of the Prism's pylons
+    bool prismShielded = false;
+    std::array<Vector2, 5> prismPath{}; // Boss, pylons, end
+    int32_t prismPoints = 0;
+    float armourFacing = 0; // Fortress: heading of the armoured front, radians
+    float armourFlash = 0;
+    bool platesOut = false;
 };
 
 struct BossType
@@ -536,6 +556,7 @@ class BossProjectile
     uint32_t relayTargetId = 0; // Ricochet Strafer relay: the strafer it flies to (0: not a relay)
     Vector2 accel{}; // added to velocity each second (boomerang blades)
     bool isBlade = false;
+    bool isPlate = false; // a Fortress armour plate, thrown like a blade
     // Cage blades orbit a fixed center, tightening, then fling outward when orbitTime runs out.
     Vector2 orbitCenter{};
     float orbitRadius = 0;

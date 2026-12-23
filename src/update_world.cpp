@@ -79,7 +79,7 @@ void updateSolarForgeHeat(Game& game, float deltaTime)
     if (game.run.solarForgeHeatTickTimer <= 0)
     {
         game.run.solarForgeHeatTickTimer = solarForgeMeltTickInterval;
-        damagePlayer(game, enemyDamage(game, solarForgeMeltDamage));
+        damagePlayer(game, enemyDamage(game.run, solarForgeMeltDamage));
     }
 }
 
@@ -128,23 +128,23 @@ void updatePunctumThunder(Game& game, float deltaTime)
     playSFX(game, game.resources.sounds.thunder);
 }
 
-auto debrisSquallRock(const Game& game, int32_t index) -> SquallRock
+auto debrisSquallRock(const GameplayState& run, int32_t index) -> SquallRock
 {
-    const float angle = game.run.debrisSquallAngle;
+    const float angle = run.debrisSquallAngle;
     const Vector2 along{.x = std::cos(angle), .y = std::sin(angle)};
     const Vector2 across{.x = -along.y, .y = along.x};
     const float seed = static_cast<float>(index) * 13.7F;
-    const float s = game.run.debrisSquallFront - hashNoise(seed) * debrisSquallStreamLength;
+    const float s = run.debrisSquallFront - hashNoise(seed) * debrisSquallStreamLength;
     const float off = (hashNoise(seed + 1.0F) * 2.0F - 1.0F) * debrisSquallHalfWidth;
     const float playerAlong =
-        Vector2DotProduct(Vector2Subtract(game.run.player.position, game.run.debrisSquallCenter), along);
-    const bool broken = ((game.run.debrisSquallBrokenMask >> index) & 1U) != 0;
+        Vector2DotProduct(Vector2Subtract(run.player.position, run.debrisSquallCenter), along);
+    const bool broken = ((run.debrisSquallBrokenMask >> index) & 1U) != 0;
     return SquallRock{
-        .position = Vector2Add(game.run.debrisSquallCenter,
+        .position = Vector2Add(run.debrisSquallCenter,
                                Vector2Add(Vector2Scale(along, s), Vector2Scale(across, off))),
         .radius = 6.0F + hashNoise(seed + 2.0F) * 10.0F,
         .seed = seed,
-        .live = game.run.debrisSquallPhase == 2 && !broken && std::abs(s - playerAlong) <= debrisSquallReach};
+        .live = run.debrisSquallPhase == 2 && !broken && std::abs(s - playerAlong) <= debrisSquallReach};
 }
 
 void updateDebrisSquall(Game& game, float deltaTime)
@@ -152,17 +152,18 @@ void updateDebrisSquall(Game& game, float deltaTime)
     const bool beltbreakerFight = std::ranges::any_of(
         game.run.bosses, [](const Boss& boss) { return boss.isBeltbreaker || boss.isBeltbreakerPlate; });
     // A bare Beltbreaker calls squalls straight through the player.
-    const bool called = std::ranges::any_of(game.run.bosses, [&](const Boss& boss) { return beltbreakerBare(game, boss); });
+    const bool called = std::ranges::any_of(game.run.bosses, [&](const Boss& boss) { return beltbreakerBare(game.run, boss); });
     if (called && game.run.debrisSquallPhase == 0)
     {
         game.run.debrisSquallTimer = std::min(game.run.debrisSquallTimer, beltbreakerCalledSquallInterval);
     }
-    if (currentBiome(game.run.waveNumber) != Biome::ShatteredBelt || (beltbreakerFight && !called))
+    if (currentBiome(game.run.waveNumber) != Biome::ShatteredBelt || (beltbreakerFight && !called) ||
+        game.tutorial.active)
     {
         game.run.debrisSquallPhase = 0;
         return;
     }
-    if (bossQteActive(game))
+    if (bossQteActive(game.run))
     {
         return;
     }
@@ -224,7 +225,7 @@ void updateDebrisSquall(Game& game, float deltaTime)
     {
         for (int32_t i = 0; i < debrisSquallRockCount; i++)
         {
-            const SquallRock rock = debrisSquallRock(game, i);
+            const SquallRock rock = debrisSquallRock(game.run, i);
             if (rock.live && CheckCollisionCircles(pos, radius, rock.position, rock.radius))
             {
                 return true;
@@ -241,7 +242,7 @@ void updateDebrisSquall(Game& game, float deltaTime)
         }
         for (int32_t i = 0; i < debrisSquallRockCount; i++)
         {
-            const SquallRock rock = debrisSquallRock(game, i);
+            const SquallRock rock = debrisSquallRock(game.run, i);
             if (!rock.live || !CheckCollisionCircles(bullet.position, bullet.radius, rock.position, rock.radius))
             {
                 continue;
@@ -273,7 +274,7 @@ void updateDebrisSquall(Game& game, float deltaTime)
     {
         for (int32_t i = 0; i < debrisSquallRockCount; i++)
         {
-            const SquallRock rock = debrisSquallRock(game, i);
+            const SquallRock rock = debrisSquallRock(game.run, i);
             if (rock.live && CheckCollisionCircles(pos, radius, rock.position, rock.radius))
             {
                 game.run.debrisSquallBrokenMask |= uint64_t{1} << i;
@@ -322,7 +323,7 @@ void updateDebrisSquall(Game& game, float deltaTime)
     if (game.run.player.health > 0 && game.run.player.immunityTimer <= 0 &&
         inRocks(game.run.player.position, game.run.player.radius))
     {
-        damagePlayer(game, enemyDamage(game, debrisSquallPlayerDamage));
+        damagePlayer(game, enemyDamage(game.run, debrisSquallPlayerDamage));
     }
 
     game.run.debrisSquallEnemyTickTimer -= deltaTime;
@@ -353,42 +354,42 @@ void updateDebrisSquall(Game& game, float deltaTime)
 
 namespace
 {
-auto rustPatchRamp(const Game& game) -> float
+auto rustPatchRamp(const GameplayState& run) -> float
 {
-    return std::clamp(static_cast<float>(game.run.waveNumber - 26) / 24.0F, 0.0F, 1.0F);
+    return std::clamp(static_cast<float>(run.waveNumber - 26) / 24.0F, 0.0F, 1.0F);
 }
 
-void addRustPatch(Game& game, Vector2 position)
+void addRustPatch(GameplayState& run, Vector2 position)
 {
-    if (game.run.rustPatches.size() >= static_cast<size_t>(rustPatchMaxCount))
+    if (run.rustPatches.size() >= static_cast<size_t>(rustPatchMaxCount))
     {
         return;
     }
-    game.run.rustPatches.push_back(
+    run.rustPatches.push_back(
         RustPatch{.position = position,
                   .radius = rustPatchStartRadius,
                   .age = 0,
                   .budTimer = std::lerp(rustPatchBudIntervalStart, rustPatchBudIntervalEnd,
-                                        rustPatchRamp(game)),
+                                        rustPatchRamp(run)),
                   .seed = static_cast<float>(GetRandomValue(0, 9999)) * 0.37F,
                   .active = true});
 }
 
-void burnRustPatch(Game& game, RustPatch& patch)
+void burnRustPatch(GameplayState& run, RustPatch& patch)
 {
     patch.active = false;
-    spawnKillExplosion(game.run, patch.position, Palette::ElementBurn, 10, 1.0F);
-    spawnKillExplosion(game.run, patch.position, Palette::RustbloomAccent, 6, 0.7F);
+    spawnKillExplosion(run, patch.position, Palette::ElementBurn, 10, 1.0F);
+    spawnKillExplosion(run, patch.position, Palette::RustbloomAccent, 6, 0.7F);
 }
 } // namespace
 
-void bloomRustPatch(Game& game, Vector2 position, bool guaranteed)
+void bloomRustPatch(GameplayState& run, Vector2 position, bool guaranteed)
 {
-    if (currentBiome(game.run.waveNumber) != Biome::Rustbloom)
+    if (currentBiome(run.waveNumber) != Biome::Rustbloom)
     {
         return;
     }
-    const float ramp = rustPatchRamp(game);
+    const float ramp = rustPatchRamp(run);
     const auto chance =
         static_cast<int32_t>(std::lerp(static_cast<float>(rustPatchBloomChanceStart),
                                        static_cast<float>(rustPatchBloomChanceEnd), ramp));
@@ -398,22 +399,22 @@ void bloomRustPatch(Game& game, Vector2 position, bool guaranteed)
     }
     // Dying on top of rust feeds that patch instead of starting a new one.
     const float maxRadius = std::lerp(rustPatchMaxRadiusStart, rustPatchMaxRadiusEnd, ramp);
-    for (auto& patch : game.run.rustPatches)
+    for (auto& patch : run.rustPatches)
     {
         if (patch.active && Vector2Distance(patch.position, position) < patch.radius)
         {
             // Never jump the edge onto a player standing outside: that would skip the tell.
             float grown = std::min(maxRadius, patch.radius + rustPatchFeedGrowth);
-            const float playerDist = Vector2Distance(patch.position, game.run.player.position);
+            const float playerDist = Vector2Distance(patch.position, run.player.position);
             if (playerDist >= patch.radius)
             {
-                grown = std::min(grown, std::max(patch.radius, playerDist - game.run.player.radius));
+                grown = std::min(grown, std::max(patch.radius, playerDist - run.player.radius));
             }
             patch.radius = grown;
             return;
         }
     }
-    addRustPatch(game, position);
+    addRustPatch(run, position);
 }
 
 void updateRustPatches(Game& game, float deltaTime)
@@ -423,12 +424,12 @@ void updateRustPatches(Game& game, float deltaTime)
         game.run.rustPatches.clear();
         return;
     }
-    if (bossQteActive(game) || game.run.rustPatches.empty())
+    if (bossQteActive(game.run) || game.run.rustPatches.empty())
     {
         return;
     }
 
-    const float ramp = rustPatchRamp(game);
+    const float ramp = rustPatchRamp(game.run);
     const float maxRadius = std::lerp(rustPatchMaxRadiusStart, rustPatchMaxRadiusEnd, ramp);
     const float spreadRate = std::lerp(rustPatchSpreadRateStart, rustPatchSpreadRateEnd, ramp);
     const float budInterval = std::lerp(rustPatchBudIntervalStart, rustPatchBudIntervalEnd, ramp);
@@ -455,7 +456,7 @@ void updateRustPatches(Game& game, float deltaTime)
             const Vector2 budPos = Vector2Add(
                 patch.position, Vector2Scale(Vector2{.x = std::cos(angle), .y = std::sin(angle)},
                                              patch.radius + rustPatchStartRadius * 0.5F));
-            addRustPatch(game, budPos); // may reallocate: patch is not touched after this
+            addRustPatch(game.run, budPos); // may reallocate: patch is not touched after this
         }
     }
 
@@ -479,7 +480,7 @@ void updateRustPatches(Game& game, float deltaTime)
             patch.radius -= rustPatchBulletBurnRate * deltaTime;
             if (patch.radius < rustPatchMinRadius)
             {
-                burnRustPatch(game, patch);
+                burnRustPatch(game.run, patch);
                 break;
             }
             if (GetRandomValue(0, 3) == 0)
@@ -501,7 +502,7 @@ void updateRustPatches(Game& game, float deltaTime)
         }
         if (game.run.player.dashing)
         {
-            burnRustPatch(game, patch);
+            burnRustPatch(game.run, patch);
             continue;
         }
         inRust = inRust || patch.age >= rustPatchRipenTime;
@@ -517,7 +518,7 @@ void updateRustPatches(Game& game, float deltaTime)
         if (game.run.rustPatchTickTimer <= 0)
         {
             game.run.rustPatchTickTimer = rustPatchTickInterval;
-            damagePlayer(game, enemyDamage(game, rustPatchPlayerDamage));
+            damagePlayer(game, enemyDamage(game.run, rustPatchPlayerDamage));
         }
     }
 
@@ -918,7 +919,7 @@ void updateAsteroids(Game& game, float deltaTime)
             }
             else
             {
-                damagePlayer(game, enemyDamage(game, 1));
+                damagePlayer(game, enemyDamage(game.run, 1));
             }
 
             asteroid.active = false;
@@ -949,7 +950,7 @@ void updateProjectiles(Game& game, float deltaTime)
                 {
 
                     if (const auto target =
-                            nearestEnemyWithin(game, projectile.position, mineSeekRadius);
+                            nearestEnemyWithin(game.run, projectile.position, mineSeekRadius);
                         target.has_value())
                     {
                         const Vector2 direction =
@@ -966,8 +967,8 @@ void updateProjectiles(Game& game, float deltaTime)
                         { return e.active && e.id == projectile.ricochetLastHit; });
                     const auto target =
                         (projectile.ricochetLastHit != 0 && lastHit != game.run.enemies.end())
-                            ? nearestEnemyExcluding(game, projectile.position, lastHit->position)
-                            : nearestEnemy(game, projectile.position);
+                            ? nearestEnemyExcluding(game.run, projectile.position, lastHit->position)
+                            : nearestEnemy(game.run, projectile.position);
                     if (target.has_value())
                     {
                         const Vector2 direction =
@@ -1013,7 +1014,7 @@ void updateProjectiles(Game& game, float deltaTime)
         projectile.velocity = Vector2Add(projectile.velocity, Vector2Scale(projectile.accel, deltaTime));
         projectile.position = Vector2Add(projectile.position,
                                          Vector2Scale(projectile.velocity, deltaTime * frameScale));
-        applyWormholeTransit(game, projectile.position, projectile.velocity, projectile.radius);
+        applyWormholeTransit(game.run, projectile.position, projectile.velocity, projectile.radius);
 
         if (Vector2Distance(projectile.position, game.run.player.position) > entityDespawnRadius)
         {
@@ -1079,7 +1080,7 @@ void updateProjectiles(Game& game, float deltaTime)
                 {
 
                     if (const auto next =
-                            nearestEnemyExcluding(game, projectile.position, hit.position);
+                            nearestEnemyExcluding(game.run, projectile.position, hit.position);
                         next.has_value())
                     {
                         projectile.velocity = Vector2Scale(
@@ -1198,7 +1199,7 @@ void updateProjectiles(Game& game, float deltaTime)
             else
             {
                 projectile.active = false;
-                damagePlayer(game, enemyDamage(game, projectile.damage));
+                damagePlayer(game, enemyDamage(game.run, projectile.damage));
             }
         }
     }
@@ -1223,13 +1224,13 @@ void damageEliteHazard(Game& game, size_t index, int32_t amount, bool applyShake
     game.run.score += eliteHazardScore;
     spawnKillExplosion(game.run, hazard.position, Palette::Crit, 18, 1.6F);
     playSFX(game, game.resources.sounds.explosion);
-    gainNerve(game);
+    gainNerve(game.run);
 
-    spawnPickup(game, hazard.position, 0,
+    spawnPickup(game.run, hazard.position, 0,
                 GetRandomValue(0, 1) == 0 ? PickupType::Shield : PickupType::LifeOrb);
-    spawnPickup(game, hazard.position, eliteHazardXpBonus, PickupType::XP);
-    spawnRareBonusPickup(game, hazard.position);
-    spawnRareDangerPickup(game, hazard.position);
+    spawnPickup(game.run, hazard.position, eliteHazardXpBonus, PickupType::XP);
+    spawnRareBonusPickup(game.run, hazard.position);
+    spawnRareDangerPickup(game.run, hazard.position);
 }
 
 void spawnEliteHazard(Game& game, EliteHazardRole role)
@@ -1297,7 +1298,7 @@ void updateEliteHazards(Game& game, float deltaTime)
             CheckCollisionCircles(game.run.player.position, game.run.player.radius, hazard.position,
                                   EliteHazardConstants::radius))
         {
-            damagePlayer(game, enemyDamage(game, eliteHazardContactDamage));
+            damagePlayer(game, enemyDamage(game.run, eliteHazardContactDamage));
         }
     }
 }
@@ -1316,7 +1317,7 @@ void spawnBlackHole(Game& game)
     game.run.blackhole.timer = static_cast<float>(GetRandomValue(60, 100)) / 10.0F;
     for (auto& dust : game.run.blackHoleDust)
     {
-        dust.color = spawnBlackHoleDustParticle(game).color;
+        dust.color = spawnBlackHoleDustParticle(game.run).color;
     }
 }
 
@@ -1407,7 +1408,7 @@ auto blackHoleDrag(const BlackHole& hole, Vector2& position, float pull, float s
 void updateBlackHoleCatch(Game& game, float deltaTime)
 {
     auto& run = game.run;
-    if (!run.blackhole.active || run.bossCutscenePhase != 0 || bossQteActive(game))
+    if (!run.blackhole.active || run.bossCutscenePhase != 0 || bossQteActive(game.run))
     {
         return;
     }
@@ -1578,20 +1579,20 @@ void updateBlackHoleCore(Game& game, float deltaTime)
     }
 }
 
-auto spawnBlackHoleDustParticle(const Game& game) -> BlackHoleDustParticle
+auto spawnBlackHoleDustParticle(const GameplayState& run) -> BlackHoleDustParticle
 {
     const auto pick = [](const auto& colors)
     { return colors.at(static_cast<size_t>(GetRandomValue(0, static_cast<int32_t>(colors.size() - 1)))); };
     Color color = pick(Palette::AmbientDustColors);
-    if (game.run.blackhole.isKrakenPortal)
+    if (run.blackhole.isKrakenPortal)
     {
         color = pick(Palette::PunctumDustColors);
     }
-    else if (currentBiome(game.run.waveNumber) == Biome::ShatteredBelt)
+    else if (currentBiome(run.waveNumber) == Biome::ShatteredBelt)
     {
         color = pick(Palette::ShatteredBeltDustColors);
     }
-    else if (currentBiome(game.run.waveNumber) == Biome::Rustbloom)
+    else if (currentBiome(run.waveNumber) == Biome::Rustbloom)
     {
         color = pick(Palette::RustbloomDustColors);
     }
@@ -1610,14 +1611,14 @@ auto spawnBlackHoleDustParticle(const Game& game) -> BlackHoleDustParticle
         .color = color};
 }
 
-void updateBlackHoleDust(Game& game, float deltaTime)
+void updateBlackHoleDust(GameplayState& run, float deltaTime)
 {
-    if (!game.run.blackhole.active)
+    if (!run.blackhole.active)
     {
         return;
     }
 
-    for (auto& dust : game.run.blackHoleDust)
+    for (auto& dust : run.blackHoleDust)
     {
         const float speed = dust.accelerating
                                 ? blackHoleDustInwardSpeedMin +
@@ -1628,7 +1629,7 @@ void updateBlackHoleDust(Game& game, float deltaTime)
 
         if (dust.radiusFrac <= blackHoleDustCoreFraction)
         {
-            dust = spawnBlackHoleDustParticle(game);
+            dust = spawnBlackHoleDustParticle(run);
         }
     }
 }
@@ -1670,26 +1671,26 @@ void updateWormhole(Game& game, float deltaTime)
     }
 }
 
-auto applyWormholeTransit(const Game& game, Vector2& position, Vector2& velocity,
+auto applyWormholeTransit(const GameplayState& run, Vector2& position, Vector2& velocity,
                           float entityRadius) -> bool
 {
-    if (!game.run.wormhole.active)
+    if (!run.wormhole.active)
     {
         return false;
     }
 
     const bool atA =
-        Vector2Distance(position, game.run.wormhole.positionA) <= game.run.wormhole.radius;
+        Vector2Distance(position, run.wormhole.positionA) <= run.wormhole.radius;
     const bool atB =
-        !atA && Vector2Distance(position, game.run.wormhole.positionB) <= game.run.wormhole.radius;
+        !atA && Vector2Distance(position, run.wormhole.positionB) <= run.wormhole.radius;
     if (!atA && !atB)
     {
         return false;
     }
 
-    const WormholeFacing entryFacing = atA ? game.run.wormhole.facingA : game.run.wormhole.facingB;
-    const WormholeFacing exitFacing = atA ? game.run.wormhole.facingB : game.run.wormhole.facingA;
-    const Vector2 exitPoint = atA ? game.run.wormhole.positionB : game.run.wormhole.positionA;
+    const WormholeFacing entryFacing = atA ? run.wormhole.facingA : run.wormhole.facingB;
+    const WormholeFacing exitFacing = atA ? run.wormhole.facingB : run.wormhole.facingA;
+    const Vector2 exitPoint = atA ? run.wormhole.positionB : run.wormhole.positionA;
 
     const float deltaDegrees =
         (static_cast<float>(exitFacing) - static_cast<float>(entryFacing)) * 90.0F + 180.0F;
@@ -1698,15 +1699,15 @@ auto applyWormholeTransit(const Game& game, Vector2& position, Vector2& velocity
     const Vector2 exitDir = wormholeFacingVector(exitFacing);
 
     position =
-        Vector2Add(exitPoint, Vector2Scale(exitDir, game.run.wormhole.radius + entityRadius + 4));
+        Vector2Add(exitPoint, Vector2Scale(exitDir, run.wormhole.radius + entityRadius + 4));
 
     return true;
 }
 
-auto wormholeBentBeamSegments(const Game& game, Vector2 start,
+auto wormholeBentBeamSegments(const GameplayState& run, Vector2 start,
                               Vector2 end) -> std::vector<std::pair<Vector2, Vector2>>
 {
-    if (!game.run.wormhole.active)
+    if (!run.wormhole.active)
     {
         return {{start, end}};
     }
@@ -1724,12 +1725,12 @@ auto wormholeBentBeamSegments(const Game& game, Vector2 start,
         return Vector2Add(start, Vector2Scale(seg, t));
     };
 
-    const Vector2 closestA = closestOnSegment(game.run.wormhole.positionA);
-    const Vector2 closestB = closestOnSegment(game.run.wormhole.positionB);
+    const Vector2 closestA = closestOnSegment(run.wormhole.positionA);
+    const Vector2 closestB = closestOnSegment(run.wormhole.positionB);
     const bool hitsA =
-        Vector2Distance(closestA, game.run.wormhole.positionA) <= game.run.wormhole.radius;
+        Vector2Distance(closestA, run.wormhole.positionA) <= run.wormhole.radius;
     const bool hitsB =
-        Vector2Distance(closestB, game.run.wormhole.positionB) <= game.run.wormhole.radius;
+        Vector2Distance(closestB, run.wormhole.positionB) <= run.wormhole.radius;
 
     if (!hitsA && !hitsB)
     {
@@ -1739,9 +1740,9 @@ auto wormholeBentBeamSegments(const Game& game, Vector2 start,
     const bool useA =
         hitsA && (!hitsB || Vector2Distance(start, closestA) <= Vector2Distance(start, closestB));
     const Vector2 entryPoint = useA ? closestA : closestB;
-    const WormholeFacing entryFacing = useA ? game.run.wormhole.facingA : game.run.wormhole.facingB;
-    const WormholeFacing exitFacing = useA ? game.run.wormhole.facingB : game.run.wormhole.facingA;
-    const Vector2 exitCenter = useA ? game.run.wormhole.positionB : game.run.wormhole.positionA;
+    const WormholeFacing entryFacing = useA ? run.wormhole.facingA : run.wormhole.facingB;
+    const WormholeFacing exitFacing = useA ? run.wormhole.facingB : run.wormhole.facingA;
+    const Vector2 exitCenter = useA ? run.wormhole.positionB : run.wormhole.positionA;
 
     const float deltaDegrees =
         (static_cast<float>(exitFacing) - static_cast<float>(entryFacing)) * 90.0F + 180.0F;
@@ -1750,7 +1751,7 @@ auto wormholeBentBeamSegments(const Game& game, Vector2 start,
 
     const Vector2 exitFacingDir = wormholeFacingVector(exitFacing);
     const Vector2 exitPoint =
-        Vector2Add(exitCenter, Vector2Scale(exitFacingDir, game.run.wormhole.radius + 4));
+        Vector2Add(exitCenter, Vector2Scale(exitFacingDir, run.wormhole.radius + 4));
 
     const float remainingLen =
         std::max(0.0F, Vector2Distance(start, end) - Vector2Distance(start, entryPoint));

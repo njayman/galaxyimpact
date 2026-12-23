@@ -9,16 +9,16 @@
 #include <cstddef>
 #include <vector>
 
-auto waveEnemyScale(const Game& game) -> float
+auto waveEnemyScale(const GameplayState& run) -> float
 {
     return 1 +
-           static_cast<float>(game.run.waveNumber - 1) * UpdateConstants::waveEnemyScalePerWave +
-           static_cast<float>(game.run.level - 1) * UpdateConstants::waveEnemyScalePerLevel;
+           static_cast<float>(run.waveNumber - 1) * UpdateConstants::waveEnemyScalePerWave +
+           static_cast<float>(run.level - 1) * UpdateConstants::waveEnemyScalePerLevel;
 }
 
-auto enemyDamage(const Game& game, int32_t base) -> int32_t
+auto enemyDamage(const GameplayState& run, int32_t base) -> int32_t
 {
-    return static_cast<int32_t>(static_cast<float>(base) * enemyDamageMult * waveEnemyScale(game));
+    return static_cast<int32_t>(static_cast<float>(base) * enemyDamageMult * waveEnemyScale(run));
 }
 
 auto isDasher(const EnemyKind& kind) -> bool
@@ -26,10 +26,10 @@ auto isDasher(const EnemyKind& kind) -> bool
     return kind.pattern == EnemyPattern::Charge || kind.rollCharge;
 }
 
-auto activeDasherCount(const Game& game) -> int
+auto activeDasherCount(const GameplayState& run) -> int
 {
     return static_cast<int>(std::ranges::count_if(
-        game.run.enemies, [](const Enemy& enemy)
+        run.enemies, [](const Enemy& enemy)
         { return enemy.active && isDasher(enemyKinds.at(static_cast<size_t>(enemy.kind))); }));
 }
 
@@ -45,9 +45,9 @@ auto isSpecialEnemy(int kindIndex) -> bool
            kind.pattern == EnemyPattern::Stationary || kind.fuseRadius > 0;
 }
 
-auto activeSpecialCount(const Game& game) -> int
+auto activeSpecialCount(const GameplayState& run) -> int
 {
-    return static_cast<int>(std::ranges::count_if(game.run.enemies, [](const Enemy& enemy)
+    return static_cast<int>(std::ranges::count_if(run.enemies, [](const Enemy& enemy)
                                                   { return enemy.active && isSpecialEnemy(enemy.kind); }));
 }
 
@@ -56,10 +56,10 @@ auto specialCap(int32_t wave) -> int
     return std::min(specialCapMax, specialCapBase + (wave - 1) / specialCapWavesPerStep);
 }
 
-auto activeRangedEnemyCount(const Game& game) -> int
+auto activeRangedEnemyCount(const GameplayState& run) -> int
 {
     int count = 0;
-    for (const auto& enemy : game.run.enemies)
+    for (const auto& enemy : run.enemies)
     {
         if (enemy.active && enemyKinds.at(static_cast<size_t>(enemy.kind)).pattern == EnemyPattern::Turret)
         {
@@ -165,11 +165,11 @@ void spawnEnemy(Game& game)
 
     constexpr int biomeExclusiveWeight = 4;
     const Biome biome = currentBiome(game.run.waveNumber);
-    const bool rangedSlotAvailable = activeRangedEnemyCount(game) < maxActiveRangedEnemies;
+    const bool rangedSlotAvailable = activeRangedEnemyCount(game.run) < maxActiveRangedEnemies;
     const bool dasherSlotAvailable =
-        game.run.dasherSpawnCooldown <= 0 && activeDasherCount(game) < maxActiveDashers;
+        game.run.dasherSpawnCooldown <= 0 && activeDasherCount(game.run) < maxActiveDashers;
     const bool specialSlotAvailable =
-        game.run.specialSpawnCooldown <= 0 && activeSpecialCount(game) < specialCap(game.run.waveNumber);
+        game.run.specialSpawnCooldown <= 0 && activeSpecialCount(game.run) < specialCap(game.run.waveNumber);
 
     std::vector<int> eligible;
     eligible.reserve(enemyKinds.size() * static_cast<size_t>(biomeExclusiveWeight));
@@ -218,14 +218,14 @@ void spawnEnemy(Game& game)
     {
         game.run.specialSpawnCooldown = specialSpawnGap;
     }
-    spawnEnemyAt(game, kindIndex, spawnRingPosition(game));
+    spawnEnemyAt(game, kindIndex, spawnRingPosition(game.run));
 }
 
-auto spawnRingPosition(const Game& game) -> Vector2
+auto spawnRingPosition(const GameplayState& run) -> Vector2
 {
     const float angle = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
     const auto dist = static_cast<float>(GetRandomValue(420, 520));
-    return Vector2Add(game.run.player.position,
+    return Vector2Add(run.player.position,
                       Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
 }
 
@@ -302,19 +302,19 @@ auto enemyCollisionRadius(const Enemy& enemy) -> float
     return sum / static_cast<float>(organicVertexCount);
 }
 
-void updateOrganicMerges(Game& game, float deltaTime)
+void updateOrganicMerges(GameplayState& run, float deltaTime)
 {
-    game.run.organicMergeTimer -= deltaTime;
-    if (game.run.organicMergeTimer > 0)
+    run.organicMergeTimer -= deltaTime;
+    if (run.organicMergeTimer > 0)
     {
         return;
     }
-    game.run.organicMergeTimer = organicMergeCheckInterval;
+    run.organicMergeTimer = organicMergeCheckInterval;
 
     std::vector<size_t> candidates;
-    for (size_t i = 0; i < game.run.enemies.size(); i++)
+    for (size_t i = 0; i < run.enemies.size(); i++)
     {
-        const auto& e = game.run.enemies.at(i);
+        const auto& e = run.enemies.at(i);
         if (e.active && !e.phased &&
             isBloomShape(enemyKinds.at(static_cast<size_t>(e.kind)).shape) &&
             e.mergeCount < organicMergeMaxCount)
@@ -338,8 +338,8 @@ void updateOrganicMerges(Game& game, float deltaTime)
         {
             continue;
         }
-        const float dist = Vector2Distance(game.run.enemies.at(pickIdx).position,
-                                           game.run.enemies.at(j).position);
+        const float dist = Vector2Distance(run.enemies.at(pickIdx).position,
+                                           run.enemies.at(j).position);
         if (dist < bestDist)
         {
             bestDist = dist;
@@ -351,8 +351,8 @@ void updateOrganicMerges(Game& game, float deltaTime)
         return;
     }
 
-    Enemy& a = game.run.enemies.at(pickIdx);
-    Enemy& b = game.run.enemies.at(*partner);
+    Enemy& a = run.enemies.at(pickIdx);
+    Enemy& b = run.enemies.at(*partner);
     Enemy& survivor = a.health >= b.health ? a : b;
     Enemy& absorbed = a.health >= b.health ? b : a;
 
@@ -361,7 +361,7 @@ void updateOrganicMerges(Game& game, float deltaTime)
     survivor.organicRadiusMult += organicMergeRadiusGrowth;
     absorbed.active = false;
 
-    spawnKillExplosion(game.run, absorbed.position,
+    spawnKillExplosion(run, absorbed.position,
                        enemyKinds.at(static_cast<size_t>(absorbed.kind)).color, 10, 1.1F);
 }
 
@@ -388,7 +388,7 @@ void applyElementDebuff(Enemy& enemy, ElementType element, float burnDps)
 
 void applyActiveElementalDebuffs(const Game& game, Enemy& enemy)
 {
-    const float burnDps = currentBurnDps(game);
+    const float burnDps = currentBurnDps(game.run);
     for (size_t e = 0; e < static_cast<size_t>(ElementType::Count); e++)
     {
         if (game.run.player.elementalBuffTimer.at(e) > 0)
@@ -420,7 +420,7 @@ void spawnOrganicHitSplash(GameplayState& run, Vector2 position, Color color)
 void damageEnemy(Game& game, size_t index, int32_t amount)
 {
     const auto kind = enemyKinds.at(static_cast<size_t>(game.run.enemies.at(index).kind));
-    if (bossQteActive(game))
+    if (bossQteActive(game.run))
     {
         amount = static_cast<int32_t>(std::ceil(static_cast<float>(amount) * UpdateConstants::qteDamageMult));
     }
@@ -444,7 +444,7 @@ void damageEnemy(Game& game, size_t index, int32_t amount)
     game.run.enemies.at(index).active = false;
     tryComboRefund(game.run);
     recordEnemyKilled(game, game.run.enemies.at(index).kind);
-    bloomRustPatch(game, game.run.enemies.at(index).position, false);
+    bloomRustPatch(game.run, game.run.enemies.at(index).position, false);
 
     if (game.run.enemies.at(index).kind == enemyKindHiveNode)
     {
@@ -469,23 +469,30 @@ void damageEnemy(Game& game, size_t index, int32_t amount)
         spawnKillExplosion(game.run, game.run.enemies.at(index).position, kind.color, 8, 1.0F);
     }
     game.run.score += score;
-    gainNerve(game);
+    gainNerve(game.run);
+    if (ascensionCount(game.run, AscensionType::ChainReaction) > 0)
+    {
+        game.run.chainBlasts.push_back(Particle{.position = game.run.enemies.at(index).position,
+                                                .life = chainBlastFuse,
+                                                .maxLife = chainBlastFuse,
+                                                .color = Palette::Accent});
+    }
 
-    spawnPickup(game, game.run.enemies.at(index).position, score, PickupType::XP);
+    spawnPickup(game.run, game.run.enemies.at(index).position, score, PickupType::XP);
 
     const Vector2 bonusPos =
         Vector2Add(game.run.enemies.at(index).position, Vector2{.x = 8, .y = 8});
     const int32_t roll = GetRandomValue(0, 999);
     if (roll < shieldDropChance)
     {
-        spawnPickup(game, bonusPos, 0, PickupType::Shield);
+        spawnPickup(game.run, bonusPos, 0, PickupType::Shield);
     }
     else if (roll < shieldDropChance + lifeOrbDropChance)
     {
-        spawnPickup(game, bonusPos, 0, PickupType::LifeOrb);
+        spawnPickup(game.run, bonusPos, 0, PickupType::LifeOrb);
     }
-    spawnRareBonusPickup(game, bonusPos);
-    spawnRareDangerPickup(game, bonusPos);
+    spawnRareBonusPickup(game.run, bonusPos);
+    spawnRareDangerPickup(game.run, bonusPos);
 
     if (kind.splitsOnDeath)
     {
@@ -502,7 +509,7 @@ void damageEnemy(Game& game, size_t index, int32_t amount)
         Vector2Distance(game.run.player.position, game.run.enemies.at(index).position) <=
             kind.explodeRadius + game.run.player.radius)
     {
-        damagePlayer(game, enemyDamage(game, kind.explodeDamage));
+        damagePlayer(game, enemyDamage(game.run, kind.explodeDamage));
     }
 }
 
@@ -514,7 +521,7 @@ void detonateFuseEnemy(Game& game, size_t index)
     if (Vector2Distance(game.run.player.position, enemy.position) <=
         kind.explodeRadius + game.run.player.radius)
     {
-        damagePlayer(game, enemyDamage(game, kind.explodeDamage));
+        damagePlayer(game, enemyDamage(game.run, kind.explodeDamage));
     }
     spawnKillExplosion(game.run, enemy.position, kind.color, 22, 1.4F);
     playSFX(game, game.resources.sounds.rockBreak);
@@ -986,7 +993,7 @@ void updateEnemyBombs(Game& game, float deltaTime)
         if (game.run.player.health > 0 &&
             Vector2Distance(bomb.position, game.run.player.position) <= bomberBombRadius + game.run.player.radius)
         {
-            damagePlayer(game, enemyDamage(game, bomberBombDamage));
+            damagePlayer(game, enemyDamage(game.run, bomberBombDamage));
         }
         spawnKillExplosion(game.run, bomb.position, Palette::Accent, 10, 0.9F);
     }
@@ -1052,7 +1059,7 @@ void updateEnemies(Game& game, float deltaTime)
         {
             speedMod *= warlordSpeedBuff;
         }
-        speedMod *= 1.0F + bountyEnemySpeed * ascension(game, AscensionType::Bounty);
+        speedMod *= 1.0F + bountyEnemySpeed * ascension(game.run, AscensionType::Bounty);
 
         if (enemy.debuffFreeze)
         {
@@ -1289,7 +1296,7 @@ void updateEnemies(Game& game, float deltaTime)
                     }
                     enemy.stateTimer -= deltaTime;
                     if (enemy.stateTimer <= 0 && game.run.sniperEventPhase == 0 &&
-                        game.run.sniperEventCooldown <= 0 && qteSlotFree(game) &&
+                        game.run.sniperEventCooldown <= 0 && qteSlotFree(game.run) &&
                         Vector2Distance(enemy.position, game.run.player.position) < turretFireRange)
                     {
                         const Vector2 predictedPlayer =
@@ -1332,7 +1339,7 @@ void updateEnemies(Game& game, float deltaTime)
                                                  game.run.sniperEventEnd))
                     {
                         enemy.sniperLineHitPlayer = true;
-                        damagePlayer(game, enemyDamage(game, sniperLineDamage));
+                        damagePlayer(game, enemyDamage(game.run, sniperLineDamage));
                     }
                 }
                 else if (game.run.sniperEventPhase == 2 && !enemy.sniperLineHitPlayer &&
@@ -1343,7 +1350,7 @@ void updateEnemies(Game& game, float deltaTime)
                                                   game.run.sniperEventEnd))
                 {
                     enemy.sniperLineHitPlayer = true;
-                    damagePlayer(game, enemyDamage(game, sniperLineDamage));
+                    damagePlayer(game, enemyDamage(game.run, sniperLineDamage));
                 }
                 else if (game.run.sniperEventPhase == 2 && game.run.sniperEventTimer <= 0)
                 {
@@ -1383,7 +1390,7 @@ void updateEnemies(Game& game, float deltaTime)
                         if (Vector2Distance(enemy.position, game.run.player.position) <=
                             kind.pulseRadius)
                         {
-                            damagePlayer(game, enemyDamage(game, kind.pulseDamage));
+                            damagePlayer(game, enemyDamage(game.run, kind.pulseDamage));
                         }
                     }
                 }
@@ -1393,7 +1400,7 @@ void updateEnemies(Game& game, float deltaTime)
 
         if (kind.pattern != EnemyPattern::Stationary)
         {
-            applyWormholeTransit(game, enemy.position, enemy.velocity, kind.radius);
+            applyWormholeTransit(game.run, enemy.position, enemy.velocity, kind.radius);
         }
 
         if (kind.fuseRadius > 0 && enemy.kind != enemyKindBomber) // the Bomber dives instead
@@ -1433,7 +1440,7 @@ void updateEnemies(Game& game, float deltaTime)
 
             if (isOutsideCameraView(game, enemy.position, cameraDespawnMargin))
             {
-                enemy.position = spawnRingPosition(game);
+                enemy.position = spawnRingPosition(game.run);
                 enemy.fadeAlpha = 0;
             }
             enemy.fadeAlpha = std::min(1.0F, enemy.fadeAlpha + deltaTime / ghostFadeDuration);
@@ -1469,7 +1476,7 @@ void updateEnemies(Game& game, float deltaTime)
                     static_cast<int32_t>(static_cast<float>(dashDamage) * currentShip(game).damageMult);
                 damageEnemy(game, i, dmg);
                 recordDamage(game.run, DamageSource::Dash, dmg);
-                damagePlayer(game, enemyDamage(game, kind.contactDamage));
+                damagePlayer(game, enemyDamage(game.run, kind.contactDamage));
             }
 
             if (!enemy.active)
@@ -1509,7 +1516,7 @@ void updateEnemies(Game& game, float deltaTime)
             }
             else
             {
-                damagePlayer(game, enemyDamage(game, kind.contactDamage));
+                damagePlayer(game, enemyDamage(game.run, kind.contactDamage));
             }
         }
     }

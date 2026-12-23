@@ -110,6 +110,19 @@ void sandboxResetAbilities(Game& game)
         static_cast<size_t>(weaponGrantSkill.at(static_cast<size_t>(ship.defaultWeapon)))) = 1;
 }
 
+// Ascension cards without having to cap every skill first.
+void sandboxOfferAscension(Game& game)
+{
+    auto choices = rollAscensionChoices(game.run);
+    if (choices.empty())
+    {
+        return;
+    }
+    game.run.pendingChoices = std::move(choices);
+    game.menuIndex = 0;
+    game.state = GameState::LEVEL_UP;
+}
+
 void sandboxToggleDeath(Game& game) { game.sandboxDeathEnabled = !game.sandboxDeathEnabled; }
 
 void sandboxToggleNaturalSpawn(Game& game)
@@ -215,13 +228,13 @@ void sandboxForceAttackNearestBoss(Game& game)
     sandboxForceBossQte(game, *nearest, attack);
 }
 
-auto sandboxNearestDirectorBoss(Game& game) -> Boss*
+auto sandboxNearestDirectorBoss(GameplayState& run) -> Boss*
 {
     Boss* nearest = nullptr;
     float bestDist = 0;
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
-        const float dist = Vector2Distance(game.run.player.position, boss.position);
+        const float dist = Vector2Distance(run.player.position, boss.position);
         if (boss.usesDirector && boss.health > 0 && (nearest == nullptr || dist < bestDist))
         {
             bestDist = dist;
@@ -233,7 +246,7 @@ auto sandboxNearestDirectorBoss(Game& game) -> Boss*
 
 void sandboxForcePatternNearestBoss(Game& game)
 {
-    if (Boss* boss = sandboxNearestDirectorBoss(game); boss != nullptr)
+    if (Boss* boss = sandboxNearestDirectorBoss(game.run); boss != nullptr)
     {
         forceBossPattern(game, *boss, static_cast<BossPattern>(game.sandboxBossPatternIndex));
     }
@@ -243,7 +256,7 @@ void sandboxForcePatternNearestBoss(Game& game)
 // back to full, so phase events can be tested without grinding HP.
 void sandboxBossNextPhase(Game& game)
 {
-    Boss* boss = sandboxNearestDirectorBoss(game);
+    Boss* boss = sandboxNearestDirectorBoss(game.run);
     if (boss == nullptr)
     {
         return;
@@ -273,7 +286,7 @@ void sandboxCycleWave(GameplayState& run, int32_t dir)
 void sandboxDropSelectedPickup(Game& game)
 {
     const auto option = sandboxPickupOption(game.sandboxPickupIndex);
-    spawnPickup(game, mouseWorldPos(game), 0, option.type, option.element, option.mechanism);
+    spawnPickup(game.run, mouseWorldPos(game), 0, option.type, option.element, option.mechanism);
 }
 
 namespace SandboxMenuLayout
@@ -359,6 +372,7 @@ auto sandboxMenuButtons() -> const std::vector<SandboxMenuButton>&
          sandboxDropSelectedPickup},
         {[](const Game&) { return std::string("Clear Board"); }, [](Game& game) { sandboxClearBoard(game.run); }},
         {[](const Game&) { return std::string("Level-Up Picker"); }, startLevelUp},
+        {[](const Game&) { return std::string("Ascension Picker"); }, sandboxOfferAscension},
         {[](const Game&) { return std::string("Full Heal"); }, sandboxFullHeal},
         {[](const Game&) { return std::string("Reset Abilities"); }, sandboxResetAbilities},
         {[](const Game& game)
@@ -1087,10 +1101,10 @@ auto botHabit(const Game& game) -> size_t
 
 // Bug-hunt checks for --autoplay runs. Returns a description of the first broken invariant, or "".
 // ponytail: caps are ~10x bot peaks; raise them if a legit run trips one.
-auto autoplayInvariantFailure(const Game& game) -> std::string
+auto autoplayInvariantFailure(const GameplayState& run) -> std::string
 {
     const auto finite = [](Vector2 v) { return std::isfinite(v.x) && std::isfinite(v.y); };
-    const auto& p = game.run.player;
+    const auto& p = run.player;
     if (!finite(p.position) || !finite(p.velocity))
     {
         return "player position or velocity not finite";
@@ -1099,21 +1113,21 @@ auto autoplayInvariantFailure(const Game& game) -> std::string
     {
         return std::format("player health {}", p.health);
     }
-    for (const auto& b : game.run.bosses)
+    for (const auto& b : run.bosses)
     {
         if (b.health < 0 || !finite(b.position))
         {
             return std::format("boss health {} or position not finite", b.health);
         }
     }
-    for (const auto& e : game.run.enemies)
+    for (const auto& e : run.enemies)
     {
         if (!finite(e.position))
         {
             return "enemy position not finite";
         }
     }
-    for (const auto& pk : game.run.pickups)
+    for (const auto& pk : run.pickups)
     {
         if (!finite(pk.position))
         {
@@ -1121,11 +1135,11 @@ auto autoplayInvariantFailure(const Game& game) -> std::string
         }
     }
     const std::array<std::pair<const char*, size_t>, 5> counts{{
-        {"enemies", game.run.enemies.size()},
-        {"bullets", game.run.bullets.size()},
-        {"boss projectiles", game.run.bossProjectiles.size()},
-        {"death particles", game.run.deathParticles.size()},
-        {"damage numbers", game.run.damageNumbers.size()},
+        {"enemies", run.enemies.size()},
+        {"bullets", run.bullets.size()},
+        {"boss projectiles", run.bossProjectiles.size()},
+        {"death particles", run.deathParticles.size()},
+        {"damage numbers", run.damageNumbers.size()},
     }};
     // ponytail: caps are ~10x peaks from 90 s bot runs (enemies: no data yet, kept). Re-measure with natural spawns on.
     const std::array<size_t, 5> caps{3000, 140, 940, 510, 110};
@@ -1151,7 +1165,7 @@ auto updateAutoplayBot(Game& game, float deltaTime) -> bool
     {
         return true;
     }
-    if (const std::string failure = autoplayInvariantFailure(game); !failure.empty())
+    if (const std::string failure = autoplayInvariantFailure(game.run); !failure.empty())
     {
         std::cerr << std::format("autoplay invariant failed: seed {}, t={:.1f}s: {}\n",
                                  game.autoplaySeed, game.autoplayTime, failure);

@@ -110,9 +110,9 @@ auto beltbreakerPlateSlotPosition(const Boss& core, int32_t slotIndex) -> Vector
                                                            .y = std::sin(deg * DEG2RAD) * radius});
 }
 
-auto findBeltbreakerById(Game& game, int32_t instanceId) -> Boss*
+auto findBeltbreakerById(GameplayState& run, int32_t instanceId) -> Boss*
 {
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
         if (boss.isBeltbreaker && boss.health > 0 && boss.instanceId == instanceId)
         {
@@ -122,10 +122,10 @@ auto findBeltbreakerById(Game& game, int32_t instanceId) -> Boss*
     return nullptr;
 }
 
-auto countAttachedAlivePlates(Game& game, const Boss& core) -> int32_t
+auto countAttachedAlivePlates(GameplayState& run, const Boss& core) -> int32_t
 {
     int32_t count = 0;
-    for (const auto& boss : game.run.bosses)
+    for (const auto& boss : run.bosses)
     {
         if (boss.isBeltbreakerPlate && boss.plateOwnerId == core.instanceId && boss.plateAttached &&
             boss.health > 0)
@@ -136,10 +136,10 @@ auto countAttachedAlivePlates(Game& game, const Boss& core) -> int32_t
     return count;
 }
 
-auto countContributingPlates(Game& game, const Boss& core) -> int32_t
+auto countContributingPlates(GameplayState& run, const Boss& core) -> int32_t
 {
     int32_t count = 0;
-    for (const auto& boss : game.run.bosses)
+    for (const auto& boss : run.bosses)
     {
         if (boss.isBeltbreakerPlate && boss.plateOwnerId == core.instanceId && boss.plateAttached &&
             boss.health >= boss.maxHealth)
@@ -243,16 +243,16 @@ void updateRingCrush(Game& game, Boss& core)
         const float diff = std::abs(std::remainder(playerDeg - plateDeg, 360.0F));
         if (diff < slotWidth * ringCrushArcFrac / 2)
         {
-            damagePlayer(game, enemyDamage(game, ringCrushDamage));
+            damagePlayer(game, enemyDamage(game.run, ringCrushDamage));
             return;
         }
     }
 }
 
-auto beltbreakerBare(const Game& game, const Boss& core) -> bool
+auto beltbreakerBare(const GameplayState& run, const Boss& core) -> bool
 {
     return core.isBeltbreaker && core.health > 0 &&
-           std::ranges::none_of(game.run.bosses, [&](const Boss& plate) { return isRushPlateOf(plate, core); });
+           std::ranges::none_of(run.bosses, [&](const Boss& plate) { return isRushPlateOf(plate, core); });
 }
 
 // The bare core calls Belt rubble in from off screen. Each rock flies to a free slot
@@ -263,7 +263,7 @@ void updateBeltbreakerRubble(Game& game, float deltaTime)
     for (size_t c = 0; c < game.run.bosses.size(); c++)
     {
         Boss& core = game.run.bosses.at(c);
-        if (!beltbreakerBare(game, core) || core.deathAnimTimer >= 0 || bossQteActive(game))
+        if (!beltbreakerBare(game.run, core) || core.deathAnimTimer >= 0 || bossQteActive(game.run))
         {
             continue;
         }
@@ -343,7 +343,7 @@ void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime)
     {
         if (core.plateCount > 0)
         {
-            const float contributingFrac = static_cast<float>(countContributingPlates(game, core)) /
+            const float contributingFrac = static_cast<float>(countContributingPlates(game.run, core)) /
                                            static_cast<float>(core.plateCount);
             core.shieldGenProgress += deltaTime * beltbreakerShieldGenRate * contributingFrac;
         }
@@ -356,7 +356,7 @@ void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime)
                 UpdateConstants::beltbreakerShieldedDuration(core.plateCount);
             // First biome-boss QTE: the plates suddenly burst away and the
             // plate-rush cutscene (reaction prompts) takes over.
-            if (bossQteCanStart(game, QteKind::PlateRush))
+            if (bossQteCanStart(game.run, QteKind::PlateRush))
             {
                 beginBeltbreakerPlateRush(game, core);
             }

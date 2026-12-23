@@ -96,13 +96,13 @@ auto tiledWorldPos(Vector2 relativeTo, Vector2 offset, float tileW, float tileH)
     return Vector2Add(relativeTo, Vector2{.x = relX, .y = relY});
 }
 
-auto biomeVoidColor(const Game& game) -> Color
+auto biomeVoidColor(const GameplayState& run) -> Color
 {
-    if (game.run.inBanishedRealm)
+    if (run.inBanishedRealm)
     {
         return banishedVoid;
     }
-    switch (currentBiome(game.run.waveNumber))
+    switch (currentBiome(run.waveNumber))
     {
     case Biome::ShatteredBelt:
         return Palette::Void;
@@ -116,9 +116,9 @@ auto biomeVoidColor(const Game& game) -> Color
     return Palette::Void;
 }
 
-auto biomeHazeColor(const Game& game) -> Color
+auto biomeHazeColor(const GameplayState& run) -> Color
 {
-    switch (currentBiome(game.run.waveNumber))
+    switch (currentBiome(run.waveNumber))
     {
     case Biome::ShatteredBelt:
         return Palette::Haze;
@@ -149,7 +149,7 @@ void drawBackgroundStars(const Game& game, Vector2 relativeTo)
         DrawCircleV(layered(p.position, dustParallax(p.radius)), p.radius, p.color);
     }
 
-    const Color haze = biomeHazeColor(game);
+    const Color haze = biomeHazeColor(game.run);
     for (const auto& s : game.run.stars)
     {
         // the farther, the dimmer
@@ -491,7 +491,7 @@ void updateTransitions(Game& game)
         game.menuIndexAge += dt;
     }
     game.closeTimer = std::max(0.0F, game.closeTimer - dt);
-    game.qteAge = bossQteActive(game) ? game.qteAge + dt : 0;
+    game.qteAge = bossQteActive(game.run) ? game.qteAge + dt : 0;
 }
 
 auto irisMaxRadius(const Game& game, Vector2 anchor) -> float
@@ -594,7 +594,7 @@ auto drawGame(Game& game) -> void
     updateTransitions(game);
     preparePunctumInfallSprites(game); // renders into its own textures, so before the frame's target
     BeginTextureMode(game.resources.worldTarget);
-    ClearBackground(biomeVoidColor(game));
+    ClearBackground(biomeVoidColor(game.run));
 
     switch (game.state)
     {

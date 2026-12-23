@@ -54,6 +54,7 @@ void drawEnemyShape(EnemyShape shape, Vector2 center, float radius, float facing
 void drawEliteHazardShape(EliteHazardRole role, Vector2 center, float radius, Color body, Color signal);
 void drawEliteHazardAura(Vector2 center, float radius, Color signal, float turn);
 void drawBossHull(BossShape shape, Vector2 center, Vector2 size, Color color, float damage = 0);
+void drawFortressHull(Vector2 center, Vector2 size, Color color, float facingDeg, bool armoured, float flash);
 void drawShipSelect(const Game& game);
 void drawGameOver(const Game& game);
 void drawEnding(const Game& game);
@@ -66,7 +67,7 @@ void drawSettings(const Game& game);
 void drawSkillIcon(SkillType id, Vector2 c, float s, Color color, bool evolved = false);
 void drawWeaponIcon(WeaponType kind, Vector2 c, float s, Color color, bool evolved = false);
 void drawPassiveIcon(SkillType id, Vector2 c, float s, Color color);
-auto evolutionHint(const Game& game, SkillType id) -> std::string;
+auto evolutionHint(const GameplayState& run, SkillType id) -> std::string;
 void drawAbilitySlots(const Game& game, int32_t x, int32_t y, bool hover = true);
 void drawLevelUp(const Game& game);
 void drawMenu(const Game& game, const std::string& heading, const std::vector<std::string>& options,
@@ -81,9 +82,9 @@ void drawShipHull(ShipClass shipClass, Vector2 p, float r, float angle, Color sh
 void drawShip(const Game& game);
 void drawEngineFlame(Vector2 p, float r, float angle);
 void drawEnemy(const Game& game, const Enemy& enemy, bool buffed);
-void drawEnemyBody(const Game& game, const Enemy& enemy, Color color);
+void drawEnemyBody(const GameplayState& run, const Enemy& enemy, Color color);
 void drawEliteHazard(const EliteHazard& hazard, Color body);
-void drawBoss(const Game& game, const Boss& boss);
+void drawBoss(const GameplayState& run, const Boss& boss);
 void drawOrbitBlades(const Game& game);
 void drawOrbitBladeProjectiles(const GameplayState& run);
 void drawNerveBallProjectiles(const GameplayState& run);
@@ -97,6 +98,7 @@ void drawSporeProjectile(const BossProjectile& projectile);
 void drawKrakenHurledEnemy(const BossProjectile& projectile);
 void drawFluidBlob(Vector2 center, float radius, Color color, float seed, Vector2 trailDir);
 void drawLavaChunk(Vector2 center, float radius, float seed, Vector2 velocity);
+void drawStormSerpentHead(Vector2 center, float radius, Color color, Vector2 heading);
 void drawWreckwormHeadShape(Vector2 center, float radius, float seed, Color color, Vector2 facing, float open);
 void drawKrakenShape(Vector2 center, float radius, float seed, Color color, Vector2 facing = Vector2{.x = 0, .y = 1},
                      float life = 1.0F, Color signal = Palette::ElementFreeze);
@@ -165,8 +167,8 @@ void drawWormholeMouth(Vector2 position, WormholeFacing facing, float radius, Co
 void beginPixelZoom(const Game& game);
 void beginWorldCamera(const Game& game);
 auto tiledWorldPos(Vector2 relativeTo, Vector2 offset, float tileW, float tileH) -> Vector2;
-auto biomeVoidColor(const Game& game) -> Color;
-auto biomeHazeColor(const Game& game) -> Color;
+auto biomeVoidColor(const GameplayState& run) -> Color;
+auto biomeHazeColor(const GameplayState& run) -> Color;
 void drawBackgroundStars(const Game& game, Vector2 relativeTo);
 void windowText(const Font& font, const Game& game, const char* text, int32_t centerX, int32_t y, int32_t size, Color color);
 void windowText(const Game& game, const char* text, int32_t centerX, int32_t y, int32_t size, Color color);
@@ -216,7 +218,7 @@ void drawQteKeycap(const Game& game, const char* label, Vector2 center, float wi
 void drawQteMouse(Vector2 center, bool left, bool right, float press, Color color);
 void drawQteTouchButton(const Game& game, const char* label, Vector2 center, float press, Color color);
 void drawQteButtons(const Game& game, QtePrompt prompt, Vector2 center, float press, Color color);
-auto hudCalmAlpha(const Game& game) -> float;
+auto hudCalmAlpha(const GameplayState& run) -> float;
 void drawStatusRing(Vector2 center, float radius, float frac, Color color);
 
 } // namespace DrawDetail

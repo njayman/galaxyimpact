@@ -461,7 +461,7 @@ void updateKrakenSlot(Game& game, Boss& boss, int32_t slot, float deltaTime)
                         return;
                     }
                     boss.tentacleHitPlayerThisSwipe.at(s) = true;
-                    damagePlayer(game, enemyDamage(game, krakenTentaclePlayerDamage));
+                    damagePlayer(game, enemyDamage(game.run, krakenTentaclePlayerDamage));
                 }
             }
             if (timer <= 0)
@@ -513,7 +513,7 @@ void updateKrakenSlot(Game& game, Boss& boss, int32_t slot, float deltaTime)
                     return;
                 }
                 boss.tentacleHitPlayerThisSwipe.at(s) = true;
-                damagePlayer(game, enemyDamage(game, krakenTentaclePlayerDamage));
+                damagePlayer(game, enemyDamage(game.run, krakenTentaclePlayerDamage));
             }
             if (timer <= 0)
             {
@@ -684,7 +684,7 @@ void flingFromKrakenGrip(Game& game, Boss& kraken)
     spawnKillExplosion(game.run, player.position, Palette::ElementFreeze, 12, 1.0F);
     player.position = Vector2Add(player.position, Vector2{.x = std::cos(angle) * dist, .y = std::sin(angle) * dist});
     spawnKillExplosion(game.run, player.position, Palette::ElementFreeze, 12, 1.0F);
-    damagePlayer(game, enemyDamage(game, krakenTentaclePlayerDamage));
+    damagePlayer(game, enemyDamage(game.run, krakenTentaclePlayerDamage));
     playSFX(game, game.resources.sounds.nerveFizzle);
 }
 
@@ -744,7 +744,7 @@ void updateKrakenSnatch(Game& game, Boss& kraken, float deltaTime)
     {
         kraken.snatchTimer -= deltaTime;
         const bool forced = kraken.sandboxKrakenKind == 3;
-        if ((kraken.snatchTimer > 0 && !forced) || kraken.qteStunTimer > 0 || !qteSlotFree(game))
+        if ((kraken.snatchTimer > 0 && !forced) || kraken.qteStunTimer > 0 || !qteSlotFree(game.run))
         {
             return;
         }
@@ -808,11 +808,11 @@ void updateKrakenSnatch(Game& game, Boss& kraken, float deltaTime)
         {
             const Vector2 club = kraken.ropePos.at(static_cast<size_t>(k) + 4).back();
             if (player.health > 0 && Vector2Distance(club, player.position) <= krakenFeedCatchRadius + player.radius &&
-                qteSlotFree(game))
+                qteSlotFree(game.run))
             {
                 kraken.snatchPos = player.position;
                 triggerShake(game, 8, 0.25F);
-                if (bossQteCanStart(game, QteKind::DraggedUnder))
+                if (bossQteCanStart(game.run, QteKind::DraggedUnder))
                 {
                     beginKrakenDraggedUnder(game, kraken);
                     return;

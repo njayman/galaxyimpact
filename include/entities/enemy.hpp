@@ -76,7 +76,8 @@ enum class EnemyShape : std::uint8_t
     HiveNode,
     Boarder,
     Carrion,
-    Cluster
+    Cluster,
+    Prism
 };
 
 constexpr auto isBloomShape(EnemyShape shape) -> bool
@@ -229,8 +230,9 @@ constexpr int enemyKindCarrionDrone = 26;
 constexpr int enemyKindMeteorChunk = 33;
 
 constexpr int enemyKindHacker = 35;
+constexpr int enemyKindPrismPylon = 36; // placed by the Crystal Prism only
 
-constexpr std::array<EnemyKind, 36> enemyKinds{
+constexpr std::array<EnemyKind, 37> enemyKinds{
     EnemyKind{.name = "Drifter",
               .radius = 14,
               .health = 10,
@@ -679,4 +681,14 @@ constexpr std::array<EnemyKind, 36> enemyKinds{
               .color = Palette::Heal,
               .shape = EnemyShape::Hacker,
               .minWave = 12},
+    EnemyKind{.name = "Prism Pylon",
+              .radius = 20,
+              .health = 14,
+              .speed = 0,
+              .contactDamage = 1,
+              .score = 10,
+              .pattern = EnemyPattern::Stationary,
+              .color = Palette::Shield,
+              .shape = EnemyShape::Prism,
+              .minWave = 9999},
 };

@@ -281,6 +281,7 @@ void resetRun(Game& game)
     game.run.podJiggle.clear();
     game.run.nerveStormTimer = 0;
     game.run.tendrilPull.clear();
+    game.run.chainBlasts.clear();
     game.run.dashBlasts.clear();
     game.run.flamethrowerCycle = 0;
     game.run.flamethrowerEmit = 0;
@@ -317,7 +318,7 @@ void resetRun(Game& game)
     game.run.blackHoleDust.resize(blackHoleDustCount);
     for (auto& dust : game.run.blackHoleDust)
     {
-        dust = spawnBlackHoleDustParticle(game);
+        dust = spawnBlackHoleDustParticle(game.run);
         dust.radiusFrac = static_cast<float>(GetRandomValue(220, 1000)) / 1000.0F;
     }
     game.run.wormhole = Wormhole{};

@@ -45,7 +45,7 @@ auto pointAlongWreckwormTrail(Vector2 headCenter, const std::vector<Vector2>& tr
 void moveWreckwormSegmentToward(Boss& seg, Vector2 targetCenter, float speed, float deltaTime);
 void beginSlagmawSwallowed(Game& game, Boss& slagmaw);
 void endSlagmawSwallowed(Game& game, Boss& slagmaw, bool clean);
-void throwSlagRing(Game& game, Vector2 at, int32_t count);
+void throwSlagRing(GameplayState& run, Vector2 at, int32_t count);
 auto findMagmaBlob(Vector2 near, float minDist, float maxDist) -> Vector2;
 auto krakenStaggerDuration(int32_t encounter) -> float;
 auto krakenTentacleSlotIdle(const Boss& boss, int32_t slot) -> bool;
@@ -64,4 +64,21 @@ auto krakenFeedRest(const Boss& kraken, float sign) -> Vector2;
 void beginBanishedCoil(Boss& boss, Player& player, int32_t idx, Vector2 contactPoint);
 void resolveBanishedCoil(Game& game, Boss& boss, int32_t idx);
 void beginBanishedJuggled(Game& game, Boss& boss, int32_t slot);
-void endBanishedJuggled(Game& game, Boss& boss, bool clean);
+void endBanishedJuggled(GameplayState& run, Boss& boss, bool clean);
+// Hull signatures (boss_signatures.cpp). The run* functions return true when the pattern is over.
+constexpr float bladeReachPad = 60;    // thrown blades turn back this far past the ship's spot
+constexpr float bladeOutTime = 0.75F;  // seconds until a blade turns back
+constexpr int32_t shedPlates = 3;
+void throwReturningBlades(Game& game, Vector2 from, float angle, float reach, int32_t count, float fanDeg, bool plates);
+auto canStartTetherSweep(GameplayState& run, const Boss& boss) -> bool;
+auto livingPylons(const GameplayState& run, const Boss& boss) -> std::vector<Vector2>;
+void placePylons(Game& game, Boss& boss);
+auto runTetherSweep(Game& game, Boss& boss, float deltaTime, float timeMult) -> bool;
+auto runPylons(Game& game, Boss& boss, Vector2 bossCenter, float timeMult) -> bool;
+auto runPlateShed(Game& game, Boss& boss, Vector2 bossCenter, float timeMult) -> bool;
+void updateFortressArmour(const GameplayState& run, Boss& boss, Vector2 bossCenter, float deltaTime);
+auto signatureDamageMult(const GameplayState& run, Boss& boss) -> float;
+void resolveTwinDeath(Game& game, Boss& boss);
+auto updateDownedTwin(Game& game, Boss& boss, float deltaTime) -> bool;
+void updateBossWindup(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter);
+void updateBossShooting(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter, float rateMult);

@@ -171,8 +171,8 @@ auto updatePaused(Game& game) -> bool;
 auto updateGameOver(Game& game) -> bool;
 auto updateEnding(Game& game, float deltaTime) -> bool;
 void tryComboRefund(GameplayState& run);
-auto chunkDuration(const Game& game) -> float;
-auto dashChunkDuration(const Game& game) -> float;
+auto chunkDuration(const GameplayState& run) -> float;
+auto dashChunkDuration(const GameplayState& run) -> float;
 auto updateLevelUp(Game& game) -> bool;
 void playMenuSounds(Game& game, int32_t newIndex, bool confirmed);
 void playSFX(Game& game, Sound sound);
@@ -180,7 +180,7 @@ auto updateSettings(Game& game) -> bool;
 void cycleResolution(Game& game, int32_t dir);
 void cycleFPS(Game& game, int32_t dir);
 void cycleHudScale(Game& game, int32_t dir);
-void gainNerve(Game& game);
+void gainNerve(GameplayState& run);
 void updateNerve(Game& game, float deltaTime);
 void updateNerveBurstInput(Game& game);
 void fireNerveBurst(Game& game);
@@ -206,7 +206,7 @@ void updateDeathParticles(GameplayState& run, float deltaTime);
 auto updateBossCutscene(Game& game, float deltaTime) -> bool;
 auto updateBanishedEntryCutscene(Game& game, float deltaTime) -> bool;
 void updateGameplay(Game& game, float deltaTime);
-auto resolveExpandingWaveHit(Game& game, Vector2 from, float radius,
+auto resolveExpandingWaveHit(GameplayState& run, Vector2 from, float radius,
                              bool allowDash) -> WaveHitResult;
 void updateBossDeathShockwave(Game& game, float deltaTime);
 void updatePlayerMovement(Game& game, float deltaTime);
@@ -251,13 +251,13 @@ auto shieldPressed(const Game& game) -> bool;
 auto shieldDown(const Game& game) -> bool;
 auto nerveDown(const Game& game) -> bool;
 auto nervePressed(const Game& game) -> bool;
-auto nearestEnemy(const Game& game, Vector2 from) -> std::optional<Vector2>;
-auto farthestEnemy(const Game& game, Vector2 from) -> std::optional<Vector2>;
-auto nearestEnemyExcluding(const Game& game, Vector2 from,
+auto nearestEnemy(const GameplayState& run, Vector2 from) -> std::optional<Vector2>;
+auto farthestEnemy(const GameplayState& run, Vector2 from) -> std::optional<Vector2>;
+auto nearestEnemyExcluding(const GameplayState& run, Vector2 from,
                            Vector2 exclude) -> std::optional<Vector2>;
 auto weaponCooldown(const Game& game, WeaponType kind, int32_t level, bool evolved) -> float;
 auto weaponDamage(const Game& game, int32_t level) -> int32_t;
-auto ricochetLevel(const Game& game) -> int32_t;
+auto ricochetLevel(const GameplayState& run) -> int32_t;
 auto estimatePlayerDps(const Game& game) -> float;
 auto dpsHealthScale(const Game& game) -> float;
 auto enemyHealthScale(const Game& game) -> float;
@@ -276,11 +276,11 @@ auto mineRadius(bool evolved) -> float;
 auto mineDamage(const Game& game, int32_t level, bool evolved) -> int32_t;
 void spawnMines(Game& game, const Weapon& weapon);
 void updateMines(Game& game, float deltaTime);
-auto nearestEnemyWithin(const Game& game, Vector2 from, float maxDist) -> std::optional<Vector2>;
-auto nearestAsteroidWithin(const Game& game, Vector2 from, float maxDist) -> std::optional<Vector2>;
+auto nearestEnemyWithin(const GameplayState& run, Vector2 from, float maxDist) -> std::optional<Vector2>;
+auto nearestAsteroidWithin(const GameplayState& run, Vector2 from, float maxDist) -> std::optional<Vector2>;
 void updateWeapons(Game& game, float deltaTime);
 void recordDamage(GameplayState& run, DamageSource source, int32_t amount);
-auto currentBurnDps(const Game& game) -> float;
+auto currentBurnDps(const GameplayState& run) -> float;
 void applyElementDebuff(Enemy& enemy, ElementType element, float burnDps);
 void applyActiveElementalDebuffs(const Game& game, Enemy& enemy);
 void applyElementDebuff(Boss& boss, ElementType element, float burnDps);
@@ -293,28 +293,34 @@ void aoePulse(Game& game, Vector2 center, float radius, int32_t dmg, DamageSourc
 void updateWaveSpawner(Game& game, float deltaTime);
 void updateEliteHazards(Game& game, float deltaTime);
 void damageEliteHazard(Game& game, size_t index, int32_t amount, bool applyShake = true);
-auto enemyDamage(const Game& game, int32_t base) -> int32_t;
+auto enemyDamage(const GameplayState& run, int32_t base) -> int32_t;
 void spawnEnemy(Game& game);
 void spawnBossWave(Game& game, float healthMult, float sizeMult, bool isMega);
 auto sampleBossMoveset(int count) -> std::vector<BossAttack>;
-auto spawnRingPosition(const Game& game) -> Vector2;
+auto spawnRingPosition(const GameplayState& run) -> Vector2;
 void updateBossMovement(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter);
 void updateTacticTracker(GameplayState& run, float deltaTime);
 auto updateBossDirector(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime) -> bool;
 auto bossDirectorMove(const Game& game, const Boss& boss, Vector2 bossCenter) -> Vector2;
-auto bossAimPoint(const Game& game, const Boss& boss) -> Vector2;
+auto bossAimPoint(const GameplayState& run, const Boss& boss) -> Vector2;
 auto bossDirectorDamageMult(const Boss& boss) -> float;
 void forceBossPattern(Game& game, Boss& boss, BossPattern pattern);
+constexpr float twinDownTime = 8.0F; // a downed twin is back up after this long
+constexpr float shedFanDeg = 26;     // between two thrown Fortress plates
+auto livingTwin(GameplayState& run, const Boss& boss) -> Boss*;
+void clearSignature(GameplayState& run, Boss& boss);
+auto isFortress(const Boss& boss) -> bool;
+auto fortressArmourUp(const Boss& boss) -> bool;
 void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime);
 void updateMagmaDensity(GameplayState& run, float deltaTime);
 void updateBeltbreakerRubble(Game& game, float deltaTime);
-auto countAttachedAlivePlates(Game& game, const Boss& core) -> int32_t;
+auto countAttachedAlivePlates(GameplayState& run, const Boss& core) -> int32_t;
 auto beltbreakerPlateSlotPosition(const Boss& core, int32_t slotIndex) -> Vector2;
-auto findBeltbreakerById(Game& game, int32_t instanceId) -> Boss*;
-void updateWreckwormChain(Game& game, Boss& head, float deltaTime);
+auto findBeltbreakerById(GameplayState& run, int32_t instanceId) -> Boss*;
+void updateWreckwormChain(GameplayState& run, Boss& head, float deltaTime);
 void updateWreckwormSegmentVolley(Game& game, Boss& segment, float deltaTime);
-auto bossQteActive(const Game& game) -> bool;
-auto bossQteSlowdown(const Game& game) -> float;
+auto bossQteActive(const GameplayState& run) -> bool;
+auto bossQteSlowdown(const GameplayState& run) -> float;
 enum class QteKind : std::uint8_t
 {
     PlateRush,
@@ -326,8 +332,8 @@ enum class QteKind : std::uint8_t
 };
 void bossQteBegin(GameplayState& run, int32_t bossId, QteKind kind);
 void bossQteEnd(GameplayState& run);
-auto bossQteCanStart(const Game& game, QteKind kind) -> bool;
-auto qteSlotFree(const Game& game) -> bool;
+auto bossQteCanStart(const GameplayState& run, QteKind kind) -> bool;
+auto qteSlotFree(const GameplayState& run) -> bool;
 void qteBeginFinisher(Game& game);
 auto qteUpdateFinisher(Game& game, Vector2 target, float deltaTime) -> bool;
 void sniperQteBegin(Game& game, int32_t enemyId, Vector2 aim);
@@ -340,7 +346,7 @@ void updateBossQte(Game& game, float deltaTime);
 void beginBeltbreakerPlateRush(Game& game, Boss& core);
 void updateBeltbreakerPlateRush(Game& game, Boss& core, float deltaTime);
 void sendRushPlateHome(Boss& plate);
-auto findWreckwormHeadById(Game& game, int32_t instanceId) -> Boss*;
+auto findWreckwormHeadById(GameplayState& run, int32_t instanceId) -> Boss*;
 void updateWreckwormConstrict(Game& game, Boss& head, float deltaTime);
 void tryBeginRushQte(Game& game, Boss& boss, Vector2 bossCenter);
 void updateRushQte(Game& game, Boss& boss, float deltaTime);
@@ -353,8 +359,8 @@ auto krakenRakeStrikeDuration(const Boss& boss, int32_t slot) -> float;
 auto krakenLashAngle(const Boss& boss, int32_t slot, float progress) -> float;
 void updateKrakenDraggedUnder(Game& game, Boss& kraken, float deltaTime);
 void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime);
-auto findBossById(Game& game, int32_t instanceId) -> Boss*;
-auto findSlagmawById(Game& game, int32_t instanceId) -> Boss*;
+auto findBossById(GameplayState& run, int32_t instanceId) -> Boss*;
+auto findSlagmawById(GameplayState& run, int32_t instanceId) -> Boss*;
 void updateSlagmawSwallowed(Game& game, Boss& slagmaw, float deltaTime);
 void updateMagmaPools(Game& game, float deltaTime);
 auto slagmawMawCenter(const Boss& slagmaw) -> Vector2;
@@ -392,7 +398,7 @@ void updatePunctumThunder(Game& game, float deltaTime);
 void updateDebrisSquall(Game& game, float deltaTime);
 void updateRustPatches(Game& game, float deltaTime);
 // An enemy or Wreckworm segment died here: blooms or feeds a Rust Patch in Rustbloom.
-void bloomRustPatch(Game& game, Vector2 position, bool guaranteed);
+void bloomRustPatch(GameplayState& run, Vector2 position, bool guaranteed);
 struct SquallRock
 {
     Vector2 position;
@@ -400,7 +406,7 @@ struct SquallRock
     float seed;
     bool live; // sweeping, on screen and not shot
 };
-auto debrisSquallRock(const Game& game, int32_t index) -> SquallRock;
+auto debrisSquallRock(const GameplayState& run, int32_t index) -> SquallRock;
 // Cheap deterministic 0..1 noise; the Debris Squall uses it in both update and draw so every
 // rock sits in the same place for collisions as on screen.
 // Rustbloom bloom pods sit on a grid of cellSize (rustbloomPodCellSize) cells in layer
@@ -423,19 +429,24 @@ inline auto hashNoise(float seed) -> float
     const float v = std::sin(seed) * 43758.5453F;
     return v - std::floor(v);
 }
-auto findWreckwormSegment(Game& game, int32_t headId, int32_t segmentIndex) -> Boss*;
-void triggerWreckwormMolt(Game& game, Boss& head);
+auto findWreckwormSegment(GameplayState& run, int32_t headId, int32_t segmentIndex) -> Boss*;
+void triggerWreckwormMolt(GameplayState& run, Boss& head);
 void updatePickups(Game& game, float deltaTime);
 void applyPickupEffect(Game& game, PickupType type, ElementType element, ElementMechanism mechanism,
                        const Pickup* except = nullptr);
 void collectLifeOrb(Game& game);
-auto equippedSlotCount(const Game& game) -> int;
+auto equippedSlotCount(const GameplayState& run) -> int;
 auto sampleDistinct(std::vector<SkillType> ids, int count) -> std::vector<SkillType>;
 auto rollLevelUpChoices(Game& game) -> std::vector<LevelUpChoice>;
+auto rollAscensionChoices(const GameplayState& run) -> std::vector<LevelUpChoice>;
 // Ascension passives: weighted stacks (diminishing) and raw stack count.
-auto ascension(const Game& game, AscensionType type) -> float;
-auto ascensionCount(const Game& game, AscensionType type) -> int;
+auto ascension(const GameplayState& run, AscensionType type) -> float;
+auto ascensionCount(const GameplayState& run, AscensionType type) -> int;
 void applyAscension(Game& game, AscensionType type);
+auto ascensionDescription(const GameplayState& run, AscensionType type) -> std::string; // of the next stack
+auto chargeCap(const GameplayState& run) -> int32_t;                                     // most dash/shield charges held
+auto pickupsHeal(const GameplayState& run) -> bool;                                      // false under Cursed Core
+void updateChainBlasts(Game& game, float deltaTime);
 auto maxShieldStacks(const Game& game) -> int;
 void applySkill(Game& game, SkillType id);
 void grantOrLevelWeapon(GameplayState& run, WeaponType kind);
@@ -445,8 +456,8 @@ void damageEnemy(Game& game, size_t index, int32_t amount);
 void damageBoss(Game& game, Boss& boss, int32_t amount, bool applyShake = true,
                 bool piercesTailWrap = false, bool hitsStaggeredKrakenTentacle = false);
 void killEnemyForBossAttack(Game& game, size_t index, bool alwaysLoot);
-void spawnRareBonusPickup(Game& game, Vector2 position);
-void spawnRareDangerPickup(Game& game, Vector2 position);
+void spawnRareBonusPickup(GameplayState& run, Vector2 position);
+void spawnRareDangerPickup(GameplayState& run, Vector2 position);
 void updateAsteroids(Game& game, float deltaTime);
 void updateEnemies(Game& game, float deltaTime);
 void updateProjectiles(Game& game, float deltaTime);
@@ -458,19 +469,19 @@ auto blackHoleDrag(const BlackHole& hole, Vector2& position, float pull, float s
 void updateBlackHoleCatch(Game& game, float deltaTime); // drags in and swallows everything loose but the ship and rocks
 void updateBlackHoleCore(Game& game, float deltaTime); // build-up, pull and destruction in the gravity field
 void updateShipBreakup(Game& game, float deltaTime);   // the ship coming apart in the core
-auto spawnBlackHoleDustParticle(const Game& game) -> BlackHoleDustParticle;
-void updateBlackHoleDust(Game& game, float deltaTime);
+auto spawnBlackHoleDustParticle(const GameplayState& run) -> BlackHoleDustParticle;
+void updateBlackHoleDust(GameplayState& run, float deltaTime);
 void updateWormhole(Game& game, float deltaTime);
-auto applyWormholeTransit(const Game& game, Vector2& position, Vector2& velocity,
+auto applyWormholeTransit(const GameplayState& run, Vector2& position, Vector2& velocity,
                           float entityRadius) -> bool;
 void updateBoss(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter);
 void startBossAttack(Game& game, Boss& boss, Vector2 bossCenter);
 void processBeamAttack(Game& game, Boss& boss, Vector2 beamStart, Vector2 beamEnd);
 void updateBgmLayers(Game& game, float deltaTime);
 
-auto nerveFrac(const Game& game) -> float;
-auto isNerveChargeFeeding(const Game& game) -> bool;
-auto chargeRegenDuration(const Game& game) -> float;
+auto nerveFrac(const GameplayState& run) -> float;
+auto isNerveChargeFeeding(const GameplayState& run) -> bool;
+auto chargeRegenDuration(const GameplayState& run) -> float;
 auto aimAtMouse(const Game& game) -> Vector2;
 auto mouseWorldPos(const Game& game) -> Vector2;
 auto orbitRadius(int32_t level) -> float;
@@ -482,22 +493,22 @@ auto beamAimDirection(const Game& game, bool evolved) -> Vector2;
 auto beamLength(const Game& game, int32_t level, bool evolved) -> float;
 auto flamethrowerRayDirs(const Game& game) -> std::array<Vector2, 2>;
 auto flamethrowerRayHalfWidth(int32_t level) -> float;
-auto flamethrowerFiring(const Game& game) -> bool;
-auto waveEnemyScale(const Game& game) -> float;
-auto playerConstant(const Game& game) -> float;
+auto flamethrowerFiring(const GameplayState& run) -> bool;
+auto waveEnemyScale(const GameplayState& run) -> float;
+auto playerConstant(const GameplayState& run) -> float;
 auto organicVertexRadius(float baseRadius, int32_t vertexIndex, float seed) -> float;
 auto enemyCollisionRadius(const Enemy& enemy) -> float;
-void updateOrganicMerges(Game& game, float deltaTime);
-auto isFusedPassive(const Game& game, SkillType id) -> bool;
-auto hasWeapon(const Game& game, WeaponType kind) -> bool;
+void updateOrganicMerges(GameplayState& run, float deltaTime);
+auto isFusedPassive(const GameplayState& run, SkillType id) -> bool;
+auto hasWeapon(const GameplayState& run, WeaponType kind) -> bool;
 auto weaponForGrantSkill(SkillType id) -> std::optional<WeaponType>;
-auto weaponEvolved(const Game& game, WeaponType kind) -> bool;
+auto weaponEvolved(const GameplayState& run, WeaponType kind) -> bool;
 auto bossWindupDuration(BossAttack attack) -> float;
 auto bossOnScreen(const Game& game, Vector2 bossCenter) -> bool;
 void spawnBlastRing(GameplayState& run, Vector2 at, float reach);
 auto isAimLockedAttack(BossAttack attack) -> bool;
 void beginWindup(const GameplayState& run, Boss& boss);
-auto wormholeBentBeamSegments(const Game& game, Vector2 start,
+auto wormholeBentBeamSegments(const GameplayState& run, Vector2 start,
                               Vector2 end) -> std::vector<std::pair<Vector2, Vector2>>;
 
 auto isConsumablePickup(PickupType type) -> bool;
@@ -517,8 +528,8 @@ auto isOutsideCameraView(const Game& game, Vector2 pos, float margin) -> bool;
 void spawnRockCluster(GameplayState& run, Vector2 center);
 void spawnBossInstance(Game& game, float healthMult, float sizeMult, bool isMega, bool isSwarm);
 auto beltbreakerCoreCenter(const Boss& core) -> Vector2;
-auto beltbreakerBare(const Game& game, const Boss& core) -> bool; // every plate dead
-auto countContributingPlates(Game& game, const Boss& core) -> int32_t;
+auto beltbreakerBare(const GameplayState& run, const Boss& core) -> bool; // every plate dead
+auto countContributingPlates(GameplayState& run, const Boss& core) -> int32_t;
 void detachBeltbreakerPlates(GameplayState& run, const Boss& core);
 void triggerBeltbreakerReturn(GameplayState& run, const Boss& core);
 void sendPlateOnExcursion(Boss& plate, float durationSeconds);
@@ -540,7 +551,7 @@ void forceBossAttack(Game& game, Boss& boss, BossAttack attack);
 void spawnBlackHole(Game& game);
 void spawnWormholePair(GameplayState& run);
 void spawnEliteHazard(Game& game, EliteHazardRole role);
-void spawnPickup(Game& game, Vector2 position, int value, PickupType type,
+void spawnPickup(GameplayState& run, Vector2 position, int value, PickupType type,
                  ElementType element = ElementType::Static,
                  ElementMechanism mechanism = ElementMechanism::Infusion);
 

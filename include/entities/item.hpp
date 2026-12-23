@@ -309,6 +309,10 @@ enum class AscensionType : std::uint8_t
     Bulwark,
     NerveJunkie,
     Bounty,
+    Overdrive,
+    ChainReaction,
+    ReserveCell,
+    CursedCore,
 
     Count
 };
@@ -316,24 +320,22 @@ enum class AscensionType : std::uint8_t
 struct Ascension
 {
     std::string_view name;
-    std::string_view description;
     int maxStacks; // 0 = endless
 };
 
+// What each one does is written by ascensionDescription(), with the numbers the next stack is really worth.
 constexpr std::array<Ascension, static_cast<size_t>(AscensionType::Count)> ascensions{
-    Ascension{.name = "Glass Core", .description = "+15% damage.  Cost: -1 max health.", .maxStacks = 0},
-    Ascension{.name = "Heavy Rounds", .description = "+20% damage.  Cost: weapons fire 10% slower.", .maxStacks = 0},
-    Ascension{.name = "Overclocked Thrusters",
-              .description = "+10% move speed.  Cost: charges refill 15% slower.",
-              .maxStacks = 0},
-    Ascension{.name = "Hoarder",
-              .description = "+25% magnet radius, pickups last longer.  Cost: -5% damage.",
-              .maxStacks = 0},
-    Ascension{.name = "Bulwark", .description = "+1 shield slot, filled.  Cost: -10% move speed.", .maxStacks = 3},
-    Ascension{.name = "Nerve Junkie",
-              .description = "Kills fill Nerve 50% faster.  Cost: every hit hurts 1 more.",
-              .maxStacks = 1}, // +1 on a 1-damage hit already doubles it
-    Ascension{.name = "Bounty", .description = "+20% XP.  Cost: enemies move 10% faster.", .maxStacks = 0},
+    Ascension{.name = "Glass Core", .maxStacks = 3}, // the gain fades, the lost health does not
+    Ascension{.name = "Heavy Rounds", .maxStacks = 0},
+    Ascension{.name = "Overclocked Thrusters", .maxStacks = 0},
+    Ascension{.name = "Hoarder", .maxStacks = 0},
+    Ascension{.name = "Bulwark", .maxStacks = 3},
+    Ascension{.name = "Nerve Junkie", .maxStacks = 1}, // +1 on a 1-damage hit already doubles it
+    Ascension{.name = "Bounty", .maxStacks = 0},
+    Ascension{.name = "Overdrive", .maxStacks = 0},
+    Ascension{.name = "Chain Reaction", .maxStacks = 3},
+    Ascension{.name = "Reserve Cell", .maxStacks = 2},
+    Ascension{.name = "Cursed Core", .maxStacks = 1},
 };
 
 enum class ChoiceType : std::uint8_t
@@ -375,6 +377,7 @@ enum class DamageSource : std::uint8_t
     Flamethrower,
     Sniper,
     LaserShots,
+    ChainReaction,
 
     Count
 };
@@ -382,7 +385,8 @@ enum class DamageSource : std::uint8_t
 constexpr std::array<std::string_view, static_cast<size_t>(DamageSource::Count)> damageSourceNames{
     "Forward", "Orbit",           "Homing",        "Mine",           "Beam",        "Shock",
     "Dash",    "Nerve",           "Elemental",     "Follower Drone", "Laser Drone", "Flak Cannon",
-    "Railgun", "Chain Lightning", "Turret Deploy", "Flamethrower",   "Sniper",      "Laser Shots"};
+    "Railgun", "Chain Lightning", "Turret Deploy", "Flamethrower",   "Sniper",      "Laser Shots",
+    "Chain Reaction"};
 
 struct DamageMeter
 {

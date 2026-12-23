@@ -635,7 +635,8 @@ void drawBestiary(Game& game)
         [](size_t i)
         {
             const EnemyKind& kind = enemyKinds.at(i);
-            return std::format("HP {}   Speed {:.1f}   From wave {}", kind.health, kind.speed, kind.minWave);
+            const std::string from = kind.minWave >= 9999 ? "Comes with a Boss" : std::format("From wave {}", kind.minWave);
+            return std::format("HP {}   Speed {:.1f}   {}", kind.health, kind.speed, from);
         },
         hover);
 
@@ -645,8 +646,13 @@ void drawBestiary(Game& game)
         [](size_t i) { return bossBestiaryName(static_cast<int32_t>(i)); },
         [](size_t i, Vector2 c, float r, Color col)
         {
-            drawBossHull(bossBestiaryShape(static_cast<int32_t>(i)), c,
-                         Vector2{.x = r * 2, .y = r * 2}, col);
+            const BossShape shape = bossBestiaryShape(static_cast<int32_t>(i));
+            if (shape == BossShape::HexPlated && static_cast<int32_t>(i) < bestiaryGenericBossCount)
+            {
+                drawFortressHull(c, Vector2{.x = r * 2, .y = r * 2}, col, 90, true, 0);
+                return;
+            }
+            drawBossHull(shape, c, Vector2{.x = r * 2, .y = r * 2}, col);
         },
         [](size_t i) { return bossBestiaryColor(static_cast<int32_t>(i)); },
         [](size_t) { return std::string("Boss"); }, hover);
@@ -904,13 +910,13 @@ auto pickupChoiceDescription(PickupType type, ElementType element, ElementMechan
     return "Applied instantly.";
 }
 
-auto evolutionHint(const Game& game, SkillType id) -> std::string
+auto evolutionHint(const GameplayState& run, SkillType id) -> std::string
 {
 
     for (size_t i = 0; i < weaponEvolves.size(); i++)
     {
         const auto kind = static_cast<WeaponType>(i);
-        if (weaponEvolves.at(i) && skillLinkedPassive.at(i) == id && hasWeapon(game, kind))
+        if (weaponEvolves.at(i) && skillLinkedPassive.at(i) == id && hasWeapon(run, kind))
         {
             return std::string(evolvedWeaponName.at(i));
         }
@@ -953,7 +959,7 @@ void drawAbilitySlots(const Game& game, int32_t x, int32_t y, bool hover)
     for (size_t i = 0; i < static_cast<size_t>(SkillType::Count); i++)
     {
         const auto id = static_cast<SkillType>(i);
-        if (game.run.skillLevels.at(i) == 0 || isFusedPassive(game, id))
+        if (game.run.skillLevels.at(i) == 0 || isFusedPassive(game.run, id))
         {
             continue;
         }
@@ -1009,7 +1015,7 @@ void drawAbilitySlots(const Game& game, int32_t x, int32_t y, bool hover)
         const int lvl = game.run.skillLevels.at(static_cast<size_t>(*hovered));
         std::string_view skillName = def.name;
         if (const auto weapon = weaponForGrantSkill(*hovered);
-            weapon.has_value() && weaponEvolved(game, *weapon))
+            weapon.has_value() && weaponEvolved(game.run, *weapon))
         {
             skillName = evolvedWeaponName.at(static_cast<size_t>(*weapon));
         }
@@ -1079,7 +1085,9 @@ void drawLevelUp(const Game& game)
             break;
         case ChoiceType::Pickup:
         {
-            const auto found = // an iterator: not a plain pointer on every compiler (web)
+            // An iterator, not a plain pointer on every compiler (web).
+            // NOLINTNEXTLINE(readability-qualified-auto)
+            const auto found =
                 std::ranges::find_if(pickupCatalog,
                                      [&](const PickupCatalogEntry& e)
                                      {
@@ -1101,7 +1109,7 @@ void drawLevelUp(const Game& game)
             const auto& def = ascensions.at(static_cast<size_t>(choice.ascension));
             const int stacks = game.run.ascensionStacks.at(static_cast<size_t>(choice.ascension));
             name = stacks > 0 ? std::format("{} (x{})", def.name, stacks + 1) : std::string(def.name);
-            desc = def.description;
+            desc = ascensionDescription(game.run, choice.ascension);
             tag = "ASCENSION";
             color = selected ? Palette::Crit : Palette::Charge;
             break;
@@ -1113,13 +1121,13 @@ void drawLevelUp(const Game& game)
             const int lvl = game.run.skillLevels.at(static_cast<size_t>(choice.skill));
             const auto weapon = weaponForGrantSkill(choice.skill);
             std::string_view skillName = def.name;
-            if (weapon.has_value() && weaponEvolved(game, *weapon))
+            if (weapon.has_value() && weaponEvolved(game.run, *weapon))
             {
                 skillName = evolvedWeaponName.at(static_cast<size_t>(*weapon));
             }
             name = lvl > 0 ? std::format("{} (Lv {})", skillName, lvl + 1) : std::string(skillName);
             desc = def.description;
-            if (const auto target = evolutionHint(game, choice.skill); !target.empty())
+            if (const auto target = evolutionHint(game.run, choice.skill); !target.empty())
             {
                 hint = std::format("Builds toward {}", target);
             }
@@ -1347,7 +1355,7 @@ void drawSandboxBrowser(const Game& game)
                          .maxHealth = 100,
                          .state = BossState::IDLE,
                          .shape = type.shape};
-        drawBoss(game, previewBoss);
+        drawBoss(game.run, previewBoss);
         break;
     }
     case 2:

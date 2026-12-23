@@ -276,7 +276,7 @@ auto updateBossCutscene(Game& game, float deltaTime) -> bool
             game.run.blackhole.isKrakenPortal = true;
             for (auto& dust : game.run.blackHoleDust)
             {
-                dust.color = spawnBlackHoleDustParticle(game).color;
+                dust.color = spawnBlackHoleDustParticle(game.run).color;
             }
             game.run.punctumTrapActive = true;
             triggerShake(game, 8, 0.5F);
@@ -318,8 +318,8 @@ auto updateBossCutscene(Game& game, float deltaTime) -> bool
             game.run.score += 1000;
             recordBossKilled(game, *kraken);
             game.run.xp += static_cast<int>(static_cast<float>(game.run.xpToNext) * megaBossXpMult);
-            spawnRareBonusPickup(game, finalCenter);
-            spawnRareDangerPickup(game, finalCenter);
+            spawnRareBonusPickup(game.run, finalCenter);
+            spawnRareDangerPickup(game.run, finalCenter);
             std::erase_if(game.run.bosses, [](const Boss& b) { return b.isKraken; });
             game.run.bossCutscenePhase = 0;
         }
@@ -448,11 +448,11 @@ void spawnBlastRing(GameplayState& run, Vector2 at, float reach)
 }
 
 // Minimal HUD bookkeeping: calm timer, hit flash, biome name, boss damage trails.
-void updateHud(Game& game, float deltaTime)
+void updateHud(GameplayState& run, float deltaTime)
 {
-    HudState& hud = game.run.hud;
-    const Player& player = game.run.player;
-    const bool nerveReady = nerveFrac(game) >= 1.0F;
+    HudState& hud = run.hud;
+    const Player& player = run.player;
+    const bool nerveReady = nerveFrac(run) >= 1.0F;
     hud.calmTimer += deltaTime;
     hud.hitFlashTimer = std::max(0.0F, hud.hitFlashTimer - deltaTime);
     hud.biomeTimer = std::max(0.0F, hud.biomeTimer - deltaTime);
@@ -470,14 +470,14 @@ void updateHud(Game& game, float deltaTime)
     hud.lastCharges = player.charges;
     hud.lastNerveReady = nerveReady;
 
-    const auto biome = static_cast<int32_t>(currentBiome(game.run.waveNumber));
+    const auto biome = static_cast<int32_t>(currentBiome(run.waveNumber));
     if (biome != hud.biome)
     {
         hud.biome = biome;
         hud.biomeTimer = 4.0F;
     }
 
-    for (auto& boss : game.run.bosses)
+    for (auto& boss : run.bosses)
     {
         const auto health = static_cast<float>(boss.health);
         boss.trailHealth = boss.trailHealth < health ? health
@@ -507,10 +507,10 @@ void updateGameplay(Game& game, float deltaTime)
     }
 
     updateBossQte(game, deltaTime);
-    deltaTime *= bossQteSlowdown(game);
+    deltaTime *= bossQteSlowdown(game.run);
 
     game.run.runTime += deltaTime;
-    updateHud(game, deltaTime);
+    updateHud(game.run, deltaTime);
     for (auto& ring : game.run.blastRings)
     {
         ring.life -= deltaTime;
@@ -571,7 +571,7 @@ void updateGameplay(Game& game, float deltaTime)
     updatePlayerBuffs(game, deltaTime);
     updateWaveSpawner(game, deltaTime);
     updateBlackHole(game, deltaTime);
-    updateBlackHoleDust(game, deltaTime);
+    updateBlackHoleDust(game.run, deltaTime);
     updateWormhole(game, deltaTime);
     updateEliteHazards(game, deltaTime);
     updateBeltbreakerRubble(game, deltaTime);
@@ -630,7 +630,7 @@ void updateGameplay(Game& game, float deltaTime)
         updateBossMovement(game, deltaTime, boss, bossCenter);
         updateBoss(game, deltaTime, boss, bossCenter);
         updateBeltbreakerCore(game, boss, deltaTime);
-        updateWreckwormChain(game, boss, deltaTime);
+        updateWreckwormChain(game.run, boss, deltaTime);
         updateWreckwormSegmentVolley(game, boss, deltaTime);
         updateKrakenTentacle(game, boss, deltaTime);
         updateKrakenLimbs(game.run, boss, deltaTime);
@@ -656,7 +656,7 @@ void updateGameplay(Game& game, float deltaTime)
     updateFluidHazardContact(game.run);
     updateTacticTracker(game.run, deltaTime);
     updateGasHazards(game, deltaTime);
-    updateOrganicMerges(game, deltaTime);
+    updateOrganicMerges(game.run, deltaTime);
     updateEnemies(game, deltaTime);
     updateProjectiles(game, deltaTime);
     updateMines(game, deltaTime);
@@ -705,7 +705,7 @@ void updateGameplay(Game& game, float deltaTime)
             playSFX(game, game.resources.sounds.explosion);
             if (boss.isWreckwormSegment)
             {
-                bloomRustPatch(game, bossCenter, true);
+                bloomRustPatch(game.run, bossCenter, true);
             }
             continue;
         }
@@ -716,6 +716,7 @@ void updateGameplay(Game& game, float deltaTime)
         {
             boss.deathAnimTimer = bossDeathAnimDuration;
             boss.color = Palette::StructDark;
+            clearSignature(game.run, boss);
 
             if (boss.isWreckwormHead)
             {
@@ -741,18 +742,18 @@ void updateGameplay(Game& game, float deltaTime)
         anyBossKilledThisFrame = true;
         recordBossKilled(game, boss);
 
-        if (!boss.slagmawBreaksIntoDrifters && !boss.slagmawBreaksIntoHalves)
+        if (!boss.slagmawBreaksIntoDrifters && !boss.slagmawBreaksIntoHalves && !boss.pairSecond)
         {
             game.run.xp += static_cast<int>(static_cast<float>(game.run.xpToNext) *
                                             (boss.isMega ? megaBossXpMult : miniBossXpMult));
         }
         if (boss.isSwarm)
         {
-            spawnPickup(game, bossCenter, 0, PickupType::Shield);
-            spawnPickup(game, bossCenter, 0, PickupType::LifeOrb);
+            spawnPickup(game.run, bossCenter, 0, PickupType::Shield);
+            spawnPickup(game.run, bossCenter, 0, PickupType::LifeOrb);
         }
-        spawnRareBonusPickup(game, bossCenter);
-        spawnRareDangerPickup(game, bossCenter);
+        spawnRareBonusPickup(game.run, bossCenter);
+        spawnRareDangerPickup(game.run, bossCenter);
 
         game.run.bossDeathShockwaves.push_back(
             BossDeathShockwave{.timer = UpdateConstants::bossDeathShockwaveDuration,
@@ -765,7 +766,7 @@ void updateGameplay(Game& game, float deltaTime)
             playSFX(game, game.resources.sounds.victory);
             triggerShake(game, 14, 0.6F);
             triggerHitPause(game, 0.2F);
-            gainNerve(game);
+            gainNerve(game.run);
         }
 
         if (boss.isFinalBoss && !boss.isKraken && !game.resources.achievements.infiniteModeUnlocked)

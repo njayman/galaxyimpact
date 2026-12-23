@@ -2,7 +2,7 @@
 // movement patterns at runtime, weighted toward whichever pattern counters the player's current
 // habit (TacticTracker). Whiffed dashes leave it dazed (the punish window), and it escalates at
 // 50% and 20% health. Biome bosses keep their own logic and never set usesDirector.
-#include "update.hpp"
+#include "boss_internal.hpp"
 
 #include "raymath.h"
 #include "update_constants.hpp"
@@ -24,7 +24,7 @@ constexpr float dominanceRange = 0.4F;        // ...and how far above that it is
 
 // Pattern weights.
 constexpr std::array<float, bossPatternCount> baseWeight{3.0F, 2.0F, 1.5F, 1.5F, 1.0F, 1.5F, 3.0F,
-                                                                  3.0F, 2.5F};
+                                                                  3.0F, 2.5F, 3.0F, 3.0F, 3.0F};
 constexpr float counterWeight = 4.0F;
 constexpr float readTellDuration = 0.7F;
 
@@ -46,6 +46,8 @@ constexpr std::array<float, 3> phaseTimeMult{1.0F, 0.85F, 0.7F};
 constexpr float hoverDuration = 6.0F;
 constexpr float pressureDuration = 4.5F;
 constexpr float zoneDuration = 4.0F;
+constexpr float pylonDuration = 10.0F;
+constexpr float sweepWaitMax = 2.0F; // give up on a busy twin after this long
 constexpr float chainDashWindup = 0.55F;
 constexpr float chainDashGap = 0.25F;
 constexpr float ambushExitDuration = 1.4F;
@@ -93,10 +95,9 @@ constexpr int32_t tossVolleys = 3;
 constexpr float tossVolleyGap = 1.1F;
 constexpr float tossTell = 0.3F;        // boss flashes this long before each volley
 constexpr float tossFanDeg = 22;
-constexpr float bladeReachPad = 60;      // blades turn back this far past the ship's spot
-constexpr float bladeOutTime = 0.75F;   // seconds until a blade turns back
 constexpr float bladeCurve = 3.7F;      // sideways pull, so the return arc misses the outbound line
 constexpr float bladeRadius = 14;
+constexpr float plateRadius = 20;
 constexpr int32_t bladeHealth = 40;
 constexpr int32_t cageSlots = 18;
 constexpr int32_t cageGapSlots = 2;
@@ -108,8 +109,12 @@ constexpr float cageFlingSpeed = 720;   // u/s once the cage bursts
 constexpr float cageDuration = 3.6F;
 
 // Signature patterns only enter the pool for their archetype (sandbox can still force them).
-auto signatureAllowed(const Boss& boss, BossPattern p) -> bool
+auto signatureAllowed(GameplayState& run, const Boss& boss, BossPattern p) -> bool
 {
+    if (p >= BossPattern::StrafeRun && !boss.signature)
+    {
+        return false;
+    }
     switch (p)
     {
     case BossPattern::StrafeRun:
@@ -118,6 +123,12 @@ auto signatureAllowed(const Boss& boss, BossPattern p) -> bool
         return boss.shape == BossShape::SpikedRing;
     case BossPattern::BladeCage:
         return boss.shape == BossShape::SpikedRing && boss.phase >= 1;
+    case BossPattern::TetherSweep:
+        return canStartTetherSweep(run, boss);
+    case BossPattern::Pylons:
+        return boss.shape == BossShape::Crystal;
+    case BossPattern::PlateShed:
+        return boss.shape == BossShape::HexPlated && boss.phase >= 1;
     default:
         return true;
     }
@@ -127,9 +138,9 @@ constexpr float twoPi = 2 * std::numbers::pi_v<float>;
 
 auto randomUnit() -> float { return static_cast<float>(GetRandomValue(0, 10000)) / 10000.0F; }
 
-auto dominance(const Game& game, Tactic habit) -> float
+auto dominance(const GameplayState& run, Tactic habit) -> float
 {
-    const float s = game.run.tactics.score.at(static_cast<size_t>(habit));
+    const float s = run.tactics.score.at(static_cast<size_t>(habit));
     return std::clamp((s - dominanceStart) / dominanceRange, 0.0F, 1.0F);
 }
 
@@ -138,32 +149,32 @@ auto timeMult(const Boss& boss) -> float { return phaseTimeMult.at(static_cast<s
 auto isDashAttack(const Boss& boss) -> bool { return boss.attack == BossAttack::ChargeDash; }
 
 // Where the player is heading, or a sideways guess if they're standing still.
-auto playerHeading(const Game& game, Vector2 bossCenter) -> Vector2
+auto playerHeading(const GameplayState& run, Vector2 bossCenter) -> Vector2
 {
-    const Vector2 v = game.run.tactics.playerVelocity;
+    const Vector2 v = run.tactics.playerVelocity;
     if (Vector2Length(v) > 30)
     {
         return Vector2Normalize(v);
     }
-    const Vector2 away = Vector2Normalize(Vector2Subtract(game.run.player.position, bossCenter));
+    const Vector2 away = Vector2Normalize(Vector2Subtract(run.player.position, bossCenter));
     return Vector2{.x = -away.y, .y = away.x};
 }
 
-void fireNova(Game& game, Vector2 center, int32_t count)
+void fireNova(GameplayState& run, Vector2 center, int32_t count)
 {
-    spawnBlastRing(game.run, center, 260.0F);
+    spawnBlastRing(run, center, 260.0F);
     const float offset = randomUnit() * twoPi;
     for (int32_t i = 0; i < count; i++)
     {
         const float a = offset + static_cast<float>(i) * twoPi / static_cast<float>(count);
-        game.run.bossProjectiles.push_back(BossProjectile{
+        run.bossProjectiles.push_back(BossProjectile{
             .position = center,
             .velocity = Vector2{.x = std::cos(a) * spreadProjSpeed, .y = std::sin(a) * spreadProjSpeed},
             .radius = 7,
             .homing = false,
             .active = true,
             .fromPlayer = false,
-            .damage = enemyDamage(game, crossfireProjectileDamage),
+            .damage = enemyDamage(run, crossfireProjectileDamage),
             .health = 1});
     }
 }
@@ -175,7 +186,7 @@ void layZoneWall(Game& game, Vector2 bossCenter)
     {
         return; // the tutorial does not teach Zone walls
     }
-    const Vector2 heading = playerHeading(game, bossCenter);
+    const Vector2 heading = playerHeading(game.run, bossCenter);
     for (int32_t i = 0; i < zoneClouds; i++)
     {
         const float turn = (static_cast<float>(i) - static_cast<float>(zoneClouds - 1) / 2) * zoneSpacing / zoneAhead;
@@ -197,7 +208,7 @@ void issueAttack(Game& game, Boss& boss, BossAttack attack, float windup)
 
 void choosePattern(Game& game, Boss& boss, Vector2 bossCenter);
 
-auto makeBlade(const Game& game, Vector2 at) -> BossProjectile
+auto makeBlade(const GameplayState& run, Vector2 at) -> BossProjectile
 {
     return BossProjectile{.isBlade = true,
                           .position = at,
@@ -206,34 +217,16 @@ auto makeBlade(const Game& game, Vector2 at) -> BossProjectile
                           .homing = false,
                           .active = true,
                           .fromPlayer = false,
-                          .damage = enemyDamage(game, crossfireProjectileDamage),
+                          .damage = enemyDamage(run, crossfireProjectileDamage),
                           .health = bladeHealth};
 }
 
 // A fan of boomerang blades: out toward the player, then curving back past the throw point.
 void throwBladeVolley(Game& game, const Boss& boss, Vector2 bossCenter)
 {
-    const int32_t count = 2 + boss.phase;
-    const Vector2 aim = Vector2Normalize(Vector2Subtract(game.run.player.position, bossCenter));
-    const float base = std::atan2(aim.y, aim.x);
-    // Reach the ship's spot (plus a pad) whatever the range, then turn back: the speed is set so
-    // the outward leg decelerates to a stop there over bladeOutTime.
-    const float reach = Vector2Distance(game.run.player.position, bossCenter) + bladeReachPad;
-    const float speed = 2.0F * reach / bladeOutTime; // px/s
-    const float v0 = speed / frameScale;             // projectile velocity is per frame
-    for (int32_t i = 0; i < count; i++)
-    {
-        const float off = (static_cast<float>(i) - static_cast<float>(count - 1) / 2) * tossFanDeg * DEG2RAD;
-        const Vector2 dir{.x = std::cos(base + off), .y = std::sin(base + off)};
-        const Vector2 perp{.x = -dir.y, .y = dir.x};
-        const float side = i % 2 == 0 ? 1.0F : -1.0F;
-        BossProjectile blade = makeBlade(game, bossCenter);
-        blade.velocity = Vector2Scale(dir, v0);
-        blade.accel = Vector2Add(Vector2Scale(dir, -v0 / bladeOutTime), Vector2Scale(perp, bladeCurve * side));
-        blade.life = 2 * bladeOutTime + 0.2F;
-        game.run.bossProjectiles.push_back(blade);
-    }
-    playSFX(game, game.resources.sounds.homingLaunch);
+    const Vector2 aim = Vector2Subtract(game.run.player.position, bossCenter);
+    throwReturningBlades(game, bossCenter, std::atan2(aim.y, aim.x), Vector2Length(aim) + bladeReachPad, 2 + boss.phase,
+                         tossFanDeg, false);
 }
 
 // A ring of blades around the player with one gap; it spins, tightens, then bursts outward.
@@ -249,7 +242,7 @@ void spawnBladeCage(Game& game)
             continue;
         }
         const float angle = static_cast<float>(i) * twoPi / static_cast<float>(cageSlots);
-        BossProjectile blade = makeBlade(game, Vector2Add(center, Vector2{.x = std::cos(angle) * cageStartRadius,
+        BossProjectile blade = makeBlade(game.run, Vector2Add(center, Vector2{.x = std::cos(angle) * cageStartRadius,
                                                                           .y = std::sin(angle) * cageStartRadius}));
         blade.orbitCenter = center;
         blade.orbitRadius = cageStartRadius;
@@ -278,16 +271,16 @@ void planStrafeRun(const GameplayState& run, Boss& boss)
     boss.patternTimer = strafeSetupMax;
 }
 
-void dropStrafeBullet(Game& game, Vector2 at, Vector2 drift)
+void dropStrafeBullet(GameplayState& run, Vector2 at, Vector2 drift)
 {
-    game.run.bossProjectiles.push_back(BossProjectile{.life = strafeBulletLife,
+    run.bossProjectiles.push_back(BossProjectile{.life = strafeBulletLife,
                                                       .position = at,
                                                       .velocity = drift,
                                                       .radius = 7,
                                                       .homing = false,
                                                       .active = true,
                                                       .fromPlayer = false,
-                                                      .damage = enemyDamage(game, crossfireProjectileDamage),
+                                                      .damage = enemyDamage(run, crossfireProjectileDamage),
                                                       .health = 1});
 }
 
@@ -328,10 +321,10 @@ void runStrafe(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
         {
             boss.barrageTimer = strafeDropInterval;
             const float drift = strafeBulletDrift / frameScale; // projectile velocity is per frame
-            dropStrafeBullet(game, center, Vector2Scale(boss.runSide, -drift));
+            dropStrafeBullet(game.run, center, Vector2Scale(boss.runSide, -drift));
             if (boss.decoyActive)
             {
-                dropStrafeBullet(game, boss.decoyCenter, Vector2Scale(boss.runSide, drift));
+                dropStrafeBullet(game.run, boss.decoyCenter, Vector2Scale(boss.runSide, drift));
             }
         }
 
@@ -361,12 +354,13 @@ void runStrafe(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
 
 void startPattern(Game& game, Boss& boss, Vector2 bossCenter, BossPattern pattern)
 {
+    clearSignature(game.run, boss);
     boss.pattern = pattern;
     boss.patternStep = 0;
     boss.decoyActive = false;
     boss.awaitingAttack = false;
     boss.chainConnected = false;
-    boss.patternLead = pattern == BossPattern::Ambush || dominance(game, Tactic::Kite) > 0;
+    boss.patternLead = pattern == BossPattern::Ambush || dominance(game.run, Tactic::Kite) > 0;
 
     const float tm = timeMult(boss);
     switch (boss.pattern)
@@ -385,7 +379,7 @@ void startPattern(Game& game, Boss& boss, Vector2 bossCenter, BossPattern patter
     case BossPattern::Pressure:
         boss.patternTimer = pressureDuration;
         boss.attackTimer = 0.8F * tm;
-        fireNova(game, bossCenter, 12);
+        fireNova(game.run, bossCenter, 12);
         break;
     case BossPattern::Zone:
         boss.patternTimer = zoneDuration;
@@ -408,6 +402,20 @@ void startPattern(Game& game, Boss& boss, Vector2 bossCenter, BossPattern patter
         boss.runSide = Vector2Normalize(Vector2Subtract(bossCenter, game.run.player.position));
         planStrafeRun(game.run, boss);
         break;
+    case BossPattern::TetherSweep:
+        boss.tetherLead = true;
+        boss.runsLeft = boss.phase >= 1 ? 2 : 1;
+        boss.patternTimer = sweepWaitMax;
+        break;
+    case BossPattern::Pylons:
+        boss.patternTimer = pylonDuration;
+        boss.attackTimer = 0.8F * tm;
+        placePylons(game, boss);
+        break;
+    case BossPattern::PlateShed:
+        boss.runsLeft = 1 + boss.phase;
+        boss.attackTimer = 0.4F * tm;
+        break;
     case BossPattern::Count:
         break;
     }
@@ -418,7 +426,7 @@ void choosePattern(Game& game, Boss& boss, Vector2 bossCenter)
     std::array<float, bossPatternCount> counterBonus{};
     for (const auto& c : counters)
     {
-        counterBonus.at(static_cast<size_t>(c.pattern)) += counterWeight * dominance(game, c.habit);
+        counterBonus.at(static_cast<size_t>(c.pattern)) += counterWeight * dominance(game.run, c.habit);
     }
 
     // Ambush and Feint only join the pool from phase 2, so the opening plays straighter.
@@ -428,7 +436,7 @@ void choosePattern(Game& game, Boss& boss, Vector2 bossCenter)
     {
         const auto p = static_cast<BossPattern>(i);
         const bool locked = (boss.phase == 0 && (p == BossPattern::Ambush || p == BossPattern::Feint)) ||
-                            !signatureAllowed(boss, p);
+                            !signatureAllowed(game.run, boss, p);
         if (p == boss.pattern || locked)
         {
             continue;
@@ -481,7 +489,10 @@ void triggerPhaseEvent(Game& game, Boss& boss, Vector2 bossCenter)
     boss.patternTimer = 0;
     boss.patternStep = 0;
     boss.decoyActive = false;
-    fireNova(game, bossCenter, 16);
+    const bool lead = boss.tetherLead;
+    clearSignature(game.run, boss);
+    boss.tetherLead = lead; // a sweep starts over, still led by the same twin
+    fireNova(game.run, bossCenter, 16);
     triggerShake(game, 10, 0.4F);
     playSFX(game, game.resources.sounds.slamBoom);
     if (boss.typeIndex >= 0)
@@ -546,13 +557,33 @@ void runIdle(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
 
     // No wind-up from off screen: close in first. Ambush places itself at the edge and strafe runs
     // follow their own line.
-    if (boss.pattern != BossPattern::Ambush && boss.pattern != BossPattern::StrafeRun && !bossOnScreen(game, bossCenter))
+    const bool holdsLine = boss.pattern == BossPattern::Pylons && boss.patternStep != 0; // mid-shot
+    if (boss.pattern != BossPattern::Ambush && boss.pattern != BossPattern::StrafeRun &&
+        boss.pattern != BossPattern::TetherSweep && !holdsLine && !bossOnScreen(game, bossCenter))
     {
+        return;
+    }
+
+    const bool signatureOver = (boss.pattern == BossPattern::TetherSweep && runTetherSweep(game, boss, deltaTime, tm)) ||
+                               (boss.pattern == BossPattern::Pylons && runPylons(game, boss, bossCenter, tm)) ||
+                               (boss.pattern == BossPattern::PlateShed && runPlateShed(game, boss, bossCenter, tm));
+    if (signatureOver)
+    {
+        if (boss.dazedTimer <= 0) // else once the daze wears off
+        {
+            choosePattern(game, boss, bossCenter);
+        }
         return;
     }
 
     switch (boss.pattern)
     {
+    case BossPattern::Pylons:
+        if (boss.phase > 0)
+        {
+            break; // its beam replaces the hover fire
+        }
+        [[fallthrough]];
     case BossPattern::HoverShoot:
     case BossPattern::Zone:
         if (boss.attackTimer <= 0)
@@ -593,7 +624,7 @@ void runIdle(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
                                                            game.resources.screenHeight)) *
                                0.45F;
             const Vector2 entry = Vector2Add(game.run.player.position,
-                                             Vector2Scale(playerHeading(game, bossCenter), edge));
+                                             Vector2Scale(playerHeading(game.run, bossCenter), edge));
             boss.position = Vector2Subtract(entry, Vector2Scale(boss.size, 0.5F));
             boss.patternStep = 1;
             issueAttack(game, boss, BossAttack::ChargeDash, ambushWindup);
@@ -646,11 +677,36 @@ void runIdle(Game& game, Boss& boss, Vector2 bossCenter, float deltaTime)
         }
         break;
     case BossPattern::BladeCage: // the cage runs itself; the boss just hovers until it ends
+    case BossPattern::TetherSweep: // run above, in boss_signatures.cpp
+    case BossPattern::PlateShed:
     case BossPattern::Count:
         break;
     }
 }
 } // namespace
+
+void throwReturningBlades(Game& game, Vector2 from, float angle, float reach, int32_t count, float fanDeg, bool plates)
+{
+    // Reach the ship's spot (plus a pad) whatever the range, then turn back: the speed is set so
+    // the outward leg decelerates to a stop there over bladeOutTime.
+    const float speed = 2.0F * reach / bladeOutTime; // px/s
+    const float v0 = speed / frameScale;             // projectile velocity is per frame
+    for (int32_t i = 0; i < count; i++)
+    {
+        const float off = (static_cast<float>(i) - static_cast<float>(count - 1) / 2) * fanDeg * DEG2RAD;
+        const Vector2 dir{.x = std::cos(angle + off), .y = std::sin(angle + off)};
+        const Vector2 perp{.x = -dir.y, .y = dir.x};
+        const float side = i % 2 == 0 ? 1.0F : -1.0F;
+        BossProjectile blade = makeBlade(game.run, from);
+        blade.isPlate = plates;
+        blade.radius = plates ? plateRadius : bladeRadius;
+        blade.velocity = Vector2Scale(dir, v0);
+        blade.accel = Vector2Add(Vector2Scale(dir, -v0 / bladeOutTime), Vector2Scale(perp, plates ? 0.0F : bladeCurve * side));
+        blade.life = plates ? 2 * bladeOutTime : 2 * bladeOutTime + 0.2F; // plates end back on the hull
+        game.run.bossProjectiles.push_back(blade);
+    }
+    playSFX(game, game.resources.sounds.homingLaunch);
+}
 
 void updateTacticTracker(GameplayState& run, float deltaTime)
 {
@@ -728,6 +784,13 @@ auto updateBossDirector(Game& game, Boss& boss, Vector2 bossCenter, float deltaT
         return false;
     }
 
+    updateFortressArmour(game.run, boss, bossCenter, deltaTime);
+    boss.prismShielded = boss.prismShielded && !livingPylons(game.run, boss).empty();
+    if (updateDownedTwin(game, boss, deltaTime))
+    {
+        return true;
+    }
+
     boss.readTellTimer = std::max(0.0F, boss.readTellTimer - deltaTime);
     boss.patternTimer -= deltaTime;
 
@@ -782,7 +845,9 @@ auto updateBossDirector(Game& game, Boss& boss, Vector2 bossCenter, float deltaT
 
 auto bossDirectorMove(const Game& game, const Boss& boss, Vector2 bossCenter) -> Vector2
 {
-    if (boss.dazedTimer > 0 || boss.phaseInvulnTimer > 0 ||
+    if (boss.dazedTimer > 0 || boss.phaseInvulnTimer > 0 || boss.downedTimer > 0 ||
+        boss.pattern == BossPattern::TetherSweep || // placed by runTetherSweep
+        ((boss.pattern == BossPattern::Pylons || boss.pattern == BossPattern::PlateShed) && boss.patternStep != 0) ||
         (boss.state == BossState::WINDING_UP && isDashAttack(boss)))
     {
         return Vector2{}; // hold still: dazed, phasing, or telegraphing a dash
@@ -841,14 +906,14 @@ auto bossDirectorMove(const Game& game, const Boss& boss, Vector2 bossCenter) ->
     return Vector2Length(move) > 0 ? Vector2Scale(Vector2Normalize(move), speedMult) : Vector2{};
 }
 
-auto bossAimPoint(const Game& game, const Boss& boss) -> Vector2
+auto bossAimPoint(const GameplayState& run, const Boss& boss) -> Vector2
 {
     if (boss.usesDirector && boss.patternLead)
     {
-        return Vector2Add(game.run.player.position,
-                          Vector2Scale(game.run.tactics.playerVelocity, leadTime));
+        return Vector2Add(run.player.position,
+                          Vector2Scale(run.tactics.playerVelocity, leadTime));
     }
-    return game.run.player.position;
+    return run.player.position;
 }
 
 auto bossDirectorDamageMult(const Boss& boss) -> float
