@@ -27,7 +27,19 @@
 - Flamethrower (2026-10-22): bursts of 1.8 s, then 1 s reheating with a swelling nozzle glow; the two long jets are streams of flame particles that billow wider and redder along the jet.
 - Readable boss attacks (2026-11-05): no boss starts a wind-up while its centre is off screen (40 units inside the view); director bosses close in first, except Ambush (which enters at the edge) and strafe runs. Beam and wormhole-beam tells last at least 1.3 s, charge dashes and dash rushes at least 0.9 s. For these the aim follows the player until the last 0.5 s, then freezes. A lane shows the coming shot (beam width plus the ship, or the boss's width for a dash, 2200 long): faint while aiming, solid with blinking edges once locked, so stepping out of it dodges. The wormhole beam's portal is placed when its wind-up starts, not as it fires.
 - Radial blasts (2026-11-05): plain boss and turret shots are red plasma orbs (pulsing halo, deep red body, hot core, a short streak behind), drawn 1.25x their hitbox. Each ring barrage, turret ring and nova throws a shock ring out from where it fired (0.55 s; nova 260, rings 140 past the boss, turrets 90). Fixed: director bosses and forced barrages never picked a pattern, so they only ever fired the aimed stream; they now roll stream, spiral or rings like the rest.
-- Warnings are filled shapes (2026-12-22): every boss and enemy attack warning is the area it will hit, in flat dim danger red, filling with a stronger shade until the hit (`drawDangerLane`, `drawDangerCircle`, `drawDangerWave` in `src/draw_boss.cpp`); no outlines or tell lines. Sniper lines stay lines: that shot is one.
+- Warnings are filled shapes (2026-12-22): every boss and enemy attack warning is the area it will hit, in flat dim danger red, filling with a stronger shade until the hit (`drawDangerLane`, `drawDangerCircle`, `drawDangerWave` in `src/draw_boss.cpp`); no outlines or tell lines. Sniper lines stay lines: that shot is one. Turrets (2026-12-23) show theirs only in the 0.4 s before a burst; the thin line that always pointed at the ship is gone.
 - Red means danger (2026-12-22): nothing of the player's is red. Ranger's shots are slim pale-gold darts, its evolved lances stay pink, homing missiles, turrets, flak and drones are blue. The Ricochet Strafer's slug is red.
 - Ricochet Strafers (2026-12-22) hold an oval 90 inside the screen edge, so shooter and catcher are always in view, and glide in from off screen.
 - Wave Bosses (2026-12-22) fly straight back at 2.4x speed when they leave the view (not Ambush or strafe runs). They hold fire off screen, so a ship flying away used to empty the fight.
+
+### Wave Boss hull signatures (M12)
+
+Code: `src/entities/boss_signatures.cpp`. Off in the tutorial and the demo.
+
+- **TwinDome:** two linked hulls. A beaten Twin gets back up after 8 s at 40% health unless the other falls first; the one left standing takes 1.5x damage meanwhile. Their cord becomes a turning beam.
+- **Crystal Prism:** plants 3 pylons and takes 0.15x damage while any stands. All broken: 2.2 s daze. From phase 2 a beam runs through the pylons and the ship; breaking one during the warning cancels the shot.
+- **HexPlated Fortress:** the front takes 0.25x damage and turns slowly, so flank it. From phase 2 it throws its plates and is open until they return.
+
+### Ascension
+
+Code: `src/update_pickups.cpp`, numbers in `include/update_constants.hpp`. 11 passives, each a trade. Fire rate changes apply after the cooldown floor, because a capped build already sits on that floor.

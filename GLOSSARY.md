@@ -40,9 +40,25 @@ A special global enemy (Warlord, Suppressor) that buffs or disrupts the fight; a
 One of the five signature bosses (Beltbreaker, Wreckworm, Slagmaw, Kraken, Banished) bound to its biome, or for Banished, to the Banished realm.
 _Avoid_: main boss, signature boss
 
+**Hacker**:
+A Global Enemy that stays far out and trails the ship with a ray; staying in the ray switches off one of the ship's weapons.
+
 **Wave Boss**:
 A generic mini, mega or swarm boss with a random moveset that appears on other milestone waves.
 _Avoid_: generic boss, miniboss (as a category)
+
+**Surprise Swarm**:
+A group of Wave Bosses that can appear on an ordinary wave after wave 20.
+
+**Twin**:
+One of the two linked hulls of a TwinDome Wave Boss; a beaten Twin is down, not dead, until the other falls too.
+
+**Prism Pylon**:
+A crystal planted by a Crystal Wave Boss; while any stands the boss is shielded, and breaking all of them dazes it.
+
+**Zone Wall**:
+A Wave Boss attack: a curved red barrier laid round the ship, shown as a filled warning before it can hurt.
+_Avoid_: gas cloud, spore cloud
 
 **Boss QTE**:
 A cutscene reaction sequence owned by a Biome Boss, during which the player only answers prompts.
@@ -57,3 +73,23 @@ A Prompt answered by pressing one shown button repeatedly to fill a bar before t
 
 **Punish Window**:
 The short dazed spell after a Boss QTE is cleared without a miss, when the Biome Boss cannot attack and takes extra damage.
+
+## Run and progress
+
+**Ascension**:
+A trade-off passive offered at level-up once every skill is capped; repeated picks stack with less effect each time. Its card states what the next pick is worth.
+
+**Danger pickup**:
+A pickup to avoid: touching it gives Blind or Frenzy.
+
+**Blind**:
+A debuff that shrinks the view to a circle round the ship for a few seconds.
+
+**Frenzy**:
+A debuff that speeds up every enemy for a few seconds.
+
+**Skill tree**:
+The title-menu tree where achievement points unlock weapons, passives, evolutions, slots and ships.
+
+**Tutorial**:
+The guided first run, in which nothing can hurt the ship.
