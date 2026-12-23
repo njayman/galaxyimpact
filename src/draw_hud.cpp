@@ -568,7 +568,7 @@ void drawOffscreenBosses(const Game& game, int32_t width, int32_t height)
     const auto pulse = 0.75F + 0.25F * std::sin(static_cast<float>(GetTime()) * 5.0F);
     for (const auto& boss : game.run.bosses)
     {
-        if (boss.health <= 0 || boss.isBeltbreakerPlate || boss.isWreckwormSegment)
+        if ((boss.health <= 0 && !boss.banishedDefeated) || boss.isBeltbreakerPlate || boss.isWreckwormSegment)
         {
             continue;
         }

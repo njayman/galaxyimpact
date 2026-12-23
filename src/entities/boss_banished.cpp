@@ -650,6 +650,7 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
     {
         boss.banishedDefeated = true;
         earnBossAchievement(game, BossAchievement::Banished);
+        recordBossKilled(game, boss);
         boss.banishedStage = 3;
         game.run.player.grabbed = false;
         game.run.player.grabbingTentacle = -1;

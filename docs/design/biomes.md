@@ -637,7 +637,7 @@ As built (2026-11-13): a lumpy bruise-violet mass under ash-bone seals. The oute
 - Blocking the big grab paralyses that one tentacle. Being caught and answering the bat still paralyses three.
 - Big grabs come every 15 to 22 s (was 25 to 35). A clean fight takes about four and a half minutes.
 - Finale: the prompted ram flies the ship all the way into the eye; a shield dash into the open eye by hand counts too. Missed, it makes three more moves and comes with its eye open again, instead of waking all twelve tentacles. Dash lanes are red; the one to ram is gold.
-- It waits 2.5 s before its first attack. Fleeing, it shows "It is fleeing. Shield and dash into it!".
+- It waits 2.5 s before its first attack. Beaten, it flees until it is rammed (it used to be deleted a moment later, and the ending with it) and shows "It is fleeing. Shield and dash into it!".
 - Crossing the realm's edge carries everything in play across with the ship, so a wrap no longer shakes off attacks.
 
 2. **Eye open:** once all 12 are staggered, the eye chases the player for 5 s (Eye Chase); dashing into it or hitting it with Nerve lands an eye burst. Then Doom Gaze fires for 1 s; shield-dashing through it lands a smaller burst. Tentacles then reset. One burst per opening.

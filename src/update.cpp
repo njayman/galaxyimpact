@@ -669,7 +669,7 @@ void updateGameplay(Game& game, float deltaTime)
     std::vector<Boss> pendingSlagmawHalves;
     for (auto& boss : game.run.bosses)
     {
-        if (boss.health > 0)
+        if (boss.health > 0 || boss.isBanished) // the beaten Banished flees until it is rammed (updateBanished)
         {
             continue;
         }
@@ -804,7 +804,7 @@ void updateGameplay(Game& game, float deltaTime)
                           return Vector2Distance(bossCenter, game.run.player.position) >
                                  krakenRetreatDespawnDistance;
                       }
-                      return boss.health <= 0 && boss.deathAnimTimer <= 0;
+                      return !boss.isBanished && boss.health <= 0 && boss.deathAnimTimer <= 0;
                   });
 
     if (game.run.bosses.size() < bossCountBeforeErase && game.run.bosses.empty())
