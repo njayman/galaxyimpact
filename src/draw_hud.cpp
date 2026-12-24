@@ -182,6 +182,12 @@ void drawBossQteHud(const Game& game)
                          color);
     }
 
+    if (prompt == QtePrompt::Nerve && chaseRunning(game.run))
+    {
+        const char* hold = "HOLD";
+        drawText(game, hold, static_cast<int32_t>(center.x) - measureText(game, hold, 20) / 2, static_cast<int32_t>(center.y) + 88, 20, color);
+    }
+
     if (prompt == QtePrompt::Mash && game.run.qteMashTarget > 0)
     {
         constexpr float mashWidth = 260.0F;
@@ -230,7 +236,10 @@ void drawHUD(const Game& game)
     DrawRectangle(0, 0, width, 4, Fade(Palette::StructMid, 0.6F));
     DrawRectangle(0, 0, static_cast<int32_t>(static_cast<float>(width) * xpFrac), 4, Palette::Charge);
 
-    drawOffscreenBosses(game, width, height);
+    if (!chaseRunning(game.run))
+    {
+        drawOffscreenBosses(game, width, height);
+    }
     const int32_t vitalsBottom = drawVitals(game, margin, margin);
     drawStatusRow(game, margin, vitalsBottom + 10);
     drawRunNumbers(game, width - margin, margin - 6);
@@ -568,7 +577,7 @@ void drawOffscreenBosses(const Game& game, int32_t width, int32_t height)
     const auto pulse = 0.75F + 0.25F * std::sin(static_cast<float>(GetTime()) * 5.0F);
     for (const auto& boss : game.run.bosses)
     {
-        if ((boss.health <= 0 && !boss.banishedDefeated) || boss.isBeltbreakerPlate || boss.isWreckwormSegment)
+        if (boss.health <= 0 || boss.isBeltbreakerPlate || boss.isWreckwormSegment)
         {
             continue;
         }

@@ -106,8 +106,11 @@ void drawChain(std::span<const Vector2> pts, float rootWidth, float tipWidth, Co
 void plateRing(Vector2 center, float inner, float outer, int32_t plates, float rotDeg, float gapDeg, Color color);
 void drawTearPortal(Vector2 center, float radius, float open);
 void flatTriangle(Vector2 a, Vector2 b, Vector2 c, Color color);
+void flatCapsule(Vector2 from, Vector2 to, float half, Color color);
 void drawDangerLane(Vector2 from, Vector2 to, float half, float progress, bool locked, Color color);
 void drawDangerCircle(Vector2 center, float radius, float progress, Color color);
+void drawShieldDash(Vector2 center, float radius, Vector2 dir);
+void drawShieldGather(Vector2 center, float radius, float progress);
 void drawDangerFan(Vector2 center, float radius, float from, float to, float progress, Color color); // radians; fills from `from`
 void drawDangerWave(Vector2 center, float radius, float fade, Color color);
 void drawBendyTentacle(Vector2 anchor, Vector2 tip, Vector2 bodyCenter, float bodyRadius,
@@ -123,6 +126,9 @@ void drawBanishedShape(Vector2 center, const Boss& boss, Vector2 ship);
 void drawBanishedTentacle(const Boss& boss, int32_t slot);
 void drawBanishedRestingArms(Vector2 center, const Boss& boss);
 void drawBanishedToss(const Boss& boss, Vector2 ship);
+using BanishedArm = std::array<Vector2, 17>; // the points of a tentacle, root to tip
+auto banishedRestArm(Vector2 center, float size, float instanceSeed, int32_t slot, float reach) -> BanishedArm;
+void drawBanishedThrowable(Vector2 pos, int32_t kind, float scale, float facingDeg, Vector2 velocity);
 void drawBanishedHurled(const BossProjectile& projectile);
 // Shared beam look. Charge: energy gathers at `at` (progress 0..1; lock 0..1 as the aim freezes).
 // Beam: life 0..1 over its firing time opens it, holds it and pinches it shut; life < 0 holds it open.
@@ -195,6 +201,12 @@ void drawSolarForgeCaveBackground(const Game& game);
 void drawBeltPlanet(const Game& game);
 void drawRustbloomDerelict(Vector2 center, float angle, float length, float seed, const std::function<Color(Color, float)>& tone);
 void drawRustbloomDerelicts(const Game& game);
+void drawBrokenPlanet(float seed, Vector2 center, float radius, const std::function<Color(Color, float)>& tone);
+auto brokenPlanetRock(float seed) -> Color;
+void drawRockLump(Vector2 at, float size, float turn, float seed, Color side, Color top);
+void drawChaseBackdrop(const Game& game);
+void drawChaseBanished(const GameplayState& run, const Boss& boss);
+void drawChaseFront(const Game& game);
 void drawRustbloomBackground(const Game& game);
 void drawSquallRockFlame(Vector2 pos, Vector2 along, Vector2 across, float radius, float seed);
 void drawSquallRock(Vector2 pos, Vector2 along, float radius, float rotationDeg, float seed);

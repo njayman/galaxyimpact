@@ -73,6 +73,10 @@ void beginBanishedCoil(Boss& boss, Player& player, int32_t idx, Vector2 contactP
 void resolveBanishedCoil(Game& game, Boss& boss, int32_t idx);
 void beginBanishedJuggled(Game& game, Boss& boss, int32_t slot);
 void endBanishedJuggled(GameplayState& run, Boss& boss, bool clean);
+// Beams passed on through mirrors, arms or portals (boss_beam_relay.cpp).
+void flyMirrorPlate(Boss& plate, float deltaTime);
+void updateBeltbreakerMirrors(Game& game, Boss& core);
+void updateKrakenRelay(Game& game, Boss& boss);
 // Hull signatures (boss_signatures.cpp). The run* functions return true when the pattern is over.
 constexpr float bladeReachPad = 60;    // thrown blades turn back this far past the ship's spot
 constexpr float bladeOutTime = 0.75F;  // seconds until a blade turns back

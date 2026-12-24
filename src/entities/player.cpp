@@ -84,7 +84,7 @@ void updateNerveBurstInput(Game& game)
         return;
     }
     auto& player = game.run.player;
-    if (game.run.inBanishedRealm)
+    if (game.run.inBanishedRealm && !chaseRunning(game.run))
     {
         player.nerve = UpdateConstants::nerveMax;
     }
@@ -399,6 +399,12 @@ void updatePlayerMovement(Game& game, float deltaTime)
 
     game.run.player.velocity = Vector2Subtract(game.run.player.position, startPosition);
 
+    if (chaseRunning(game.run))
+    {
+        keepShipInChase(game);
+        return; // no edges, and its body hurts nobody
+    }
+
     const Vector2 beforeWrap = game.run.player.position;
     if (game.run.inBanishedRealm || game.run.punctumTrapActive)
     {
@@ -488,21 +494,7 @@ void updatePlayerMovement(Game& game, float deltaTime)
             if (game.run.player.dashing && !boss.hitByDash)
             {
                 boss.hitByDash = true;
-                if (boss.banishedDefeated)
-                {
-                    if (game.run.player.shieldActive)
-                    {
-                        boss.health = -999999;
-                        triggerBossShieldDashShake(game);
-                        game.resources.achievements.infiniteModeUnlocked = true;
-                        saveAchievements(game.resources.achievements);
-                        game.state = GameState::ENDING;
-                        game.run.player.position =
-                            Vector2{.x = static_cast<float>(game.resources.windowWidth) * 0.75F,
-                                    .y = static_cast<float>(game.resources.windowHeight) * 0.6F};
-                    }
-                }
-                else if (boss.banishedStage == 1 && boss.banishedFinaleEyeDash && boss.banishedFinaleMove == Boss::BanishedMove::lunge && game.run.player.shieldActive)
+                if (boss.banishedStage == 1 && boss.banishedFinaleEyeDash && boss.banishedFinaleMove == Boss::BanishedMove::lunge && game.run.player.shieldActive)
                 {
                     ramBanishedEye(game, boss);
                 }
@@ -546,7 +538,8 @@ void updatePlayerMovement(Game& game, float deltaTime)
             if (plateShieldDash)
             {
                 boss.plateAttached = false;
-                boss.plateReturning = false;
+                boss.plateReturning = boss.mirror; // knocked out of the beam's path: back to the core
+                boss.mirror = false;
                 boss.plateExcursionTimer = 0;
             }
 
@@ -662,6 +655,24 @@ auto chargeRegenDuration(const GameplayState& run) -> float
     return duration < 1 ? 1 : duration;
 }
 
+// Where a dash goes: where the ship points. In the chase it always points ahead, so there a dash
+// goes the way it is moving.
+static auto dashHeading(const Game& game) -> Vector2
+{
+    if (chaseRunning(game.run))
+    {
+        const Vector2 moving = game.touch.visible
+                                   ? game.touch.moveStick.axis
+                                   : Vector2{.x = static_cast<float>(IsKeyDown(KEY_D)) - static_cast<float>(IsKeyDown(KEY_A)),
+                                             .y = static_cast<float>(IsKeyDown(KEY_S)) - static_cast<float>(IsKeyDown(KEY_W))};
+        if (Vector2Length(moving) > 0.1F)
+        {
+            return Vector2Normalize(moving);
+        }
+    }
+    return aimAtMouse(game);
+}
+
 void updateAbilityCharges(Game& game, float deltaTime)
 {
     if (bossQteActive(game.run))
@@ -735,7 +746,7 @@ void updateAbilityCharges(Game& game, float deltaTime)
         player.dashTimer = dashChunk;
         player.shieldTimer = dashChunk;
         player.dashVelocity =
-            Vector2Scale(aimAtMouse(game), dashSpeed * currentShip(game).dashDistanceMult);
+            Vector2Scale(dashHeading(game), dashSpeed * currentShip(game).dashDistanceMult);
         resetDashHitFlags();
     }
     else if (dashPressed(game) && !player.dashing && !player.comboActive)
@@ -749,7 +760,7 @@ void updateAbilityCharges(Game& game, float deltaTime)
             player.dashing = true;
             player.dashTimer = dashChunk;
             player.dashVelocity =
-                Vector2Scale(aimAtMouse(game), dashSpeed * currentShip(game).dashDistanceMult);
+                Vector2Scale(dashHeading(game), dashSpeed * currentShip(game).dashDistanceMult);
             resetDashHitFlags();
         }
     }
@@ -781,7 +792,7 @@ void updateAbilityCharges(Game& game, float deltaTime)
         else
         {
             player.dashVelocity =
-                Vector2Scale(aimAtMouse(game), dashSpeed * currentShip(game).dashDistanceMult);
+                Vector2Scale(dashHeading(game), dashSpeed * currentShip(game).dashDistanceMult);
             player.dashTimer -= deltaTime;
             if (player.dashTimer <= 0)
             {
@@ -822,7 +833,7 @@ void updateAbilityCharges(Game& game, float deltaTime)
             }
             else
             {
-                player.dashVelocity = Vector2Scale(aimAtMouse(game),
+                player.dashVelocity = Vector2Scale(dashHeading(game),
                                                    dashSpeed * currentShip(game).dashDistanceMult);
                 player.dashTimer -= deltaTime;
                 if (player.dashTimer <= 0)
@@ -890,9 +901,15 @@ void updateAbilityCharges(Game& game, float deltaTime)
     updateNerveBurstInput(game);
 }
 
+static auto mouseAim(const Game& game) -> Vector2;
+
 auto aimAtMouse(const Game& game) -> Vector2
 {
-    if (game.run.qteFinisherPhase > 0 || game.run.qteStrike)
+    if (chaseRunning(game.run))
+    {
+        return game.run.chase.aim;
+    }
+    if (game.run.qteFinisherPhase > 0 || game.run.qteStrike || game.run.qteAimHeld)
     {
         return game.run.qteAimDir; // the QTE finisher (or strike) turns the ship
     }
@@ -900,6 +917,18 @@ auto aimAtMouse(const Game& game) -> Vector2
     {
         return Vector2Normalize(game.run.qteActionVelocity); // an answered dash goes nose first
     }
+    const Vector2 aim = mouseAim(game);
+    if (game.run.qteAimRelease > 0)
+    {
+        // Given back after a cutscene: it turns to the mouse instead of snapping to it.
+        const float left = game.run.qteAimRelease / UpdateConstants::qteAimReleaseTime;
+        return Vector2Rotate(aim, Vector2Angle(aim, game.run.qteAimDir) * left * left);
+    }
+    return aim;
+}
+
+static auto mouseAim(const Game& game) -> Vector2
+{
     if (game.touch.visible)
     {
         return game.touch.aimDir;

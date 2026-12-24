@@ -153,6 +153,11 @@ void drawBossSignature(const Boss& boss, const Boss* twin, Vector2 center)
 
 void drawBoss(const GameplayState& run, const Boss& boss)
 {
+    if (boss.isBanished && chaseRunning(run))
+    {
+        drawChaseBanished(run, boss);
+        return;
+    }
     const Vector2 bossCenter{.x = boss.position.x + boss.size.x / 2,
                              .y = boss.position.y + boss.size.y / 2};
     Color ufoColor = boss.health <= 0 ? Palette::StructDark : boss.color;
@@ -437,6 +442,11 @@ void drawBoss(const GameplayState& run, const Boss& boss)
         }
     }
 
+    if (boss.mirror) // a mirror: knock it away and the shot is lost
+    {
+        const float spin = static_cast<float>(GetTime()) * 160.0F;
+        plateRing(bossCenter, boss.size.x * 0.78F, boss.size.x * 0.92F, 4, spin, 34.0F, Palette::Crit);
+    }
     if (boss.isBeltbreakerPlate && boss.plateAttached)
     {
         DrawCircleV(bossCenter, boss.size.x * 0.75F, Fade(Palette::Shield, 0.12F));
@@ -537,7 +547,17 @@ void drawBoss(const GameplayState& run, const Boss& boss)
                                             (boss.isBeltbreakerPlate ? beltbreakerPlateAttackScale : 1.0F);
             const float half = beam ? 10.0F + run.player.radius : boss.size.x / 2;
             const Vector2 end = Vector2Add(origin, Vector2Scale(dir, length));
-            drawDangerLane(origin, end, half, progress, locked, Palette::Accent);
+            if (boss.beamRelays > 0)
+            {
+                for (const auto& [from, to] : bossBeamSegments(run, boss, bossCenter))
+                {
+                    drawDangerLane(from, to, half, progress, locked, Palette::Accent);
+                }
+            }
+            else
+            {
+                drawDangerLane(origin, end, half, progress, locked, Palette::Accent);
+            }
             if (beam) // energy gathering where the beam will leave
             {
                 drawBeamCharge(origin, 22.0F, progress, locked ? 1.0F : 0.0F,
@@ -552,11 +572,7 @@ void drawBoss(const GameplayState& run, const Boss& boss)
 
     if (boss.state == BossState::SHOOTING && boss.attack == BossAttack::Beam)
     {
-        const Vector2 direction =
-            Vector2Normalize(Vector2Subtract(boss.targetPosition, bossCenter));
-        const Vector2 beamEnd = Vector2Add(bossCenter, Vector2Scale(direction, 2000));
-
-        for (const auto& [segStart, segEnd] : wormholeBentBeamSegments(run, bossCenter, beamEnd))
+        for (const auto& [segStart, segEnd] : bossBeamSegments(run, boss, bossCenter))
         {
             float beamLength = Vector2Distance(segStart, segEnd);
             for (const auto& a : run.asteroids)
@@ -581,6 +597,19 @@ void drawBoss(const GameplayState& run, const Boss& boss)
             (void)beamOrigin;
             (void)rotation;
             drawBeam(segStart, Vector2Add(segStart, Vector2Scale(segDir, beamLength)), 20.0F, -1.0F, Palette::Accent);
+        }
+    }
+
+    if (boss.isKraken && boss.beamRelays > 0) // over the beam: the arm tips passing it on, open to the shield
+    {
+        for (size_t s = 0; s < boss.tentaclePhase.size(); s++)
+        {
+            if (boss.tentaclePhase.at(s) == krakenRelayPhase)
+            {
+                const Vector2 tip = boss.ropePos.at(s).back();
+                DrawCircleV(tip, 9.0F, Palette::ElementFreeze);
+                plateRing(tip, 26.0F, 33.0F, 3, static_cast<float>(GetTime()) * 160.0F, 40.0F, Palette::Crit);
+            }
         }
     }
 

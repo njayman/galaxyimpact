@@ -604,11 +604,7 @@ void updateBossShooting(Game& game, float deltaTime, Boss& boss, Vector2 bossCen
 
     if (boss.attack == BossAttack::Beam)
     {
-        const Vector2 direction =
-            Vector2Normalize(Vector2Subtract(boss.targetPosition, bossCenter));
-        const Vector2 beamEnd = Vector2Add(bossCenter, Vector2Scale(direction, 2000));
-        for (const auto& [segStart, segEnd] :
-             wormholeBentBeamSegments(game.run, bossCenter, beamEnd))
+        for (const auto& [segStart, segEnd] : bossBeamSegments(game.run, boss, bossCenter))
         {
             processBeamAttack(game, boss, segStart, segEnd);
         }
@@ -951,7 +947,7 @@ void startBossAttack(Game& game, Boss& boss, Vector2 bossCenter)
     switch (boss.attack)
     {
     case BossAttack::Beam:
-        boss.stateTimer = beamAttackDuration;
+        boss.stateTimer = boss.beamRelays > 0 ? relayBeamDuration : beamAttackDuration;
         playSFX(game, game.resources.sounds.beamFire);
         triggerShake(game, 5, 0.2F);
         break;

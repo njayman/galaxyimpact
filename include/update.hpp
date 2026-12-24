@@ -61,6 +61,7 @@ constexpr float nerveBurstWindup = 0.35F;
 constexpr float beltbreakerPlateHealthPerTier = 220.0F;
 // Boss QTE cutscene (qte.cpp)
 constexpr float qteSlowMult = 0.04F;       // world time scale while a QTE cutscene runs
+constexpr float qteAimReleaseTime = 0.3F; // the ship turns back to the mouse after a cutscene
 constexpr float qteActionDuration = 0.18F; // ship's reaction animation
 constexpr float qteDodgeDistance = 150.0F;
 constexpr float qteDashDistance = 260.0F;
@@ -328,7 +329,8 @@ enum class QteKind : std::uint8_t
     Rush,
     Swallowed,
     DraggedUnder,
-    Juggled
+    Juggled,
+    Chase
 };
 void bossQteBegin(GameplayState& run, int32_t bossId, QteKind kind);
 void bossQteEnd(GameplayState& run);
@@ -377,6 +379,14 @@ void spawnBanished(GameplayState& run);
 void updateBanished(Game& game, Boss& boss, float deltaTime);
 void damageBanishedEyeBurst(Game& game, Boss& boss, int32_t divisor);
 void ramBanishedEye(Game& game, Boss& boss);
+// The light-speed chase that ends the game (boss_banished_chase.cpp).
+void beginBanishedChase(Game& game, Boss& boss);
+void updateBanishedChase(Game& game, Boss& boss, float deltaTime);
+void updateChaseCutscene(Game& game, Boss& boss, float deltaTime);
+void damageChasedBanished(Game& game, Boss& boss, int32_t amount);
+void keepShipInChase(Game& game);
+auto chaseRunning(const GameplayState& run) -> bool;
+auto cameraCenter(const GameplayState& run) -> Vector2; // the ship, but for the chase
 void shiftBanishedRealm(GameplayState& run, Vector2 jump);
 // Its body is a disc, much smaller than its box, and there is none while it is an eye in a background ring.
 auto banishedBodyTouches(const Boss& boss, Vector2 at, float radius) -> bool;
@@ -514,6 +524,8 @@ auto bossOnScreen(const Game& game, Vector2 bossCenter) -> bool;
 void spawnBlastRing(GameplayState& run, Vector2 at, float reach);
 auto isAimLockedAttack(BossAttack attack) -> bool;
 void beginWindup(const GameplayState& run, Boss& boss);
+// A boss beam as it runs now: straight, bent by a wormhole, or passed on by mirrors, arms or portals.
+auto bossBeamSegments(const GameplayState& run, const Boss& boss, Vector2 center) -> std::vector<std::pair<Vector2, Vector2>>;
 auto wormholeBentBeamSegments(const GameplayState& run, Vector2 start,
                               Vector2 end) -> std::vector<std::pair<Vector2, Vector2>>;
 

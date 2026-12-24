@@ -482,6 +482,7 @@ constexpr float wormholeBeamDuration = 2.5F;
 constexpr float wormholeBeamFlankMinDist = 150;
 constexpr float wormholeBeamFlankMaxDist = 260;
 constexpr float beamAttackDuration = 4.0F;
+constexpr float relayBeamDuration = 1.8F; // a bent beam fences the ship in, so it is over sooner
 
 constexpr float eliteHazardSpawnIntervalMin = 45.0F;
 constexpr float eliteHazardSpawnIntervalMax = 90.0F;
@@ -638,6 +639,7 @@ constexpr int32_t krakenLimbsAtOnce = 2; // limbs hurling enemies; leaves slots 
 constexpr float krakenTentacleTriggerChance = 0.85F;
 // Arm attacks: a short tell, a fast strike, a recover. Arm Lash and Portal Lash whip a rope
 // arm through an arc across the player; Spear Rake snaps 3-5 straight arms out in a fan.
+constexpr int32_t krakenRelayPhase = 6; // tentaclePhase: raised, passing the beam on
 constexpr float krakenArmTell = 0.45F;
 constexpr float krakenArmStrike = 0.24F;
 constexpr float krakenArmRecover = 0.45F;
@@ -854,11 +856,13 @@ constexpr float banishedTossLean = 0.45F;    // leaning back with the ship befor
 constexpr float banishedTossFlight = 0.6F;
 constexpr float banishedTossDistMin = 1000.0F;
 constexpr float banishedTossDistMax = 1400.0F;
+constexpr float banishedTossTurn = 7.0F; // radians a second the thrown ship turns, at most: half a turn takes the whole flight
 constexpr float banishedBatDist = 700.0F;    // the bat's portal, ahead of where the last throw's flight ends
 constexpr float banishedBatMiss = 305.0F;    // the ship is this far short of the portal when the bat lands: right at its club
 constexpr float banishedBatLength = 300.0F;
-constexpr float banishedBatMeet = 0.36F;     // answered: the ship braces, then dashes at the club as it swings in
-constexpr float banishedStrikeCoil = 0.4F;   // share of that (and of the eye ram) spent bracing
+constexpr float banishedBatMeet = 0.7F;     // answered: the ship braces, then dashes at the club as it swings in
+constexpr float banishedStrikeTurn = 14.0F; // radians a second the ship turns onto its target as it braces
+constexpr float banishedStrikeCoil = 0.45F;   // share of that (and of the eye ram) spent bracing
 constexpr float banishedBatCarve = 0.5F;     // it tears through the bat from the club to the root
 constexpr float banishedBatSettle = 0.4F;    // the torn strands fall back into the portal
 constexpr float banishedBatFling = 0.45F;    // missed: the ship is knocked away
@@ -872,7 +876,7 @@ constexpr int32_t banishedBatDamage = 3; // like every hit in the game it is sca
 constexpr int32_t banishedFinaleMoves = 9;       // a chain of lunges counts as one; the last is the open eye
 constexpr std::array<float, 3> banishedFinaleGap{0.8F, 0.6F, 0.45F}; // hovering between moves, by act (a third of the moves each)
 constexpr int32_t banishedFinaleRetryMoves = 3; // the open eye was missed: moves until it comes again
-constexpr float banishedEyeRamTime = 0.42F;
+constexpr float banishedEyeRamTime = 0.65F;
 constexpr int32_t banishedFinaleQteEvery = 3;    // every third lunge carries a dodge prompt
 constexpr float banishedFinalePrompt = 0.8F;     // seconds to answer; it starts as the body is about to hit
 constexpr float banishedPromptDist = 330.0F;
@@ -902,6 +906,8 @@ constexpr float banishedGazeCharge = 0.9F;       // the eye tracks the ship
 constexpr float banishedGazeLock = 0.35F;        // then the line freezes
 constexpr float banishedGazeFire = 0.5F;
 constexpr int32_t banishedGazeDamage = 1;
+constexpr std::array<int32_t, 3> banishedPortalGazeChance{35, 60, 60}; // percent of finale gazes, by act: in one portal, out of another
+constexpr float banishedPortalGazeCharge = 0.4F; // that much longer to read it
 constexpr float banishedGazeGapMin = 7.0F; // tentacle stage: seconds between the eye opening to fire
 constexpr float banishedGazeGapMax = 11.0F;
 constexpr int32_t banishedFinaleEyeDivisor = 2;  // the shield-dash into the open eye takes this share of its health
@@ -920,7 +926,49 @@ constexpr int32_t banishedThrashDamage = 2;
 constexpr int32_t banishedHealth = 6;
 constexpr int32_t banishedEyeBurstDamageDivisor = 3;
 
-constexpr float banishedFleeSpeed = 2.4F;
+// The light-speed chase (boss_banished_chase.cpp). Places are shares of the view from its middle.
+struct ChaseAttack
+{
+    enum : std::uint8_t
+    {
+        gaze,
+        rows,
+        columns,
+        hurlAhead,
+        hurlFlank,
+        count
+    };
+};
+constexpr float chaseCruise = 2600.0F; // how fast the backdrop streams at light speed, a second
+constexpr float chaseBossX = 0.27F;
+constexpr float chaseShipX = -0.27F;
+constexpr float chaseDragX = 0.05F;
+constexpr float chaseReelTime = 1.2F;   // hurt, before anything else happens
+constexpr float chaseBolt = 1.9F;       // into the first cutscene: it is gone
+constexpr float chaseLaunch = 3.0F;     // and the ship after it
+constexpr float chaseJumpTime = 5.4F;
+constexpr float chaseFightTime = 14.0F; // its health, in seconds of the ship's estimated damage
+constexpr float chaseBleedTime = 60.0F; // it dies of its wounds in this long by itself
+constexpr float chaseBeamTell = 1.05F;
+constexpr float chaseBeamLock = 0.35F;
+constexpr float chaseBeamFire = 0.6F;
+constexpr float chaseEyeBeamHalf = 34.0F;
+constexpr float chaseArmBeamHalf = 20.0F;
+constexpr float chaseColumnBeamHalf = 26.0F;
+constexpr float chaseThrowTell = 0.7F;
+constexpr float chaseThrowShut = 0.3F;
+constexpr float chaseThrowSpeed = 11.0F;
+constexpr float chaseLastBeamHalf = 130.0F; // thicker than any other beam in the game
+constexpr int32_t chaseLastBeamDamage = 2;
+constexpr float chaseChargeTime = 5.5F; // it charges this long: the nerve must be full by then
+constexpr float chaseNerveTime = 2.4F;  // holding the key all the way
+constexpr float chaseAnswerTime = 1.6F;
+constexpr float chaseBraceTime = 0.45F;
+constexpr float chaseDashTime = 0.75F;
+constexpr float chaseDragTime = 9.0F;
+constexpr float chaseDragSpeedUp = 3.0F;
+constexpr float chaseFirstWreck = 1.4F;
+constexpr float chaseWhiteTime = 0.9F;
 
 constexpr float banishedOffscreenAggressionMult = 3.0F;
 

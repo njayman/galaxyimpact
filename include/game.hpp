@@ -249,6 +249,90 @@ struct ShipBreakup
     float angle = 0; // the ship's facing when it broke
 };
 
+// The ending's light-speed chase (boss_banished_chase.cpp).
+enum class ChasePhase : std::uint8_t
+{
+    none,
+    jump,      // cutscene: it bolts, the ship follows
+    fight,
+    lastStand, // cutscene: its biggest beam against the ship's nerve
+    answer,    // the beam comes: shield dash
+    strike,    // through the beam
+    drag       // through everything else
+};
+
+struct ChaseBeam
+{
+    enum Kind : std::uint8_t
+    {
+        none,
+        eye,   // from its eye, straight back
+        arm,   // from the tip of a tentacle
+        portal // down or up out of a portal
+    };
+    int32_t kind = none;
+    Vector2 from{};
+    Vector2 to{};
+    float half = 0;
+    float tell = 0; // seconds of warning left
+    float tellMax = 1;
+    float fire = 0; // seconds of beam left
+};
+
+// A portal that throws an enemy.
+struct ChaseThrow
+{
+    Vector2 at{};
+    Vector2 dir{};
+    float timer = -99; // to the throw; below 0 it is shutting
+    int32_t enemyKind = 0;
+};
+
+// A dead planet or a wreck in the way of the drag.
+struct ChaseWreck
+{
+    bool ship = false;
+    float seed = 0;
+    float y = 0;
+    float size = 0;  // radius, or hull length
+    float hitAt = 0; // seconds into the drag
+    bool broken = false;
+};
+
+struct BanishedChase
+{
+    ChasePhase phase = ChasePhase::none;
+    float timer = 0;    // seconds in this phase
+    Vector2 origin{};   // the middle of the view once it has settled; nothing really travels
+    Vector2 camera{};
+    float zoom = 1;
+    Vector2 aim{.x = 1, .y = 0}; // the ship's facing: not the player's to change
+    float speed = 0;    // 0 still, 1 light speed, more in the drag
+    float scroll = 0;   // how far the backdrop has streamed
+    float space = 0;    // 0 the realm .. 1 open space
+    float flow = 0;     // 0 its tentacles hang round it .. 1 they stream behind it
+    Vector2 shipFrom{};
+    Vector2 bossFrom{};
+    // the fight
+    int32_t attack = -1; // the last one, never repeated
+    int32_t repeats = 0;
+    float rest = 0;
+    float bleed = 0;
+    std::array<ChaseBeam, 6> beams{};
+    std::array<ChaseThrow, 10> throws{};
+    // the end
+    float charge = 0;    // 0..1, its last beam
+    float beamReach = 0; // 0..1, how near the ship that beam has come
+    float beamFade = 0;  // it landed, and dies away
+    bool held = false;
+    bool ready = false;
+    float bend = 0;
+    float burn = 0;
+    float shed = 0;
+    float white = 0;
+    std::array<ChaseWreck, 12> wrecks{};
+};
+
 struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped by topic; reordering only saves bytes
 {
     Player player;
@@ -319,7 +403,9 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     int32_t qteFinisherPhase = 0;
     float qteFinisherCharge = 0; // share of the target boss's max health the finisher deals
     float qteFinisherTimer = 0;
-    Vector2 qteAimDir{}; // ship facing while the finisher or a strike runs
+    Vector2 qteAimDir{}; // ship facing while the finisher or a strike runs, or while qteAimHeld
+    bool qteAimHeld = false; // a cutscene has the ship: the mouse does not turn it
+    float qteAimRelease = 0; // handed back: seconds left of turning to the mouse again
     bool qteStrike = false; // the ship is ramming its target: it faces qteAimDir and the world runs at full speed
     Vector2 qteFinisherTarget{};
     float finisherFxTimer = 0; // after the finisher lands: the beam fades and shockwaves spread
@@ -336,7 +422,7 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     int32_t qteMashTarget = 0; // presses that fill the Mash bar
     // Minimum gap before the same Boss QTE may start again, per kind (QteKind), so one boss's
     // QTEs don't lock out its others.
-    std::array<float, 6> qteCooldowns{};
+    std::array<float, 7> qteCooldowns{}; // one per QteKind
     int32_t qteKind = -1; // kind of the running Boss QTE
     float asteroidSpawnTimer{};
     float enemySpawnTimer{};
@@ -396,6 +482,7 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     Vector2 krakenFleePos{};
 
     float endingTimer{};
+    BanishedChase chase;
 
 };
 

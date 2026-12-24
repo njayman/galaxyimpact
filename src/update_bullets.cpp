@@ -153,8 +153,8 @@ auto bounceBullet(const GameplayState& run, Bullet& bullet) -> bool
         {
             const Vector2 center = Vector2Add(boss.position, Vector2Scale(boss.size, 0.5F));
             const float dist = Vector2Distance(bullet.position, center);
-            // The Kraken and the Banished take no hits on the body most of the time.
-            if (boss.health > 0 && !boss.isKraken && !boss.isBanished && dist <= bestDist)
+            // The Kraken and the Banished take no hits on the body most of the time (the chase aside).
+            if (boss.health > 0 && !boss.isKraken && (!boss.isBanished || chaseRunning(run)) && dist <= bestDist)
             {
                 to = center;
                 bestDist = dist;

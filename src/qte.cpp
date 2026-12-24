@@ -35,7 +35,7 @@ auto bossQteCanStart(const GameplayState& run, QteKind kind) -> bool
 
 auto bossQteSlowdown(const GameplayState& run) -> float
 {
-    if (!bossQteActive(run) || run.player.grabbed || run.player.launched || run.qteStrike)
+    if (!bossQteActive(run) || run.player.grabbed || run.player.launched || run.qteStrike || chaseRunning(run))
     {
         return 1.0F;
     }
@@ -63,6 +63,8 @@ void bossQteBegin(GameplayState& run, int32_t bossId, QteKind kind)
     run.qteActionVelocity = Vector2{};
     run.qteStickDir = 0;
     run.qteStrike = false;
+    run.qteAimHeld = false;
+    run.qteAimRelease = 0;
     run.qteMashCount = 0;
     run.qteMashTarget = 0;
     run.qteChainLive = false;
@@ -85,7 +87,9 @@ void bossQteEnd(GameplayState& run)
     run.qteTimerMax = 0;
     run.qteActionTimer = 0;
     run.qteActionVelocity = Vector2{};
+    run.qteAimRelease = run.qteStrike || run.qteAimHeld ? UpdateConstants::qteAimReleaseTime : 0.0F;
     run.qteStrike = false;
+    run.qteAimHeld = false;
     clearQtePlayerPose(run.player);
 }
 
@@ -342,6 +346,7 @@ void updateBossQte(Game& game, float deltaTime)
     run.finisherFxTimer = std::max(0.0F, run.finisherFxTimer - deltaTime);
     if (!bossQteActive(game.run))
     {
+        run.qteAimRelease = std::max(0.0F, run.qteAimRelease - deltaTime);
         for (float& cooldown : run.qteCooldowns)
         {
             cooldown = std::max(0.0F, cooldown - deltaTime);
@@ -446,6 +451,9 @@ void updateBossQte(Game& game, float deltaTime)
             return;
         case QteKind::Juggled:
             updateBanishedJuggled(game, *owner, deltaTime);
+            return;
+        case QteKind::Chase:
+            updateChaseCutscene(game, *owner, deltaTime);
             return;
         }
     }

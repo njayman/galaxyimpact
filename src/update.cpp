@@ -550,7 +550,7 @@ void updateGameplay(Game& game, float deltaTime)
         updatePlayerMovement(game, deltaTime);
     }
     updateShieldAndBarrier(game.run, deltaTime);
-    if (!cutsceneLocked && !game.run.shipBreakup.active)
+    if (!cutsceneLocked && !game.run.shipBreakup.active && !(chaseRunning(game.run) && bossQteActive(game.run)))
     {
         updateWeapons(game, deltaTime);
     }
@@ -669,7 +669,7 @@ void updateGameplay(Game& game, float deltaTime)
     std::vector<Boss> pendingSlagmawHalves;
     for (auto& boss : game.run.bosses)
     {
-        if (boss.health > 0 || boss.isBanished) // the beaten Banished flees until it is rammed (updateBanished)
+        if (boss.health > 0 || boss.isBanished) // beaten, it runs: the chase ends it (updateBanished)
         {
             continue;
         }
@@ -852,7 +852,7 @@ void updateBgParticles(Game& game)
     const auto tileW = static_cast<float>(game.resources.screenWidth);
     const auto tileH = static_cast<float>(game.resources.screenHeight);
 
-    const bool inPunctum = currentBiome(game.run.waveNumber) == Biome::Punctum;
+    const bool inPunctum = currentBiome(game.run.waveNumber) == Biome::Punctum && !chaseRunning(game.run);
     const bool spiraling = inPunctum && game.run.punctumTrapActive;
     // A particle's stored .position is a LOCAL tile coordinate in [0,tileW)x[0,tileH);
     // its actual on-screen position each frame comes from drawBackgroundStars, which wraps

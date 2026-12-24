@@ -54,7 +54,7 @@ void beginPixelZoom(const Game& game)
 
 void beginWorldCamera(const Game& game)
 {
-    const float zoom = game.resources.renderScale * (1.0F + transitionCameraPush * transitionPush(game));
+    const float zoom = game.resources.renderScale * (1.0F + transitionCameraPush * transitionPush(game)) * (chaseRunning(game.run) ? game.run.chase.zoom : 1.0F);
     const Vector2 center{.x = static_cast<float>(game.resources.screenWidth) / 2,
                          .y = static_cast<float>(game.resources.screenHeight) / 2};
     Vector2 offset = Vector2Scale(center, zoom);
@@ -68,7 +68,7 @@ void beginWorldCamera(const Game& game)
     }
 
     BeginMode2D(Camera2D{
-        .offset = offset, .target = game.run.player.position, .rotation = 0, .zoom = zoom});
+        .offset = offset, .target = cameraCenter(game.run), .rotation = 0, .zoom = zoom});
 }
 
 auto tiledWorldPos(Vector2 relativeTo, Vector2 offset, float tileW, float tileH) -> Vector2
@@ -405,6 +405,13 @@ void drawEnding(const Game& game)
                    static_cast<int32_t>((windowHeightF - 50) / scale), 16,
                    Fade(Palette::StructLight, promptPulse));
     }
+    // out of the flash the chase ended in
+    constexpr float flashFade = 1.6F;
+    if (game.run.endingTimer < flashFade)
+    {
+        DrawRectangle(0, 0, game.resources.windowWidth * 2, game.resources.windowHeight * 2,
+                      Fade(Palette::Crit, 1.0F - game.run.endingTimer / flashFade));
+    }
 }
 
 // --- Screen transitions --------------------------------------------------------
@@ -460,7 +467,8 @@ auto overGameplay(const Game& game, GameState state) -> bool
 auto shipWindowPos(const Game& game) -> Vector2
 {
     const Rectangle box = letterBoxRect(game);
-    return Vector2{.x = box.x + box.width / 2, .y = box.y + box.height / 2};
+    const Vector2 off = Vector2Scale(Vector2Subtract(game.run.player.position, cameraCenter(game.run)), game.resources.renderScale);
+    return Vector2{.x = box.x + box.width / 2 + off.x, .y = box.y + box.height / 2 + off.y};
 }
 
 void updateTransitions(Game& game)

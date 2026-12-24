@@ -9,6 +9,7 @@ set(GALAXYIMPACT_SOURCES
     src/draw_background.cpp
     src/draw_boss.cpp
     src/draw_boss_banished.cpp
+    src/draw_banished_chase.cpp
     src/draw_boss_kraken.cpp
     src/draw_boss_slagmaw.cpp
     src/draw_boss_wreckworm.cpp
@@ -23,6 +24,8 @@ set(GALAXYIMPACT_SOURCES
     src/entities/boss_signatures.cpp
     src/entities/boss_banished.cpp
     src/entities/boss_banished_tentacles.cpp
+    src/entities/boss_banished_chase.cpp
+    src/entities/boss_beam_relay.cpp
     src/entities/boss_beltbreaker.cpp
     src/entities/boss_director.cpp
     src/entities/boss_kraken.cpp

@@ -106,6 +106,43 @@ void plateRing(Vector2 center, float inner, float outer, int32_t plates, float r
     }
 }
 
+// A shield dash: the shield is pressed into a bow plate ahead of the ship, plates of it slide back
+// round both sides of the hull and thin out, and a broken ring spins round it all.
+void drawShieldDash(Vector2 center, float radius, Vector2 dir)
+{
+    const auto t = static_cast<float>(GetTime());
+    const float heading = std::atan2(dir.y, dir.x) * RAD2DEG;
+    for (int32_t k = 0; k < 3; k++)
+    {
+        const float u = std::fmod(t * 2.8F + static_cast<float>(k) / 3.0F, 1.0F);
+        const float inner = radius * (1.4F + 0.3F * u);
+        const float at = 48.0F + 105.0F * u;
+        const Color plate = Fade(Palette::Shield, std::min(1.0F, u * 6.0F) * (1.0F - u * u));
+        for (const float side : {-1.0F, 1.0F})
+        {
+            const float mid = heading + side * at;
+            DrawRing(center, inner, inner + radius * 0.4F * (1.0F - 0.7F * u), mid - 17.0F, mid + 17.0F, 10, plate);
+        }
+    }
+    const Vector2 bow = Vector2Add(center, Vector2Scale(dir, radius * 0.5F));
+    DrawRing(bow, radius * 1.3F, radius * 1.75F, heading - 58.0F, heading + 58.0F, 28, Palette::Shield);
+    DrawRing(bow, radius * 1.3F, radius * 1.48F, heading - 40.0F, heading + 40.0F, 24, ColorLerp(Palette::Shield, WHITE, 0.6F));
+    plateRing(center, radius * 2.15F, radius * 2.35F, 3, t * 420.0F, 70.0F, Fade(Palette::Crit, 0.7F));
+}
+
+// Before a shield-dash strike: broken rings close in on the ship.
+void drawShieldGather(Vector2 center, float radius, float progress)
+{
+    const auto t = static_cast<float>(GetTime());
+    const float p = std::clamp(progress, 0.0F, 1.0F);
+    for (int32_t k = 0; k < 2; k++)
+    {
+        const float r = radius * (2.0F + (5.0F + 2.5F * static_cast<float>(k)) * (1.0F - p) * (1.0F - p));
+        plateRing(center, r, r + radius * 0.3F, 3 + k, t * (k == 0 ? 260.0F : -200.0F), 40.0F,
+                  Fade(k == 0 ? Palette::Shield : Palette::Crit, 0.8F * std::min(1.0F, p * 4.0F)));
+    }
+}
+
 // A tear in space: a black disc inside broken rings turning against each other.
 void drawTearPortal(Vector2 center, float radius, float open)
 {

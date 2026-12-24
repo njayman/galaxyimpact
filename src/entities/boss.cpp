@@ -263,6 +263,11 @@ void updateBossMovement(Game& game, float deltaTime, Boss& boss, Vector2 bossCen
             }
             return;
         }
+        if (boss.mirror)
+        {
+            flyMirrorPlate(boss, deltaTime);
+            return;
+        }
         if (boss.plateAttached)
         {
             if (Boss* core = findBeltbreakerById(game.run, boss.plateOwnerId); core != nullptr)
@@ -331,7 +336,7 @@ void updateBossMovement(Game& game, float deltaTime, Boss& boss, Vector2 bossCen
         return; // the lava mole never flies: it moves blob to blob under the magma (updateLavaMole)
     }
 
-    if (boss.state == BossState::SHOOTING || boss.recoveryTimer > 0)
+    if (boss.state == BossState::SHOOTING || boss.recoveryTimer > 0 || boss.beamRelays > 0) // a bent beam is lined up standing still
     {
         return;
     }
@@ -461,7 +466,8 @@ void damageBoss(Game& game, Boss& boss, int32_t amount, bool applyShake, bool pi
     {
         // ponytail: the eye only takes damage from the dedicated shield-dash/nerve burst
         // (damageBanishedEyeBurst) so it can only be hit once per exposure; incidental
-        // weapon fire just flashes without draining health.
+        // weapon fire does nothing, until the chase at the end.
+        damageChasedBanished(game, boss, amount);
         return;
     }
 
@@ -769,7 +775,7 @@ void updateBoss(Game& game, float deltaTime, Boss& boss, Vector2 bossCenter)
     }
 
     if (boss.isBeltbreakerPlate &&
-        (boss.plateAttached || boss.plateRushPhase != 0))
+        (boss.plateAttached || boss.mirror || boss.plateRushPhase != 0))
     {
         return;
     }

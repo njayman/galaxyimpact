@@ -444,8 +444,8 @@ auto nearestAsteroidWithin(const GameplayState& run, Vector2 from, float maxDist
 
 auto isOutsideCameraView(const Game& game, Vector2 pos, float margin) -> bool
 {
-    return std::abs(pos.x - game.run.player.position.x) >
+    return std::abs(pos.x - cameraCenter(game.run).x) >
                static_cast<float>(game.resources.screenWidth) / 2 + margin ||
-           std::abs(pos.y - game.run.player.position.y) >
+           std::abs(pos.y - cameraCenter(game.run).y) >
                static_cast<float>(game.resources.screenHeight) / 2 + margin;
 }

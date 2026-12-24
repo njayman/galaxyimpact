@@ -194,6 +194,8 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     Vector2 plateRushPromptDirection{}; // plate's travel direction while incoming
 
     float plateExcursionTimer = 0;
+    bool mirror = false; // out by the ship, bending the core's beam
+    Vector2 mirrorAt{};
 
     bool isWreckwormHead = false;
     int32_t segmentCount = 0;
@@ -272,6 +274,7 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     std::array<std::array<Vector2, krakenRopePoints>, krakenRopeCount> ropeOld{};
     std::array<int32_t, krakenLimbSlots> tentacleKind{}; // 0 Arm Lash, 1 Portal Lash, 2 Spear Rake
     std::array<Vector2, krakenLimbSlots> tentacleAim{};
+    std::array<float, krakenLimbSlots> tentacleLength{}; // 0: the full krakenTentacleReach
     std::array<int32_t, krakenLimbSlots> rakeCount{};
     int32_t sandboxKrakenKind = -1; // sandbox: the next attack, 3 = Feeding Strike
     int32_t grabPromptsLeft = 0; // Dragged Under / Juggled prompts still to pose
@@ -414,11 +417,10 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     float banishedWhirl = 0;            // the tentacles' turn round the body (thrash), radians
     float banishedWhirlSpeed = 0;
 
-    int32_t banishedStage = 0; // 0 tentacles, 1 finale, 3 defeated
+    int32_t banishedStage = 0; // 0 tentacles, 1 finale, 3 beaten: the chase
     float banishedEyeTimer = 0;
     bool banishedEyeChargeBurstUsed = false;
 
-    bool banishedDefeated = false;
 
     // Tentacle stage: it has no body. Its eye looks out through one of the realm's background
     // seal rings, taking that ring's size, and follows the ship from ring to ring. It only has
@@ -473,6 +475,10 @@ class Boss // NOLINT(clang-analyzer-optin.performance.Padding): fields grouped b
     float sweepSpin = 1.0F;
     std::array<uint32_t, 3> pylonIds{}; // Enemy::id of the Prism's pylons
     bool prismShielded = false;
+    // A beam passed on through mirrors, arms or portals (boss_beam_relay.cpp): Boss, relays, end.
+    std::array<Vector2, 5> beamPath{};
+    int32_t beamRelays = 0; // 0: a straight beam
+    bool relayTried = false;
     std::array<Vector2, 5> prismPath{}; // Boss, pylons, end
     int32_t prismPoints = 0;
     float armourFacing = 0; // Fortress: heading of the armoured front, radians

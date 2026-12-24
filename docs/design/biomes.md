@@ -173,7 +173,7 @@ Waves 10, 20, 25 with 4, 6, 8 plates. Skeleton kept: a core ringed by rotating p
 | Rubble Barrage (replaces `Barrage`) | core flashes amber 0.5 s | fan of stone shards, Barrage behaviour with Belt look | strafe through gaps | as `Barrage` |
 | Ring Crush (replaces `GravityWell`) | plates contract tight round the core 0.8 s | plates fling outward as an expanding ring, then return | hug the core, stay far out, or dash through a broken plate's gap | ring speed 6, 2 damage per plate |
 | Plate Hurl (`PlateHurl`, kept) | plate glows amber 0.6 s | one plate flies straight at the player, then returns | sidestep | as today |
-| Overload Beam (`Beam`, kept, wave 20+) | as today | as today | as today | as today |
+| Overload Beam (`Beam`, kept, wave 20+) | 2.3 s | **Mirrors (2026-12-23):** two full plates (three once it has 8) fly out and the beam bounces off them, every leg drawn first and all hurting for 1.8 s. Too few full plates: the plain straight beam | leave the lanes; damage a mirror by 35% or shield dash into it and the shot is lost | as today |
 
 As built: both replacements keep the `Barrage` and `GravityWell` attack slots and branch on the Beltbreaker core. Rubble Barrage keeps Barrage's aimed stream (no fan) with stone-shard projectiles. Ring Crush: plates pull in to 0.7x their orbit during the tell, then fly out to 600 units at speed 6 and come back. Each attached plate carries an amber arc covering 80% of its slot, so a missing or detached plate leaves a gap. The ring does no damage within 50 units of the hull, so hugging the core is safe.
 
@@ -513,7 +513,7 @@ Arm attacks (2026-10-22, replacing the portal spin): each active tentacle slot r
 | Attack | Tell | Effect | Counter | Starting numbers |
 | --- | --- | --- | --- | --- |
 | Static Burst (replaces `Barrage`) | as Barrage | cyan bolt spray, Barrage behaviour | strafe through gaps | as `Barrage` |
-| Arc Lance (replaces `Beam`) | as Beam | forked lightning beam, Beam behaviour | step out of the line | as `Beam` |
+| Arc Lance (replaces `Beam`) | 2.3 s | **Relay (2026-12-23, replaces the forked beam):** up to two arms rise from portals and the beam jumps from tip to tip, 1.8 s. No free arms: the plain straight beam | leave the lanes; touch an arm with the shield up: it is paralysed and the shot is lost | as `Beam` |
 | Riptide (replaces `GravityWell`) | as GravityWell | pull toward a small tear, GravityWell behaviour | thrust away | as `GravityWell` |
 | Ball Lightning (replaces `HomingBarrage`, wave 90+) | as HomingBarrage | homing lightning orbs | outrun, shoot down | as `HomingBarrage` |
 | Tentacle swipe (kept) | portal opens, 0.4 s emerge | 140° swipe | shield to stagger | 2 damage |
@@ -645,8 +645,13 @@ As built (2026-11-13): a lumpy bruise-violet mass under ash-bone seals. The oute
 - The marks round the body light gold one by one; all lit, the eye opens for the lunge to ram. A shield dash into a plain lunge throws it back and lights an extra mark; a shield alone only blocks.
 - Prompts now start as the body is about to hit (330 off), not while it is still off screen.
 - Bat and eye prompts share one strike: the ship braces, then dashes nose first at full speed and hits. It meets the bat club-first and tears it open to the root; the hit effects come on contact, not on the key press. Missed, the ship is knocked away over 0.45 s instead of jumping.
-- It waits 2.5 s before its first attack. Beaten, it flees until it is rammed (it used to be deleted a moment later, and the ending with it) and shows "It is fleeing. Shield and dash into it!".
+- It waits 2.5 s before its first attack. Beaten, it bolts: see "The light-speed chase".
 - Crossing the realm's edge carries everything in play across with the ship, so a wrap no longer shakes off attacks.
+
+**Cutscene and portal gaze, 2026-12-23 (wins over the lines above):**
+
+- The toss and the bat are a cutscene: the mouse does not turn the ship from the catch to the end, only the prompt is the player's. Held by a tentacle the ship keeps its facing; once thrown it swings round in flight to face along the throw, and so toward the bat. Answered, rings close in on it, it draws back, and it shield-dashes through (0.7 s). The finale eye ram plays the same way (0.65 s). Afterwards the ship turns back to the mouse over 0.3 s.
+- **Doom Gaze through portals:** in the finale (35% in act one, 60% after) the eye fires into one portal and the beam comes out of another. Both legs are drawn first and hurt; the gap between the portals is safe.
 
 **Tentacle attacks, 2026-12-23 (by the user: only a stab and a throw could be told apart; wins over the tentacle lines above).** Code: `src/entities/boss_banished_tentacles.cpp`; numbers in `include/update_constants.hpp`.
 
@@ -662,7 +667,14 @@ As built (2026-11-13): a lumpy bruise-violet mass under ash-bone seals. The oute
 
 2. **Eye open:** once all 12 are staggered, the eye chases the player for 5 s (Eye Chase); dashing into it or hitting it with Nerve lands an eye burst. Then Doom Gaze fires for 1 s; shield-dashing through it lands a smaller burst. Tentacles then reset. One burst per opening.
 3. **Escalation by cycle:** three eye bursts win (a dash-in or Nerve burst takes 1/3 of its health, a Doom Gaze shield-dash 1/6). Cycle 1 as described; cycle 2 adds more far-portal strikes and Chain Lashes; cycle 3 Doom Gaze sweeps after the player for its 1 s and Bind is more frequent. The background seal rings crack further after each burst.
-4. **Defeat:** Banished flees slightly slower than the player; a shield-dash into it plays the ending (and unlocks infinite mode).
+4. **Defeat:** the light-speed chase (below), then the ending (and infinite mode).
+
+**The light-speed chase, 2026-12-23** (`boss_banished_chase.cpp`, `draw_banished_chase.cpp`; numbers `chase*` in `include/update_constants.hpp`, all first guesses). A side-on shoot 'em up: the view follows the Banished, the ship faces right and only moves. The scene stays put; the stars and dust stream past and stretch into streaks with speed.
+
+1. *Cutscene, 5.4 s:* it reels, winds up and bolts out of the realm; the ship turns, braces and follows into open space; it slides back into view ahead and a new health bar fills.
+2. *Fight:* it is wounded and ordinary fire hurts it. Health is 14 s of the ship's own estimated damage, and it bleeds out by itself in 60 s. Five attacks, never the same twice running, faster and mixed below half: an eye beam at the ship's height (2, then 3 in a row), 3 or 4 level beams from its tentacles, 3 or 4 upright beams from portals, a column of hurled enemies with one gap, and enemies hurled in pairs from above and below. Every beam has a filled lane for about 1 s; shield or dash passes through. A dash goes the way the ship moves.
+3. *Cutscene, its last beam:* the widest in the game (260), charging for 5.5 s. Hold Nerve to fill the meter (2.4 s; it drains when let go); nothing is fired. Full, the beam comes and the prompt is shield + dash (1.6 s). Missing either costs the hit, at most half of maximum health, and it charges again.
+4. *Cutscene, the drag, 9 s:* the ship parts the beam, rams it and carries it off, up to four times light speed, through 12 dead planets and derelicts that burst on it. Its body folds back round the bow, tentacles tear off, it burns down to nothing, and the flash opens on the ending.
 
 **Attacks**
 

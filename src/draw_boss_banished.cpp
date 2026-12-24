@@ -7,7 +7,7 @@ namespace DrawDetail
 // What the Banished hurls: a real enemy, a meteor or a lava chunk (kind indexes the enemy kinds,
 // then meteor, then lava chunk), wrapped in the energy it was charged with: turning gold plate
 // rings and sparks orbiting it.
-static void drawBanishedThrowable(Vector2 pos, int32_t kind, float scale, float facingDeg, Vector2 velocity)
+void drawBanishedThrowable(Vector2 pos, int32_t kind, float scale, float facingDeg, Vector2 velocity)
 {
     if (kind < 0 || scale <= 0.01F)
     {
@@ -121,7 +121,6 @@ void drawBanishedPortal(Vector2 position, float progress, float fullRadius)
 // A Banished tentacle is always the same seventeen points, from the same root. Resting, they
 // wave free; attacking, they take the attack's shape; and between the two they are blended
 // point by point, so a tentacle never vanishes or reappears: it wakes, strikes and settles.
-using BanishedArm = std::array<Vector2, 17>;
 
 static void drawBanishedArm(const BanishedArm& pts, float rootWidth, float tipWidth, Color color)
 {
@@ -164,7 +163,7 @@ static auto banishedFreeArm(Vector2 root, float angle, float length, float seed)
 }
 
 // Tentacle `slot` at rest: a long waving chain from under the disc. `reach` scales its length.
-static auto banishedRestArm(Vector2 center, float size, float instanceSeed, int32_t slot, float reach) -> BanishedArm
+auto banishedRestArm(Vector2 center, float size, float instanceSeed, int32_t slot, float reach) -> BanishedArm
 {
     const float angle = banishedArmAngle(slot);
     const float root = size * banishedFaceScale * 0.5F; // under the disc: draw this before the body
@@ -633,17 +632,6 @@ void drawBanishedRestingArms(Vector2 center, const Boss& boss)
     }
 }
 
-// Three thin streaks behind the ship, `length` long.
-static void drawBanishedStreaks(Vector2 ship, Vector2 dir, float length)
-{
-    for (const float off : {-11.0F, 0.0F, 11.0F})
-    {
-        const Vector2 n{.x = -dir.y * off, .y = dir.x * off};
-        DrawLineEx(Vector2Add(ship, n), Vector2Add(Vector2Subtract(ship, Vector2Scale(dir, length * (off == 0 ? 1.0F : 0.7F))), n), 3.0F,
-                   Fade(Palette::Crit, 0.4F));
-    }
-}
-
 // The toss and the bat (Juggled): the tentacle holding the ship leans back with it and throws;
 // the thrower follows through while a catcher reaches out at the far end; after the last throw
 // three tentacles braid into one fat bat that curls back and swings.
@@ -671,13 +659,6 @@ void drawBanishedToss(const Boss& boss, Vector2 ship)
         drawBanishedPortal(anchor, 1.0F - p);
         const Vector2 swung = Vector2Add(anchor, Vector2Scale(dir, 280.0F * (1.0F - p)));
         banishedTip(swung, banishedArm(anchor, swung, 0, 8.0F, 1.0F, 1.7F), 1.0F, Palette::Crit, true, 1.7F);
-        // the ship's streak
-        for (const float off : {-9.0F, 0.0F, 9.0F})
-        {
-            const Vector2 n{.x = -dir.y * off, .y = dir.x * off};
-            DrawLineEx(Vector2Add(ship, n), Vector2Add(Vector2Subtract(ship, Vector2Scale(dir, 110.0F * (1.0F - p))), n), 2.0F,
-                       Fade(banishedBone, 0.35F));
-        }
         if (boss.banishedTossLeft > 1)
         {
             // the catcher reaches back up the ship's path
@@ -712,15 +693,14 @@ void drawBanishedToss(const Boss& boss, Vector2 ship)
     {
         const float through = 1.0F - left(banishedBatMeet);
         curl = boss.banishedBatLean * (2.0F - boss.banishedBatLean) * (1.0F - through * through);
-        if (through > banishedStrikeCoil)
+        if (through < banishedStrikeCoil)
         {
-            drawBanishedStreaks(ship, dir, 130.0F * (through - banishedStrikeCoil));
+            drawShieldGather(ship, 16.0F, through / banishedStrikeCoil);
         }
     }
     else if (phase == 6)
     {
         cut = std::clamp(-Vector2DotProduct(Vector2Subtract(ship, anchor), dir) / banishedBatLength, 0.0F, 1.0F);
-        drawBanishedStreaks(ship, dir, 170.0F * left(banishedBatCarve));
     }
     else if (phase == 7)
     {
@@ -786,9 +766,10 @@ static auto banishedGaze(const Boss& boss) -> BanishedGaze
     const float timer = finale ? boss.banishedEyeTimer : boss.banishedGazeTimer;
     const bool charging = finale ? boss.banishedFinaleMove == Boss::BanishedMove::gazeCharge : boss.banishedGazePhase == 1;
     const bool firing = finale ? boss.banishedFinaleMove == Boss::BanishedMove::gazeFire : boss.banishedGazePhase == 2;
+    const float charge = finale ? boss.banishedFinaleSpan - banishedGazeLock : banishedGazeCharge;
     return BanishedGaze{.charging = charging,
                         .firing = firing,
-                        .track = std::clamp(1.0F - (timer - banishedGazeLock) / banishedGazeCharge, 0.0F, 1.0F),
+                        .track = std::clamp(1.0F - (timer - banishedGazeLock) / charge, 0.0F, 1.0F),
                         .lock = std::clamp(1.0F - timer / banishedGazeLock, 0.0F, 1.0F),
                         .life = std::clamp(1.0F - timer / (finale ? boss.banishedFinaleSpan : banishedGazeFire), 0.0F, 1.0F)};
 }
@@ -888,7 +869,7 @@ void drawBanishedShape(Vector2 center, const Boss& boss, Vector2 ship)
                      std::atan2(ship.y - center.y, ship.x - center.x), lit);
 }
 
-// The ship's streak as it rams, the Doom Gaze (charging, aiming and firing), and the open
+// The rings gathering on the ship before it rams, the Doom Gaze (charging, aiming and firing), and the open
 // eye (matte pale gold, a broken iris ring turning in it, the pupil on the ship).
 void drawBanishedEye(const Boss& boss, Vector2 lookAt)
 {
@@ -899,8 +880,11 @@ void drawBanishedEye(const Boss& boss, Vector2 lookAt)
     const int32_t move = boss.banishedStage == 1 ? boss.banishedFinaleMove : Boss::BanishedMove::hover;
     if (move == Boss::BanishedMove::rammed)
     {
-        drawBanishedStreaks(lookAt, Vector2Normalize(Vector2Subtract(pos, lookAt)),
-                            150.0F * std::max(0.0F, 1.0F - boss.banishedTossTimer / banishedEyeRamTime - banishedStrikeCoil));
+        const float through = 1.0F - boss.banishedTossTimer / banishedEyeRamTime;
+        if (through < banishedStrikeCoil)
+        {
+            drawShieldGather(lookAt, 16.0F, through / banishedStrikeCoil);
+        }
     }
     if (!banishedEyeOpen(boss))
     {
@@ -911,18 +895,34 @@ void drawBanishedEye(const Boss& boss, Vector2 lookAt)
     DrawCircleV(pos, radius * opened, ColorLerp(Palette::Crit, Palette::Void, 0.12F));
     plateRing(pos, radius * 0.64F * opened, radius * 0.84F * opened, 5, t * (90.0F + 300.0F * gaze.lock), 16.0F,
               ColorLerp(Palette::Crit, Palette::Void, 0.45F));
-    const Vector2 focus = gaze.charging || gaze.firing ? boss.targetPosition : lookAt;
+    const bool relayed = boss.beamRelays > 0; // into one portal, out of the other
+    const Vector2 aim = relayed ? boss.beamPath.at(1) : boss.targetPosition;
+    const Vector2 focus = gaze.charging || gaze.firing ? aim : lookAt;
     const Vector2 pupilDir = Vector2Distance(focus, pos) > 1.0F ? Vector2Normalize(Vector2Subtract(focus, pos)) : Vector2{.x = 0, .y = 1};
     const Vector2 pupil = Vector2Add(pos, Vector2Scale(pupilDir, radius * 0.3F * opened));
     DrawCircleV(pupil, radius * 0.4F * opened, BLACK);
     if (gaze.charging)
     {
-        drawDangerLane(pos, Vector2Add(pos, Vector2Scale(pupilDir, 2400.0F)), 9.0F, gaze.track, gaze.lock > 0, Palette::Accent);
+        drawDangerLane(pos, relayed ? aim : Vector2Add(pos, Vector2Scale(pupilDir, 2400.0F)), 9.0F, gaze.track, gaze.lock > 0, Palette::Accent);
+        if (relayed)
+        {
+            drawDangerLane(boss.beamPath.at(2), boss.beamPath.at(3), 9.0F, gaze.track, gaze.lock > 0, Palette::Accent);
+        }
         drawBeamCharge(pupil, radius * 1.1F, gaze.track, gaze.lock, Palette::Crit); // the rings close in from outside the eye
     }
     else if (gaze.firing)
     {
-        drawBeam(pupil, boss.targetPosition, 18.0F, gaze.life, Palette::Crit);
+        drawBeam(pupil, aim, 18.0F, gaze.life, Palette::Crit);
+        if (relayed)
+        {
+            drawBeam(boss.beamPath.at(2), boss.beamPath.at(3), 18.0F, gaze.life, Palette::Crit);
+        }
+    }
+    if (relayed)
+    {
+        const float open = gaze.charging ? gaze.track * 4.0F : 1.0F;
+        drawBanishedPortal(boss.beamPath.at(1), open, 34.0F);
+        drawBanishedPortal(boss.beamPath.at(2), open, 34.0F);
     }
 }
 

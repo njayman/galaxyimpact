@@ -385,5 +385,6 @@ void resetRun(Game& game)
     game.run.bossCutsceneTimer = 0;
     game.run.krakenFleePos = Vector2{};
     game.run.endingTimer = 0;
+    game.run.chase = BanishedChase{};
     game.state = GameState::GAMEPLAY;
 }

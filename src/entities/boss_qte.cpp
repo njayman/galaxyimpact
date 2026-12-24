@@ -192,6 +192,8 @@ void endBossQteClean(Game& game, Boss& boss)
     case QteKind::Juggled:
         endBanishedJuggled(game.run, boss, true);
         return;
+    case QteKind::Chase:
+        break; // it has no finisher
     }
     bossQteEnd(game.run);
 }

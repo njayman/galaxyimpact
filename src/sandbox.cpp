@@ -239,6 +239,15 @@ void sandboxForceAttackNearestBoss(Game& game)
         return;
     }
     const auto attack = static_cast<BossAttack>(game.sandboxBossAttackIndex);
+    if (attack == BossAttack::Beam && (nearest->isBeltbreaker || nearest->isKraken)) // their beams bend; no QTE with it
+    {
+        if (nearest->beamRelays == 0)
+        {
+            forceBossAttack(game, *nearest, attack);
+            nearest->relayTried = false;
+        }
+        return;
+    }
     if (!nearest->moveset.empty() && !nearest->isBanished && !nearest->isKraken)
     {
         forceBossAttack(game, *nearest, attack);
@@ -375,6 +384,26 @@ auto sandboxMenuButtons() -> const std::vector<SandboxMenuButton>&
          }},
         {[](const Game&) { return std::string("Banished: Finale"); },
          [](Game& game) { sandboxBanished(game).banishedStaggered.fill(true); }},
+        {[](const Game&) { return std::string("Banished: Chase (ending)"); },
+         [](Game& game)
+         {
+             Boss& boss = sandboxBanished(game);
+             boss.position = Vector2Add(game.run.player.position, Vector2{.x = 300.0F - boss.size.x / 2, .y = -180.0F - boss.size.y / 2});
+             beginBanishedChase(game, boss);
+         }},
+        {[](const Game&) { return std::string("Banished: Chase, Last Beam"); },
+         [](Game& game)
+         {
+             // from the end of the fight on
+             Boss& boss = sandboxBanished(game);
+             if (game.run.chase.phase != ChasePhase::fight)
+             {
+                 beginBanishedChase(game, boss);
+                 game.run.chase.timer = 5.0F;
+             }
+             boss.maxHealth = 1;
+             boss.health = 1;
+         }},
         {[](const Game&) { return std::string("Force Boss Attack"); },
          sandboxForceAttackNearestBoss},
         {[](const Game&) { return std::string("Force Boss Pattern"); },

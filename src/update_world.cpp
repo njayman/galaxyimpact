@@ -626,6 +626,10 @@ void updateWaveSpawner(Game& game, float deltaTime)
     {
         return; // the tutorial spawns its own enemies, one case at a time
     }
+    if (chaseRunning(game.run))
+    {
+        return; // nothing keeps up with light speed
+    }
 
     if (game.run.bosses.empty())
     {
@@ -1450,7 +1454,7 @@ void updateBlackHoleCatch(Game& game, float deltaTime)
     for (auto& boss : run.bosses)
     {
         // Attached parts follow their body, and a plate on its rush is scripted.
-        const bool carried = (boss.isBeltbreakerPlate && (boss.plateAttached || boss.plateRushPhase != 0)) ||
+        const bool carried = (boss.isBeltbreakerPlate && (boss.plateAttached || boss.mirror || boss.plateRushPhase != 0)) ||
                              (boss.isWreckwormSegment && !boss.wreckwormFreed);
         if (boss.deathAnimTimer < 0 && !carried && !boss.isBanished)
         {

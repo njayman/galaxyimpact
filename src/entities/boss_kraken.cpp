@@ -400,6 +400,7 @@ void startKrakenArmAttack(Game& game, Boss& boss, int32_t slot, int32_t kind)
     const Vector2 player = game.run.player.position;
     boss.tentacleKind.at(s) = kind;
     boss.tentacleAim.at(s) = player;
+    boss.tentacleLength.at(s) = 0;
     boss.tentaclePhase.at(s) = 1;
     boss.tentacleStateTimer.at(s) = kind == krakenKindRake ? krakenRakeTell : krakenArmTell;
     boss.tentacleHitPlayerThisSwipe.at(s) = false;
@@ -482,7 +483,7 @@ void updateKrakenSlot(Game& game, Boss& boss, int32_t slot, float deltaTime)
     else
     {
         const Vector2 root = krakenLashRoot(boss, slot);
-        const float reach = krakenTentacleReach;
+        const float reach = boss.tentacleLength.at(s) > 0 ? boss.tentacleLength.at(s) : krakenTentacleReach;
         if (phase == 1)
         {
             // Portal Lash: the portal opens first, then the arm uncoils out of it; both rear back.
@@ -561,6 +562,8 @@ void updateKrakenTentacle(Game& game, Boss& boss, float deltaTime)
     const Vector2 facing = Vector2Normalize(Vector2Subtract(game.run.player.position, center));
     boss.krakenMouth = Vector2Add(center, Vector2Scale(facing, boss.size.x / 2 * 0.95F));
 
+    updateKrakenRelay(game, boss);
+
     const int32_t activeCount = krakenActiveTentacleCount(boss.krakenEncounter);
     const bool allStaggered = std::all_of(boss.tentacleStaggered.begin(), boss.tentacleStaggered.begin() + activeCount,
                                           [](bool staggered) { return staggered; });
@@ -607,7 +610,7 @@ void updateKrakenTentacle(Game& game, Boss& boss, float deltaTime)
         {
             boss.tentacleCooldownTimer.at(slot) -= deltaTime;
         }
-        if (boss.tentaclePhase.at(slot) != 0)
+        if (boss.tentaclePhase.at(slot) != 0 && boss.tentaclePhase.at(slot) != krakenRelayPhase)
         {
             updateKrakenSlot(game, boss, s, deltaTime);
         }
@@ -988,7 +991,8 @@ void updateKrakenLimbs(GameplayState& run, Boss& boss, float deltaTime)
         if (boss.limbPhase.at(i) == 0)
         {
             const auto hurling = std::count_if(boss.limbPhase.begin(), boss.limbPhase.end(), [](int32_t phase) { return phase != 0; });
-            if (boss.limbCooldown.at(i) > 0 || hurling >= krakenLimbsAtOnce || !krakenTentacleSlotIdle(boss, i))
+            const bool beam = boss.state != BossState::IDLE && boss.attack == BossAttack::Beam; // one thing to read at a time
+            if (beam || boss.limbCooldown.at(i) > 0 || hurling >= krakenLimbsAtOnce || !krakenTentacleSlotIdle(boss, i))
             {
                 continue;
             }

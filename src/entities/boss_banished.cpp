@@ -69,6 +69,10 @@ void shiftBanishedRealm(GameplayState& run, Vector2 jump)
         move(boss.banishedTossTo);
         move(boss.banishedShipPrev);
         move(boss.banishedCageCenter);
+        for (Vector2& at : boss.beamPath)
+        {
+            move(at);
+        }
         for (Vector2& at : boss.banishedChaseAt)
         {
             move(at);
@@ -240,7 +244,14 @@ static void startBanishedThrow(Boss& boss, Vector2 ship, float angle)
 // The big grab landed: the toss begins. (Also the sandbox's forced QTE.)
 void beginBanishedJuggled(Game& game, Boss& boss, int32_t slot)
 {
+    if (chaseRunning(game.run))
+    {
+        return; // the sandbox can ask for it at any time
+    }
+    const Vector2 facing = aimAtMouse(game);
     bossQteBegin(game.run, boss.instanceId, QteKind::Juggled);
+    game.run.qteAimDir = facing; // from here to the end it is a cutscene: only the prompt is the player's
+    game.run.qteAimHeld = true;
     game.run.player.grabbed = true;
     boss.banishedTossAnchor = boss.banishedIsFar.at(static_cast<size_t>(slot))
                                   ? boss.banishedAnchor.at(static_cast<size_t>(slot))
@@ -263,28 +274,30 @@ void endBanishedJuggled(GameplayState& run, Boss& boss, bool clean)
 static void updateBanishedFinaleQte(Game& game, Boss& boss, float deltaTime);
 
 // A prompt answered with shield and dash: the ship rams its target, nose first, at full speed.
-static void beginBanishedStrike(GameplayState& run, Boss& boss, Vector2 toward)
+static void beginBanishedStrike(Game& game, Boss& boss)
 {
+    auto& run = game.run;
     run.qteActionTimer = 0; // banishedStrikePosition moves the ship, not the shared reaction
+    run.qteAimDir = aimAtMouse(game); // it turns onto the target from wherever it faces
     run.qteStrike = true;
-    run.qteAimDir = toward;
     run.player.dashing = false; // it braces first
     run.player.shieldActive = true;
     boss.banishedTossFrom = run.player.position;
 }
 
 // Bracing back with the shield up, then a dash that is fastest as it reaches `target`.
-static auto banishedStrikePosition(Player& player, const Boss& boss, Vector2 target, float progress) -> Vector2
+static auto banishedStrikePosition(GameplayState& run, const Boss& boss, Vector2 target, float progress, float deltaTime) -> Vector2
 {
     const Vector2 toward = Vector2Normalize(Vector2Subtract(target, boss.banishedTossFrom));
-    const Vector2 braced = Vector2Subtract(boss.banishedTossFrom, Vector2Scale(toward, 46.0F));
+    const Vector2 braced = Vector2Subtract(boss.banishedTossFrom, Vector2Scale(toward, 60.0F));
+    run.qteAimDir = steerHeading(run.qteAimDir, toward, banishedStrikeTurn * deltaTime);
     if (progress < banishedStrikeCoil)
     {
         const float c = std::max(0.0F, progress / banishedStrikeCoil);
-        return Vector2Lerp(boss.banishedTossFrom, braced, c * (2.0F - c));
+        return Vector2Lerp(boss.banishedTossFrom, braced, c * c * (3.0F - 2.0F * c));
     }
-    player.dashing = true;
-    player.shieldDashing = true;
+    run.player.dashing = true;
+    run.player.shieldDashing = true;
     const float d = std::clamp((progress - banishedStrikeCoil) / (1.0F - banishedStrikeCoil), 0.0F, 1.0F);
     return Vector2Lerp(braced, target, d * d);
 }
@@ -300,6 +313,13 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
     const Vector2 dir{.x = std::cos(boss.banishedTossAngle), .y = std::sin(boss.banishedTossAngle)};
     const Vector2 leanedBack = Vector2Subtract(boss.banishedTossFrom, Vector2Scale(dir, 90.0F));
     boss.banishedTossTimer -= deltaTime;
+    if (!run.qteStrike && boss.banishedTossPhase != 1)
+    {
+        // Held, it hangs as it was caught; let go, it swings round in flight to face along the
+        // throw (and so toward the bat), slowing as it lines up.
+        const float off = std::abs(Vector2Angle(run.qteAimDir, dir));
+        run.qteAimDir = steerHeading(run.qteAimDir, dir, std::min(banishedTossTurn, off * 10.0F) * deltaTime);
+    }
 
     if (boss.banishedTossPhase == 1)
     {
@@ -375,7 +395,7 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
         {
             qteStartAction(game, QtePrompt::Parry, run.qteThreatDir);
             run.qtePrompt = QtePrompt::None;
-            beginBanishedStrike(run, boss, dir);
+            beginBanishedStrike(game, boss);
             boss.banishedBatLean = 1.0F - boss.banishedTossTimer / banishedBatWindup;
             boss.banishedTossPhase = 5;
             boss.banishedTossTimer = banishedBatMeet;
@@ -405,7 +425,7 @@ void updateBanishedJuggled(Game& game, Boss& boss, float deltaTime)
     const Vector2 club = Vector2Subtract(boss.banishedTossAnchor, Vector2Scale(dir, banishedBatLength));
     if (boss.banishedTossPhase == 5)
     {
-        run.player.position = banishedStrikePosition(run.player, boss, club, 1.0F - boss.banishedTossTimer / banishedBatMeet);
+        run.player.position = banishedStrikePosition(run, boss, club, 1.0F - boss.banishedTossTimer / banishedBatMeet, deltaTime);
         if (boss.banishedTossTimer <= 0)
         {
             for (const int32_t slot : boss.banishedBatSlots)
@@ -515,6 +535,10 @@ static void setBanishedMove(Boss& boss, int32_t move, float span)
     boss.banishedFinaleMove = move;
     boss.banishedFinaleSpan = span;
     boss.banishedEyeTimer = span;
+    if (move != BanishedMove::gazeFire)
+    {
+        boss.beamRelays = 0;
+    }
 }
 
 // Thrown back along `away`, tentacles flailing, open to nothing and doing nothing for `span`.
@@ -547,9 +571,9 @@ static void updateBanishedFinaleQte(Game& game, Boss& boss, float deltaTime)
     if (boss.banishedFinaleMove == BanishedMove::rammed)
     {
         // Into the open eye: up to the rim of the pupil, not through it.
-        const Vector2 rim = Vector2Subtract(center, Vector2Scale(run.qteAimDir, 40.0F));
+        const Vector2 rim = Vector2Subtract(center, Vector2Scale(Vector2Normalize(Vector2Subtract(center, boss.banishedTossFrom)), 40.0F));
         boss.banishedTossTimer -= deltaTime;
-        run.player.position = banishedStrikePosition(run.player, boss, rim, 1.0F - boss.banishedTossTimer / banishedEyeRamTime);
+        run.player.position = banishedStrikePosition(run, boss, rim, 1.0F - boss.banishedTossTimer / banishedEyeRamTime, deltaTime);
         if (boss.banishedTossTimer <= 0)
         {
             ramBanishedEye(game, boss);
@@ -568,7 +592,7 @@ static void updateBanishedFinaleQte(Game& game, Boss& boss, float deltaTime)
             playSFX(game, game.resources.sounds.critical);
             if (ram)
             {
-                beginBanishedStrike(run, boss, Vector2Normalize(Vector2Subtract(center, run.player.position)));
+                beginBanishedStrike(game, boss);
                 boss.banishedFinaleMove = BanishedMove::rammed;
                 boss.banishedTossTimer = banishedEyeRamTime;
             }
@@ -585,12 +609,26 @@ static void updateBanishedFinaleQte(Game& game, Boss& boss, float deltaTime)
     }
 }
 
-// Doom Gaze burning along its frozen line (centre to boss.targetPosition); the shield stops it.
+// Where the leg that reaches the ship starts: the eye, or the portal the beam comes out of.
+static auto gazeOrigin(const Boss& boss, Vector2 center) -> Vector2 { return boss.beamRelays > 0 ? boss.beamPath.at(2) : center; }
+
+// The Doom Gaze goes into one portal beside the eye and comes out of another on the ship's flank.
+static void openGazePortals(const GameplayState& run, Boss& boss, Vector2 center)
+{
+    const Vector2 toShip = Vector2Normalize(Vector2Subtract(run.player.position, center));
+    const float side = GetRandomValue(0, 1) == 0 ? 1.0F : -1.0F;
+    boss.beamRelays = 2;
+    boss.beamPath.at(1) = Vector2Add(center, Vector2Scale(Vector2Rotate(toShip, side * 75.0F * DEG2RAD), 260.0F));
+    boss.beamPath.at(2) = Vector2Add(run.player.position, Vector2Scale(Vector2Rotate(toShip, -side * static_cast<float>(GetRandomValue(50, 110)) * DEG2RAD), 380.0F));
+}
+
+// Doom Gaze burning along its frozen line; the shield stops it.
 static void burnBanishedGaze(Game& game, const Boss& boss, Vector2 center)
 {
     auto& run = game.run;
     if (run.player.shieldActive || run.player.dashing ||
-        !CheckCollisionCircleLine(run.player.position, run.player.radius + 7.0F, center, boss.targetPosition))
+        std::ranges::none_of(bossBeamSegments(run, boss, center), [&](const auto& leg)
+                             { return CheckCollisionCircleLine(run.player.position, run.player.radius + 7.0F, leg.first, leg.second); }))
     {
         return;
     }
@@ -753,7 +791,12 @@ static void nextBanishedMove(Game& game, Boss& boss, Vector2 center)
     if (move == BanishedMove::gazeCharge)
     {
         boss.targetPosition = game.run.player.position;
-        setBanishedMove(boss, move, banishedGazeCharge + banishedGazeLock);
+        const bool portals = GetRandomValue(0, 99) < banishedPortalGazeChance.at(act);
+        setBanishedMove(boss, move, banishedGazeCharge + banishedGazeLock + (portals ? banishedPortalGazeCharge : 0.0F));
+        if (portals)
+        {
+            openGazePortals(game.run, boss, center);
+        }
     }
     else if (move == BanishedMove::tearIn)
     {
@@ -908,10 +951,12 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
         {
             boss.targetPosition = ship; // still tracking
         }
+        boss.beamPath.front() = center;
+        boss.beamPath.at(3) = Vector2Add(gazeOrigin(boss, center),
+                                         Vector2Scale(Vector2Normalize(Vector2Subtract(boss.targetPosition, gazeOrigin(boss, center))), 2400.0F));
         if (over)
         {
-            const Vector2 toward = Vector2Normalize(Vector2Subtract(boss.targetPosition, center));
-            boss.targetPosition = Vector2Add(center, Vector2Scale(toward, 2400.0F));
+            boss.targetPosition = boss.beamPath.at(3);
             setBanishedMove(boss, BanishedMove::gazeFire, banishedAct(boss) > 0 ? banishedGazeSweepFire : banishedGazeFire);
             boss.chargeVelocity = Vector2{}; // the beam starts where it stands
             playSFX(game, game.resources.sounds.slamBoom);
@@ -922,10 +967,11 @@ static void updateBanishedFinale(Game& game, Boss& boss, Vector2 center, float d
         if (boss.banishedFinaleSpan > banishedGazeFire)
         {
             // The long beam turns after the ship, slower than the ship can circle.
-            const Vector2 beam = Vector2Subtract(boss.targetPosition, center);
-            const float off = Vector2Angle(beam, Vector2Subtract(ship, center));
+            const Vector2 beam = Vector2Subtract(boss.targetPosition, gazeOrigin(boss, center));
+            const float off = Vector2Angle(beam, Vector2Subtract(ship, gazeOrigin(boss, center)));
             const float turn = banishedGazeSweepRate * deltaTime;
-            boss.targetPosition = Vector2Add(center, Vector2Rotate(beam, std::clamp(off, -turn, turn)));
+            boss.targetPosition = Vector2Add(gazeOrigin(boss, center), Vector2Rotate(beam, std::clamp(off, -turn, turn)));
+            boss.beamPath.at(3) = boss.targetPosition;
         }
         burnBanishedGaze(game, boss, center);
         if (over)
@@ -1012,41 +1058,17 @@ void updateBanished(Game& game, Boss& boss, float deltaTime)
                              .y = boss.position.y + boss.size.y / 2};
     boss.hitFlashTimer = std::max(0.0F, boss.hitFlashTimer - deltaTime);
 
-    if (boss.banishedDefeated)
+    if (chaseRunning(game.run))
     {
-        const Vector2 away = Vector2Subtract(bossCenter, game.run.player.position);
-        const float dist = Vector2Length(away);
-        const Vector2 dir = dist > 1.0F ? Vector2Scale(away, 1.0F / dist) : Vector2{.x = 0, .y = -1};
-        const float fleeSpeed = std::min(banishedFleeSpeed, game.run.player.speed * 0.85F);
-        boss.position = Vector2Add(boss.position, Vector2Scale(dir, fleeSpeed * deltaTime * frameScale));
-        boss.banishedWhirlSpeed *= std::exp(-3.0F * deltaTime); // still reeling from the last ram
-        swingBanishedArms(boss, Vector2{}, deltaTime);
-        if (game.run.achievementToastTimer <= 0)
-        {
-            game.run.achievementToast = "It is fleeing. Shield and dash into it!";
-            game.run.achievementToastTimer = 3.0F;
-        }
+        updateBanishedChase(game, boss, deltaTime);
         return;
     }
-
     if (boss.health <= 0)
     {
-        boss.banishedDefeated = true;
-        earnBossAchievement(game, BossAchievement::Banished);
-        recordBossKilled(game, boss);
-        boss.banishedStage = 3;
-        boss.banishedInBody = true; // whole, wherever the last blow caught it
-        boss.banishedReveal = 1;
-        boss.banishedHop = 0;
-        boss.banishedTear = 0;
-        boss.banishedTossPhase = 0;
-        boss.banishedFinaleEyeDash = false;
-        boss.banishedPrev = boss.position;
-        game.run.player.grabbed = false;
-        game.run.player.grabbingTentacle = -1;
-        game.run.player.launched = false;
-        game.run.player.launchTargetTentacle = -1;
-        game.run.player.launchRound = 0;
+        if (game.state == GameState::GAMEPLAY) // not in the frame the chase ended the game
+        {
+            beginBanishedChase(game, boss);
+        }
         return;
     }
 

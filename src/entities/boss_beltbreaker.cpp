@@ -320,6 +320,7 @@ void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime)
     }
 
     updateRingCrush(game, core);
+    updateBeltbreakerMirrors(game, core);
 
     if (core.beltbreakerPunishTimer > 0)
     {
@@ -341,7 +342,7 @@ void updateBeltbreakerCore(Game& game, Boss& core, float deltaTime)
 
     if (!core.beltbreakerShielded)
     {
-        if (core.plateCount > 0)
+        if (core.plateCount > 0 && core.beamRelays == 0) // no plate rush in the middle of a bent beam
         {
             const float contributingFrac = static_cast<float>(countContributingPlates(game.run, core)) /
                                            static_cast<float>(core.plateCount);

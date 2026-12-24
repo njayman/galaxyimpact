@@ -1290,7 +1290,7 @@ void drawKrakenRemains(const GameplayState& run)
 void drawBanishedRealm(const GameplayState& run)
 {
     const auto t = static_cast<float>(GetTime());
-    const Vector2 ship = run.player.position;
+    const Vector2 ship = cameraCenter(run);
     const bool eyeOpen = std::ranges::any_of(run.bosses, [](const Boss& b)
                                              { return b.isBanished && b.banishedStage == 1; });
     const Color bone = eyeOpen ? ColorLerp(banishedBone, Palette::Crit, 0.6F) : banishedBone;
@@ -1381,6 +1381,18 @@ void drawRealmTunnel(const GameplayState& run)
 } // namespace DrawDetail
 
 using namespace DrawDetail;
+
+void DrawDetail::drawBrokenPlanet(float seed, Vector2 center, float radius, const std::function<Color(Color, float)>& tone)
+{
+    drawBeltPlanetBody(buildBeltPlanet(seed), center, radius, tone);
+}
+
+auto DrawDetail::brokenPlanetRock(float seed) -> Color { return buildBeltPlanet(seed).rock; }
+
+void DrawDetail::drawRockLump(Vector2 at, float size, float turn, float seed, Color side, Color top)
+{
+    driftingRock(at, size, turn, seed, side, top);
+}
 
 // One background object from another Biome, drawn into a Punctum wreckage sprite (see
 // punctum_infall.cpp) with its own Biome's drawing code, at fuller strength than in its Biome.
