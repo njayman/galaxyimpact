@@ -58,6 +58,7 @@ enum class TutorialStep : std::uint8_t
 {
     Welcome,
     Move,
+    Rocks,
     Shoot,
     Level,
     Upgrade,
@@ -69,7 +70,26 @@ enum class TutorialStep : std::uint8_t
     Nerve,
     Qte,
     Boss,
-    Done
+    BossQte, // it rams: the prompts of a Boss QTE
+    BossEnd,
+    Taken    // cutscene: the tentacle takes the ship, and the run begins
+};
+
+// A hole in space the tutorial's enemies come out of.
+struct TutorialTear
+{
+    Vector2 at{};
+    float radius = 0;
+    float life = 0;
+    float age = 0;
+};
+
+// The launch, before the tutorial (src/story.cpp).
+struct StoryState
+{
+    float timer = 0;
+    Vector2 home{};       // where the tutorial will find the ship
+    float shipRadius = 0; // its real size: the scenes draw it bigger
 };
 
 struct TutorialState
@@ -78,7 +98,7 @@ struct TutorialState
     bool dialog = true; // frozen on the step's dialog until the player continues
     TutorialStep step = TutorialStep::Welcome;
     float timer = 0;      // seconds since the step's action began
-    Vector2 start{};      // where the Move step measures from
+    Vector2 start{};      // where the Move step measures from, a tear opened, or the ship was taken
     uint32_t targetId = 0; // the enemy the Shoot, Dodge and Qte steps wait on
     int32_t startLevel = 0;
     float spawnCooldown = 0;
@@ -92,6 +112,13 @@ struct TutorialState
     bool prevNerveCharge = false;
     bool completed = false; // the action is done; the next dialog waits for the ship to settle
     float settle = 0;
+    Vector2 home{};       // where it began: Earth stays behind it
+    float arrival = 0;    // something is coming out of a tear: its dialog waits
+    float spoken = 0;     // seconds into the dialog
+    int32_t startScore = 0;
+    float shipRadius = 0; // Taken: its size, while the hole shrinks it
+    std::array<TutorialTear, 3> tears{};
+    size_t nextTear = 0;
 };
 
 enum class GameState : std::uint8_t
@@ -108,6 +135,7 @@ enum class GameState : std::uint8_t
     SKILL_TREE,
     WEAPON_GALLERY, // sandbox: every weapon's shots, base and evolved
     SANDBOX_MENU,
+    STORY, // the launch from Earth
     ENDING
 };
 
@@ -482,6 +510,7 @@ struct GameplayState // NOLINT(clang-analyzer-optin.performance.Padding): fields
     Vector2 krakenFleePos{};
 
     float endingTimer{};
+    float fadeIn{}; // seconds left of a run's opening from black
     BanishedChase chase;
 
 };
@@ -507,6 +536,8 @@ struct Game
     float qteAge = 0; // seconds since the current Boss QTE began
     GameState settingsReturnState{};
     TutorialState tutorial;
+    StoryState story;
+    bool resetArmed = false; // Settings: Reset Progress was pressed once
     bool sandbox{};
     bool autoplay = false; // --autoplay: a bot plays the sandbox (see updateAutoplayBot)
     float autoplayTime = 0;

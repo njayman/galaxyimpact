@@ -92,4 +92,13 @@ A debuff that speeds up every enemy for a few seconds.
 The title-menu tree where achievement points unlock weapons, passives, evolutions, slots and ships.
 
 **Tutorial**:
-The guided first run, in which nothing can hurt the ship.
+The guided first flight, between the Launch and the Taking, in which nothing can hurt the ship.
+
+**Control**:
+The voice on the radio from Earth. Speaks only in the Launch, the Tutorial, the Taking and the ending; a run has no Control.
+
+**Launch**:
+The opening cutscene: Courier Three, the player's delivery ship, leaves Earth.
+
+**The Taking**:
+The cutscene that ends the Tutorial: a tentacle of the Banished drags the ship through a tear, and the first run begins.

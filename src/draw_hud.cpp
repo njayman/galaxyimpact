@@ -209,6 +209,11 @@ void drawBossQteHud(const Game& game)
 
 void drawHUD(const Game& game)
 {
+    if (game.tutorial.active && game.tutorial.step == TutorialStep::Taken)
+    {
+        drawTakenHud(game);
+        return;
+    }
     if (bossQteActive(game.run))
     {
         drawBossQteHud(game);
@@ -218,6 +223,11 @@ void drawHUD(const Game& game)
     const auto width = static_cast<int32_t>(static_cast<float>(game.resources.screenWidth) / hudScale(game));
     const auto height = static_cast<int32_t>(static_cast<float>(game.resources.screenHeight) / hudScale(game));
     constexpr int32_t margin = 22;
+
+    if (game.run.fadeIn > 0)
+    {
+        DrawRectangle(0, 0, width, height, Fade(BLACK, std::min(1.0F, game.run.fadeIn)));
+    }
 
     // The Kraken's outro and the fall into the Banished realm: no HUD, only the spoken line.
     if (game.run.bossCutscenePhase != 0)
@@ -263,45 +273,14 @@ void drawHUD(const Game& game)
 
     if (game.tutorial.active && game.state == GameState::GAMEPLAY)
     {
-        if (game.tutorial.dialog)
+        if (game.tutorial.arrival > 0)
         {
-            // Dialog: the run is frozen until the player continues.
-            // Lines are split on '\n' (the box does not wrap).
-            const std::string text = tutorialDialog(game);
-            std::vector<std::string> lines;
-            for (size_t start = 0;;)
-            {
-                const size_t end = text.find('\n', start);
-                lines.push_back(text.substr(start, end == std::string::npos ? std::string::npos : end - start));
-                if (end == std::string::npos)
-                {
-                    break;
-                }
-                start = end + 1;
-            }
-            constexpr int32_t dialogSize = 22;
-            constexpr int32_t lineGap = 8;
-            constexpr int32_t hintSize = 14;
-            constexpr int32_t pad = 28;
-            int32_t widest = 0;
-            for (const auto& line : lines)
-            {
-                widest = std::max(widest, measureText(game, line.c_str(), dialogSize));
-            }
-            const int32_t textH = static_cast<int32_t>(lines.size()) * (dialogSize + lineGap);
-            const int32_t boxW = std::min(width - 2 * margin, widest + 2 * pad);
-            const int32_t boxH = textH + hintSize + lineGap + 2 * pad;
-            const int32_t boxX = (width - boxW) / 2;
-            const int32_t boxY = height * 2 / 3 - (textH - dialogSize - lineGap) / 2;
-            DrawRectangle(boxX, boxY, boxW, boxH, Fade(Palette::StructDark, 0.9F));
-            for (size_t i = 0; i < lines.size(); i++)
-            {
-                drawText(game, lines.at(i).c_str(), boxX + pad,
-                         boxY + pad + static_cast<int32_t>(i) * (dialogSize + lineGap), dialogSize,
-                         Palette::StructLight);
-            }
-            drawText(game, "Enter or click to continue", boxX + pad, boxY + pad + textH + lineGap,
-                     hintSize, Fade(Palette::StructLight, 0.6F));
+            // something is coming out of a tear; Control speaks once it is here
+        }
+        else if (game.tutorial.dialog)
+        {
+            // The run is frozen until the player continues.
+            drawComms(game, tutorialDialog(game), game.tutorial.spoken, 1.0F, "Enter or click to continue");
         }
         else
         {
@@ -546,7 +525,7 @@ void drawRunNumbers(const Game& game, int32_t right, int32_t y)
     {
         const float t = game.run.hud.biomeTimer;
         const float alpha = std::min({1.0F, (4.0F - t) / 0.5F, t / 1.0F});
-        std::string name(biomeName(static_cast<Biome>(game.run.hud.biome)));
+        std::string name(game.tutorial.active ? "Solar System" : biomeName(static_cast<Biome>(game.run.hud.biome)));
         std::ranges::transform(name, name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         line(name, 13, Fade(Palette::Haze, alpha), y);
         y += 17;

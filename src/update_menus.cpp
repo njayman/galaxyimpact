@@ -1,4 +1,5 @@
 #include "update_internal.hpp"
+#include "story.hpp"
 #include "tutorial.hpp"
 
 auto updateTitle(Game& game) -> bool
@@ -16,9 +17,7 @@ auto updateTitle(Game& game) -> bool
         case 0:
             if (game.resources.settings.tutorialState != 1)
             {
-                resetRun(game); // new players get the tutorial only
-                startTutorial(game);
-                game.state = GameState::GAMEPLAY;
+                beginLaunch(game); // new players: the launch, the tutorial, then straight into a run
                 break;
             }
             game.menuIndex = game.resources.settings.shipIndex;
@@ -43,9 +42,7 @@ auto updateTitle(Game& game) -> bool
             game.state = GameState::SETTINGS;
             break;
         case 5:
-            resetRun(game); // replay: the tutorial again, whatever the saved state
-            startTutorial(game);
-            game.state = GameState::GAMEPLAY;
+            beginLaunch(game); // replay: all of it again, whatever the saved state
             break;
         case 6:
             return true;
@@ -322,29 +319,6 @@ auto updatePaused(Game& game) -> bool
     return false;
 }
 
-auto updateEnding(Game& game, float deltaTime) -> bool
-{
-    game.run.player.position.x -= endingDriftSpeed * deltaTime;
-    game.run.player.dashing = false;
-    game.run.player.shieldActive = false;
-    game.run.player.nerveCharging = false;
-
-    game.run.endingTimer += deltaTime;
-
-    const bool skipRequested =
-        IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE);
-
-    // ponytail: the dash that kills the final boss also fires on MOUSE_BUTTON_LEFT, so a short
-    // grace window keeps that same click from instantly skipping the scene it just triggered.
-    if ((skipRequested && game.run.endingTimer >= endingSkipGraceDuration) ||
-        game.run.endingTimer >= endingDuration)
-    {
-        game.state = GameState::TITLE;
-        game.menuIndex = 0;
-    }
-    return false;
-}
-
 auto updateGameOver(Game& game) -> bool
 {
 
@@ -528,12 +502,33 @@ void playSFX(Game& game, Sound sound)
     PlaySound(sound);
 }
 
-// Swap Sticks only matters with touch controls, so its row (setting 6) shows only then.
-auto settingsRows(const Game& game) -> int32_t { return touchInputActive(game) ? settingsRowCount : settingsRowCount - 1; }
+// Swap Sticks (setting 6) only matters with touch controls, and Reset Progress (7) is only offered
+// from the title, never in the middle of a run.
+static auto settingShown(const Game& game, int32_t setting) -> bool
+{
+    return (setting != 6 || touchInputActive(game)) && (setting != 7 || game.settingsReturnState == GameState::TITLE);
+}
+
+auto settingsRows(const Game& game) -> int32_t
+{
+    int32_t rows = 0;
+    for (int32_t setting = 0; setting < settingsRowCount; setting++)
+    {
+        rows += settingShown(game, setting) ? 1 : 0;
+    }
+    return rows;
+}
 
 auto settingsRowSetting(const Game& game, int32_t row) -> int32_t
 {
-    return !touchInputActive(game) && row >= 6 ? row + 1 : row;
+    for (int32_t setting = 0; setting < settingsRowCount; setting++)
+    {
+        if (settingShown(game, setting) && row-- == 0)
+        {
+            return setting;
+        }
+    }
+    return settingsRowCount - 1;
 }
 
 auto updateSettings(Game& game) -> bool
@@ -542,6 +537,7 @@ auto updateSettings(Game& game) -> bool
     {
         game.state = game.settingsReturnState;
         game.menuIndex = 0;
+        game.resetArmed = false;
         return false;
     }
     if (IsKeyPressed(KEY_W) || IsKeyPressed(KEY_UP))
@@ -597,6 +593,7 @@ auto updateSettings(Game& game) -> bool
     }
 
     const int32_t setting = settingsRowSetting(game, game.menuIndex);
+    game.resetArmed = game.resetArmed && setting == 7; // moving off it takes the first press back
     switch (setting)
     {
     case 0:
@@ -655,6 +652,16 @@ auto updateSettings(Game& game) -> bool
         }
         break;
     case 7:
+        if (confirm)
+        {
+            if (game.resetArmed)
+            {
+                resetProgression(game);
+            }
+            game.resetArmed = !game.resetArmed;
+        }
+        break;
+    case 8:
         if (confirm)
         {
             game.state = game.settingsReturnState;

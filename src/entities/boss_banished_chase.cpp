@@ -1,4 +1,5 @@
 #include "boss_internal.hpp"
+#include "story.hpp"
 
 #include <numbers>
 
@@ -538,11 +539,7 @@ void endBanishedChase(Game& game, Boss& boss)
     saveAchievements(game.resources.achievements);
     bossQteEnd(game.run);
     game.run.qteAimRelease = 0;
-    game.run.deathParticles.clear();
-    game.run.chase = BanishedChase{};
-    game.state = GameState::ENDING;
-    game.run.player.position = Vector2{.x = static_cast<float>(game.resources.windowWidth) * 0.75F,
-                                       .y = static_cast<float>(game.resources.windowHeight) * 0.6F};
+    beginEnding(game);
 }
 
 // The ship has it on its shield and does not stop.

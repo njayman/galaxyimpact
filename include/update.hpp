@@ -170,7 +170,6 @@ auto updateTitle(Game& game) -> bool;
 auto updateShipSelect(Game& game) -> bool;
 auto updatePaused(Game& game) -> bool;
 auto updateGameOver(Game& game) -> bool;
-auto updateEnding(Game& game, float deltaTime) -> bool;
 void tryComboRefund(GameplayState& run);
 auto chunkDuration(const GameplayState& run) -> float;
 auto dashChunkDuration(const GameplayState& run) -> float;

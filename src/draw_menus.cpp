@@ -55,6 +55,10 @@ void drawSettings(const Game& game)
             }();
             uiButton(rect, std::format("{}:   {}", label, on ? "ON" : "OFF").c_str(), false);
         }
+        else if (row == 7)
+        {
+            uiButton(rect, game.resetArmed ? "Erase everything? Press again" : "Reset Progress", false);
+        }
         else if (i == rowCount - 1)
         {
             uiButton(rect, "Back", false);

@@ -675,6 +675,7 @@ As built (2026-11-13): a lumpy bruise-violet mass under ash-bone seals. The oute
 2. *Fight:* it is wounded and ordinary fire hurts it. Health is 14 s of the ship's own estimated damage, and it bleeds out by itself in 60 s. Five attacks, never the same twice running, faster and mixed below half: an eye beam at the ship's height (2, then 3 in a row), 3 or 4 level beams from its tentacles, 3 or 4 upright beams from portals, a column of hurled enemies with one gap, and enemies hurled in pairs from above and below. Every beam has a filled lane for about 1 s; shield or dash passes through. A dash goes the way the ship moves.
 3. *Cutscene, its last beam:* the widest in the game (260), charging for 5.5 s. Hold Nerve to fill the meter (2.4 s; it drains when let go); nothing is fired. Full, the beam comes and the prompt is shield + dash (1.6 s). Missing either costs the hit, at most half of maximum health, and it charges again.
 4. *Cutscene, the drag, 9 s:* the ship parts the beam, rams it and carries it off, up to four times light speed, through 12 dead planets and derelicts that burst on it. Its body folds back round the bow, tentacles tear off, it burns down to nothing, and the flash opens on the ending.
+5. *Ending (2026-12-24, `src/story.cpp`):* out of the flash the ship drifts among the wrecks. Control finds it again ("Where have you been?"), sends the coordinates, the ship leaves the screen at light speed, Earth rises and Control says welcome back. A click ends the closing text.
 
 **Attacks**
 

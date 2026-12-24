@@ -349,71 +349,6 @@ void drawGameOver(const Game& game)
     drawMenu(game, "", {"New Game", "Exit"}, MenuLayout::gameOverMenuY);
 }
 
-void drawEnding(const Game& game)
-{
-    const auto windowW = static_cast<float>(game.resources.windowWidth);
-    const auto windowH = static_cast<float>(game.resources.windowHeight);
-    const auto t = static_cast<float>(GetTime());
-    const float parallax = game.run.endingTimer * endingDriftSpeed * 0.15F;
-
-    for (int32_t i = 0; i < 60; i++)
-    {
-        const auto seed = static_cast<float>(i);
-        const float twinkle =
-            0.35F + 0.35F * std::sin(t * (0.6F + hashNoise(seed) * 1.4F) + seed * 5.0F);
-        const float x = std::fmod(hashNoise(seed * 3.1F) * windowW - parallax, windowW);
-        DrawCircleV(Vector2{.x = x < 0 ? x + windowW : x, .y = hashNoise(seed * 7.7F) * windowH},
-                    1.2F, Fade(WHITE, twinkle));
-    }
-
-    const float sunPulse = 1.0F + 0.06F * std::sin(t * 1.3F);
-    const Vector2 sunPos{.x = windowW * 0.85F - parallax * 0.3F, .y = windowH * 0.2F};
-    DrawCircleV(sunPos, 60 * sunPulse, Fade(Palette::Accent, 0.25F));
-    DrawCircleV(sunPos, 42, Palette::Accent);
-
-    const Vector2 earthPos{.x = windowW * 0.62F - parallax * 0.5F, .y = windowH * 0.42F};
-    DrawCircleV(earthPos, 28, Palette::Shield);
-    const float moonOrbit = t * 0.5F;
-    const Vector2 moonPos = Vector2Add(
-        earthPos, Vector2{.x = std::cos(moonOrbit) * 13.0F, .y = std::sin(moonOrbit) * 13.0F});
-    DrawCircleV(moonPos, 9, Palette::Heal);
-
-    const Vector2 driftPlanet1{.x = windowW * 0.3F - parallax * 0.8F,
-                               .y = windowH * 0.72F + std::sin(t * 0.7F) * 6.0F};
-    DrawCircleV(driftPlanet1, 9, Palette::StructMid);
-    const Vector2 driftPlanet2{.x = windowW * 0.14F - parallax,
-                               .y = windowH * 0.28F + std::sin(t * 0.9F + 2.0F) * 4.0F};
-    DrawCircleV(driftPlanet2, 5, Palette::AccentDim);
-
-    drawShip(game);
-
-    applyGuiScale(game);
-    constexpr float textFadeInDuration = 1.8F;
-    const float textAlpha = std::clamp(game.run.endingTimer / textFadeInDuration, 0.0F, 1.0F);
-    // windowText scales its y by guiUiScale(), so bottom-anchored positions must be
-    // pre-divided by that scale or they land below the visible window on tall resolutions.
-    const float scale = guiUiScale(game);
-    const auto windowHeightF = static_cast<float>(game.resources.windowHeight);
-    windowText(game, "Thank you for playing this game.", game.resources.windowWidth / 2,
-               static_cast<int32_t>((windowHeightF - 140) / scale), 26, Fade(WHITE, textAlpha));
-    windowText(game, "Never go to space alone.", game.resources.windowWidth / 2,
-               static_cast<int32_t>((windowHeightF - 100) / scale), 26, Fade(WHITE, textAlpha));
-    if (game.run.endingTimer >= endingSkipGraceDuration)
-    {
-        const float promptPulse = 0.6F + 0.4F * std::sin(t * 3.0F);
-        windowText(game, "click to continue", game.resources.windowWidth / 2,
-                   static_cast<int32_t>((windowHeightF - 50) / scale), 16,
-                   Fade(Palette::StructLight, promptPulse));
-    }
-    // out of the flash the chase ended in
-    constexpr float flashFade = 1.6F;
-    if (game.run.endingTimer < flashFade)
-    {
-        DrawRectangle(0, 0, game.resources.windowWidth * 2, game.resources.windowHeight * 2,
-                      Fade(Palette::Crit, 1.0F - game.run.endingTimer / flashFade));
-    }
-}
-
 // --- Screen transitions --------------------------------------------------------
 //
 // Opening a screen grows a dark matte iris out of its anchor (the ship when it opens over
@@ -547,7 +482,7 @@ void drawOverlay(const Game& game)
 void drawIrisReveal(const Game& game)
 {
     const float progress = easeOutCubic(game.stateAge / irisOpenDuration);
-    if (progress >= 1.0F || game.state == GameState::GAMEPLAY || game.state == GameState::ENDING ||
+    if (progress >= 1.0F || game.state == GameState::GAMEPLAY || game.state == GameState::STORY || game.state == GameState::ENDING ||
         overGameplay(game, game.state))
     {
         return;
@@ -607,9 +542,14 @@ auto drawGame(Game& game) -> void
     switch (game.state)
     {
     case GameState::TITLE:
-    case GameState::ENDING:
         beginPixelZoom(game);
         drawBackgroundStars(game, Vector2{});
+        EndMode2D();
+        break;
+    case GameState::STORY:
+    case GameState::ENDING:
+        beginPixelZoom(game);
+        drawStoryScene(game);
         EndMode2D();
         break;
     case GameState::GAMEPLAY:
@@ -708,9 +648,12 @@ auto drawGame(Game& game) -> void
             drawHUD(game);
         }
         break;
+    case GameState::STORY:
+    case GameState::ENDING:
+        drawStoryHud(game);
+        break;
     case GameState::TITLE:
     case GameState::GAME_OVER:
-    case GameState::ENDING:
         break;
     }
 
@@ -782,9 +725,9 @@ auto drawGame(Game& game) -> void
         drawOverlay(game);
         drawWeaponGallery(game);
         break;
+    case GameState::STORY:
     case GameState::ENDING:
-        drawEnding(game);
-        break;
+        break; // all of it is in the world and HUD passes
     }
     drawIrisReveal(game);
     drawIrisClose(game);

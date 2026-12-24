@@ -127,6 +127,15 @@ void drawBanishedTentacle(const Boss& boss, int32_t slot);
 void drawBanishedRestingArms(Vector2 center, const Boss& boss);
 void drawBanishedToss(const Boss& boss, Vector2 ship);
 using BanishedArm = std::array<Vector2, 17>; // the points of a tentacle, root to tip
+auto banishedReachArm(Vector2 a, Vector2 b, float bend, float wave, float seed) -> BanishedArm;
+void drawBanishedArm(const BanishedArm& pts, float rootWidth, float tipWidth, Color color);
+void drawStoryScene(const Game& game); // the launch and the ending (draw_story.cpp)
+void drawStoryHud(const Game& game);
+void drawTutorialEarth(const Game& game);
+void drawTutorialTears(const Game& game);
+void drawTutorialGrip(const Game& game);
+void drawTakenHud(const Game& game);
+void drawComms(const Game& game, const std::string& text, float age, float signal, const char* hint);
 auto banishedRestArm(Vector2 center, float size, float instanceSeed, int32_t slot, float reach) -> BanishedArm;
 void drawBanishedThrowable(Vector2 pos, int32_t kind, float scale, float facingDeg, Vector2 velocity);
 void drawBanishedHurled(const BossProjectile& projectile);

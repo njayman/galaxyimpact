@@ -1,4 +1,5 @@
 #include "update_internal.hpp"
+#include "story.hpp"
 #include "tutorial.hpp"
 
 auto damageShakeIntensity(int32_t amount) -> float
@@ -510,6 +511,7 @@ void updateGameplay(Game& game, float deltaTime)
     deltaTime *= bossQteSlowdown(game.run);
 
     game.run.runTime += deltaTime;
+    game.run.fadeIn = std::max(0.0F, game.run.fadeIn - deltaTime);
     updateHud(game.run, deltaTime);
     for (auto& ring : game.run.blastRings)
     {
@@ -1088,7 +1090,11 @@ auto UpdateGame(Game& game, float deltaTime) -> bool
         updateSandboxMenuInput(game);
         break;
     case GameState::ENDING:
-        return updateEnding(game, deltaTime);
+        updateEnding(game, deltaTime);
+        break;
+    case GameState::STORY:
+        updateLaunch(game, deltaTime);
+        break;
     }
 
     return false;

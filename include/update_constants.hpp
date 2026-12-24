@@ -141,7 +141,7 @@ constexpr float turretFireRange = 700;
 constexpr int32_t crossfireProjectileDamage = 5;
 constexpr int32_t shieldDropChance = 15;
 constexpr int32_t lifeOrbDropChance = 40;
-constexpr int32_t settingsRowCount = 8;
+constexpr int32_t settingsRowCount = 9;
 constexpr float nerveKillGain = 6;
 constexpr float chargeFeedDelay = 0.6F;
 constexpr float chargeFeedDrainRate = 12.0F;
@@ -1001,9 +1001,6 @@ constexpr float krakenSnakeSpawnDelay = 4.0F;
 constexpr float krakenSnakeHealthMult = 0.35F;
 constexpr int32_t krakenSnakeSegmentCount = 6;
 
-constexpr float endingDriftSpeed = 6.0F;
-constexpr float endingDuration = 10.0F;
-constexpr float endingSkipGraceDuration = 1.5F;
 
 constexpr float bossDeathBlinkDuration = 0.5F;
 constexpr float bossDeathCrackDuration = 0.7F;

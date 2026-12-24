@@ -109,16 +109,9 @@ void createRenderTargets(Game& game)
 
 }
 
-auto InitGame() -> Game
+// Stars and dust. The Banished realm and the chase leave their own behind, so every run starts anew.
+static void seedBackdrop(Game& game)
 {
-    Game game{};
-
-    game.resources.screenWidth = GameConstants::defaultWindowWidth;
-    game.resources.screenHeight = GameConstants::defaultWindowHeight;
-    game.resources.windowWidth = GameConstants::defaultWindowWidth;
-    game.resources.windowHeight = GameConstants::defaultWindowHeight;
-    game.state = GameState::TITLE;
-
     game.run.stars.resize(80);
     for (auto& star : game.run.stars)
     {
@@ -144,6 +137,19 @@ auto InitGame() -> Game
             .radius = static_cast<float>(GetRandomValue(15, 40)) / 10.0F,
             .color = Fade(Palette::AmbientDustColors.at(colorIndex), bgColorAlpha.at(colorIndex))};
     }
+}
+
+auto InitGame() -> Game
+{
+    Game game{};
+
+    game.resources.screenWidth = GameConstants::defaultWindowWidth;
+    game.resources.screenHeight = GameConstants::defaultWindowHeight;
+    game.resources.windowWidth = GameConstants::defaultWindowWidth;
+    game.resources.windowHeight = GameConstants::defaultWindowHeight;
+    game.state = GameState::TITLE;
+
+    seedBackdrop(game);
 
     game.run.borderStars.resize(400);
     for (auto& star : game.run.borderStars)
@@ -216,6 +222,7 @@ void syncScreenSize(Game& game)
 
 void resetRun(Game& game)
 {
+    seedBackdrop(game);
     game.tutorial = TutorialState{};
     game.run.hud = HudState{};
     const ShipDef& ship = currentShip(game);
@@ -385,6 +392,8 @@ void resetRun(Game& game)
     game.run.bossCutsceneTimer = 0;
     game.run.krakenFleePos = Vector2{};
     game.run.endingTimer = 0;
+    game.run.fadeIn = 0;
+    game.run.qteAimHeld = false;
     game.run.chase = BanishedChase{};
     game.state = GameState::GAMEPLAY;
 }

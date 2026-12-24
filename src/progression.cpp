@@ -3,6 +3,7 @@
 #include "achievements.hpp"
 #include "entities/ship.hpp"
 #include "game.hpp"
+#include "settings.hpp"
 #include "update.hpp"
 #include <algorithm>
 #include <format>
@@ -152,9 +153,11 @@ void earnBossAchievement(Game& game, BossAchievement boss)
 void resetProgression(Game& game)
 {
     auto& a = game.resources.achievements;
-    a.earned.fill(false);
-    a.owned.fill(false);
+    a = Achievements{};
     saveAchievements(a);
+    game.resources.settings.shipIndex = 0;     // the others are locked again
+    game.resources.settings.tutorialState = 0; // and the story starts over
+    saveSettings(game.resources.settings);
 }
 
 auto isPassiveUnlocked(const Game& game, SkillType skill) -> bool

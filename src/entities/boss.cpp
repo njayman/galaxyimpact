@@ -1,4 +1,5 @@
 #include "boss_internal.hpp"
+#include "tutorial.hpp"
 
 #include <numbers>
 
@@ -72,6 +73,8 @@ void spawnBossInstance(Game& game, float healthMult, float sizeMult, bool isMega
     auto moveset = sampleBossMoveset(bossMoveCount);
     const BossAttack firstAttack = moveset.front();
 
+    // Its own id, or no Boss QTE can find it. Clear of the Biome Bosses' ids, which are spawn counts.
+    const auto nextId = [&] { return 100000 + static_cast<int32_t>(++game.run.nextEnemyId); };
     const bool signature = !DemoConfig::isDemoBuild && !game.tutorial.active; // the tutorial Boss stays plain
     game.run.bosses.push_back(
         Boss{.position = spawnPos,
@@ -103,6 +106,7 @@ void spawnBossInstance(Game& game, float healthMult, float sizeMult, bool isMega
              .usesDirector = !DemoConfig::isDemoBuild,
              .patternTimer = 5.0F, // open with a hover so the player sees it before it dashes
              .signature = signature});
+    game.run.bosses.back().instanceId = nextId();
 
     if (signature && type.shape == BossShape::TwinDome && !isSwarm)
     {
@@ -113,6 +117,7 @@ void spawnBossInstance(Game& game, float healthMult, float sizeMult, bool isMega
         first.health = first.maxHealth;
         first.pairKey = ++game.run.nextEnemyId;
         Boss second = first;
+        second.instanceId = nextId();
         second.pairSecond = true;
         second.strafePhase += std::numbers::pi_v<float>;
         second.position = Vector2Add(second.position, Vector2{.x = -std::sin(angle) * twinSpawnGap, .y = std::cos(angle) * twinSpawnGap});
@@ -557,7 +562,7 @@ void damageBoss(Game& game, Boss& boss, int32_t amount, bool applyShake, bool pi
     }
 
     // Never below 0: a blast after the frame's death check would leave it negative for a frame.
-    boss.health = std::max(0, boss.health - amount);
+    boss.health = std::max(tutorialBossFloor(game), boss.health - amount);
     if (game.sandbox && game.sandboxBossNoDeath)
     {
         boss.health = std::max(1, boss.health);

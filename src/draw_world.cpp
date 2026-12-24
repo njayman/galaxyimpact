@@ -349,7 +349,12 @@ void drawGameplayWorld(const Game& game)
     }
     drawPunctumLightning(game.run);
     drawPunctumInfall(game.run); // other Biomes' wreckage falling to the map centre, over the stars
-    if (currentBiome(game.run.waveNumber) == Biome::ShatteredBelt)
+    if (game.tutorial.active)
+    {
+        drawTutorialEarth(game); // still in the Solar System
+        drawTutorialTears(game);
+    }
+    else if (currentBiome(game.run.waveNumber) == Biome::ShatteredBelt)
     {
         drawBeltPlanet(game); // after the stars: the solid body hides them
         drawFarRocks(game, Palette::StructMid);
@@ -878,6 +883,10 @@ void drawGameplayWorld(const Game& game)
     if (shipVisible)
     {
         drawShip(game);
+    }
+    if (game.tutorial.active)
+    {
+        drawTutorialGrip(game);
     }
 
     if (game.run.player.shieldActive && game.run.player.dashing)

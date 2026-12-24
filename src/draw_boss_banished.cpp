@@ -122,7 +122,7 @@ void drawBanishedPortal(Vector2 position, float progress, float fullRadius)
 // wave free; attacking, they take the attack's shape; and between the two they are blended
 // point by point, so a tentacle never vanishes or reappears: it wakes, strikes and settles.
 
-static void drawBanishedArm(const BanishedArm& pts, float rootWidth, float tipWidth, Color color)
+void drawBanishedArm(const BanishedArm& pts, float rootWidth, float tipWidth, Color color)
 {
     drawChain(pts, rootWidth, tipWidth, color, ColorLerp(color, banishedVoid, 0.45F));
 }
@@ -209,7 +209,7 @@ static void banishedTip(Vector2 at, float angle, float open, Color color, bool c
 
 // The points of a tentacle from a to b. `bend` bows it sideways and `wave` ripples it; both
 // vanish at the ends, so the tip is exactly where it hits.
-static auto banishedReachArm(Vector2 a, Vector2 b, float bend, float wave, float seed) -> BanishedArm
+auto banishedReachArm(Vector2 a, Vector2 b, float bend, float wave, float seed) -> BanishedArm
 {
     const auto t = static_cast<float>(GetTime());
     const float length = std::max(Vector2Distance(a, b), 0.001F);

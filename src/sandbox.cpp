@@ -7,6 +7,8 @@
 #include "menu.hpp"
 #include "raylib.h"
 #include "raymath.h"
+#include "story.hpp"
+#include "tutorial.hpp"
 #include "update.hpp"
 #include <algorithm>
 #include <cmath>
@@ -404,6 +406,12 @@ auto sandboxMenuButtons() -> const std::vector<SandboxMenuButton>&
              boss.maxHealth = 1;
              boss.health = 1;
          }},
+        {[](const Game&) { return std::string("Story: Launch"); }, beginLaunch},
+        {[](const Game&) { return std::string("Story: Boss Lesson"); },
+         [](Game& game) { startTutorialAt(game, TutorialStep::Boss); }},
+        {[](const Game&) { return std::string("Story: Taken"); },
+         [](Game& game) { startTutorialAt(game, TutorialStep::Taken); }},
+        {[](const Game&) { return std::string("Story: Ending"); }, beginEnding},
         {[](const Game&) { return std::string("Force Boss Attack"); },
          sandboxForceAttackNearestBoss},
         {[](const Game&) { return std::string("Force Boss Pattern"); },
